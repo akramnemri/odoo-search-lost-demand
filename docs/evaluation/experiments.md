@@ -167,3 +167,7 @@ and on dev-typo against the empty-set runs of 2026-11-27 (`ndcg-dev-direct-20261
 `ndcg-dev-typo-direct-20261127T045452Z`). Those runs are a day old, so a near-tie may also have flipped for another
 reason (Task 3.5 observation). Direct mode now reads the active rules, so it ranks as the shop does; `run.json`
 records them.
+
+**Result (2026-11-28).** Runs `ndcg-dev-direct-20261128T204514Z` and `ndcg-dev-typo-direct-20261128T204555Z`; numbers in
+the comparison sections of `results/summary/ndcg-dev-direct.md` and `ndcg-dev-typo-direct.md`. Both changes are inside
+the limit and not significant: the list with the tiers is kept; no gain is claimed.

@@ -1,15 +1,14 @@
 # STATUS
 
-Updated: 2026-11-27 by agent session 10 — Task 3.6 (synonym management) done, PR open
+Updated: 2026-11-28 by agent session 10 — Task 3.6: tiers for every synonym rule (option A), PR #39
 
 ## Current position
 - Milestone: M3 — Search engine (FR1–FR3, fallback, synonyms). M2 released 2026-11-19 (PR #32 4f62925, release PR
   #33 merge commit 8c7558a, tag `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M3 order: 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → **3.6** → 3.7. Task 1.6 (interview) still open, in parallel
-- Task: **3.6 — synonym management (FR2, Administrator)** — state: **manual test run by the agent 2026-11-28
-  (supervisor's request): everything works as built except one design problem in the literal-word bonus
-  (below) — waiting for the supervisor's decision** (plan accepted 2026-11-27: "go as the
-  recommendations", after a second in-depth review that added the literal-word bonus)
+- Task: **3.6 — synonym management (FR2, Administrator)** — state: **manual test run by the agent 2026-11-28; its
+  flaw fixed for every rule (supervisor: "option A, ... works globally"); waiting for CI, ADR-021 approval and the
+  supervisor's "merge"**
 - Branch / PR: `feat/synonyms` (from `develop` 899f714) — PR #39
 - Local checkout: on `feat/synonyms`; ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
   interim demo script `docs/report/notes/M3-demo.md` stays local and untracked (never committed unless asked;
@@ -436,29 +435,25 @@ Updated: 2026-11-27 by agent session 10 — Task 3.6 (synonym management) done, 
   reference finds its product with v1, not with v0); one module run failed on my own test data (the reference
   shared letters with a test product name) and passed after the fix
 
-- 3.6 — done 2026-11-27 on `feat/synonyms`, PR open, waiting for the supervisor's manual test. Built:
-  model `lost_demand.synonym` (Website › Configuration › Search synonyms, Settings group only): "same meaning"
-  and "one-way" rules, validated with clear messages (`services/synonyms.py`), each term sent with its simple
-  singular/plural form (the "Sent to search" line shows it); create/write/unlink → pre-commit trigger of the
-  product sync job, which first makes the set `shop-synonyms` equal to the active rules (one comparison, whole-
-  set replacement when it differs; repairs a lost set; never raises); Settings › Website block "Search
-  synonyms" (count, state, "Manage synonyms"); 20 starting rules of general vocabulary (`noupdate`); **literal-
-  word bonus** `TUNED_V2` = v1 + `literal_boost` 3 (typed words scored again with `shop_index`, no synonyms) —
-  same page 1 as v1 on all 300 dev and 300 dev-typo queries for both tuned engines without synonyms, took p95
-  +10–25 ms (88–93 ms); **flaw found by the manual test** — see the 3.6 manual test below; `IndexNames.synonyms_set` (test indices use `shop-synonyms-test`); `shop eval ndcg
-  --set dev-typo` and `--compare-to <run>`; ADR-021 (Proposed); module **19.0.0.6.0** (upgraded in `shop`,
-  Odoo restarted; the upgrade's "missing not-null constraint" warnings are the known first-load ones: columns
-  NOT NULL afterwards). Starting list measured (pre-registered): dev −0.0002, dev-typo +0.0002 for `es_tuned`
-  (limit −0.005) → kept. Live check (agent, odoo shell, temporary rule removed afterwards): a rule "laptop, pc"
-  worked within ~4 s without reindexing ("laptop" 338 → 698 results, "pc" 441 → 694) and the first products
-  stayed those containing the typed word; set back to 20 rules; Settings shows "20 active rules, sent to
-  search". Tests: 640 tools (+34), 78 module (+13; my first run had two wrong expectations — the plural forms —
-  fixed)
+- 3.6 — PR #39. `lost_demand.synonym` (Website › Configuration › Search synonyms, administrators; validated rules,
+  word forms shown as sent; sync by the existing job; 20 editable starting rules; Settings line); module 19.0.0.6.0.
+  **Ranking (ADR-021):** a search with a word of an active rule is ranked in tiers over the whole search (typed forms in
+  the name, then synonyms, then the rest); other searches keep `TUNED_V1` exactly. The first version (stemmed-word
+  bonus, `TUNED_V2`) was removed: "trainers" listed toy trains. `es` test: order for every term of every rule.
+  **Found and fixed:** Odoo runs the jobs of every database, so `shop_test` replaced the live synonyms set during module
+  tests (product sync of 3.2 had the same hole; all 19,869 live documents compared with Odoo on reference, name and
+  published state: no damage; price and stock not compared); `serves_the_shop` guards it. The state row could collide
+  between two runs (savepoint). **Corrected:** the starting list is not independent of the dev queries (no test query).
+  Direct mode reads the active rules (psql, read-only). Tests: 651 tools, 85 module. Limits: the stock rule still
+  comes first, so a sold-out typed match follows in-stock matches of lower tiers; names only; "trainer" is itself
+  ambiguous (CPR trainers). Agent note: scratch checks on throwaway indices used the `odoo_app` account of `.env`;
+  local branches already squash-merged were deleted (`git branch -D`) when starting 3.4, 3.5 and 3.6
 
 ## Latest results
-- **Starting synonym list on dev** (runs `ndcg-dev-direct-20261127T045735Z` vs `…045354Z`, `ndcg-dev-typo-direct-
-  20261127T045843Z` vs `…045452Z`, commit 1a43662; comparison sections of `results/summary/ndcg-dev-direct.md` and
-  `ndcg-dev-typo-direct.md`): `es_tuned` −0.0002 on dev, +0.0002 on dev-typo (pre-registered limit −0.005): kept
+- **Starting synonym list with tiers** (runs `ndcg-dev-direct-20261128T204514Z`, `ndcg-dev-typo-direct-20261128T204555Z`
+  against the empty-set runs of 2026-11-27; `results/summary/ndcg-dev-direct.md`, `ndcg-dev-typo-direct.md`): `es_tuned`
+  +0.0014 on dev, −0.0002 on dev-typo, neither significant (limit −0.005: kept); http = direct on 300/300 (run
+  `ndcg-dev-both-20261128T204653Z`, table not committed). Dev numbers, optimistic
 - **Relevance tuning on dev** (`results/summary/tuning-dev.md`, 14 runs `results/tune-*` from clean commits;
   method `docs/evaluation/experiments.md`): see the table; decisions computed by the pre-registered rule
 - **NDCG@10 on dev with `TUNED_V1`** (run `ndcg-dev-both-20261127T025204Z`, git a1cb6d6,
@@ -619,21 +614,8 @@ Updated: 2026-11-27 by agent session 10 — Task 3.6 (synonym management) done, 
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor: decide the fix for the literal-word bonus** (manual test of Task 3.6, run by the agent 2026-11-28,
-  backend parts through `odoo shell` because the agent does not sign in): passed — 20 rules listed with the
-  exact "Sent to search" lines, menu for administrators, invalid rules refused with clear messages (5 cases, none
-  saved), Settings "20 active rules, sent to search", `sneakers` ↔ `trainers` find the same 380 products.
-  **Failed in part:** `trainers` lists toy trains first (first sneaker at rank 23; rank 8 without the bonus): the
-  stemmer reduces "trainers" to "train", so the stem-based bonus rewards trains. Exploration (read-only, not
-  citable): scoring the typed words **exactly** (`name.std`, `brand.std`, `description.std`) moves the first sneaker
-  to rank 5 and keeps laptop/pc/sneakers/couch at rank 1, but as an always-on bonus it costs dev NDCG −0.006 to
-  −0.013 and dev-typo −0.037 to −0.061, so it must apply only when a synonym rule is involved in the query
-  (recommended: option A). Options: (A) exact bonus only when the query contains a word of an active rule (the module
-  knows its rules; ordinary queries unchanged; the direct evaluation mode cannot see the rules and would not apply
-  it, only http mode would); (B) no literal bonus, keep v1 (ordinary ranking; "pc" vs "laptop" order unmitigated);
-  (C) keep V2 as built (trains above sneakers for "trainers"). Stack note: the base image `odoo:19.0-20261015` is no
-  longer on the machine (only our built image); rebuilding the Odoo image needs it pulled (2.3 GB in `docker compose
-  pull` as `shop up` reported) — the existing containers were started with `docker compose start`
+- **Supervisor:** approve ADR-021 and say "merge" of PR #39 after CI. The base image `odoo:19.0-20261015` is not on the
+  machine: `shop up` refuses (use `docker compose start`), and rebuilding our image needs it (download, ask first)
 - **Supervisor: manual test of Task 3.6** (PR from `feat/synonyms`; the stack runs module 19.0.0.6.0):
   (1) Odoo › Website › Configuration › **Search synonyms**: the 20 starting rules; open one: "Sent to search";
   (2) try an invalid rule ("sofa" alone, or "a => b") → a clear message, nothing saved;
