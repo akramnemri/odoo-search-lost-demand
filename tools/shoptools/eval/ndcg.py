@@ -210,8 +210,7 @@ RULES_SQL = (
 
 
 def read_rules(repo_root: Path) -> list[Any]:
-        f"- Engines: `es_tuned` is {meta['config']['tuned']}, with {len(meta['synonym_rules'])} "
-        "active synonym rules; "
+    """The shop's active synonym rules, parsed by the module's own code: direct mode ranks as the shop does.
     Read-only, with psql in the `db` container like the doctor: no rights for the integration user."""
     from shoptools.doctor.system import RealSystem
 
@@ -552,8 +551,8 @@ def render_summary(
         f"({metrics.RESAMPLES:,} resamples), paired randomization tests "
         f"({metrics.PERMUTATIONS:,} permutations), "
         f"seed {meta['seed']}.",
-        f"- Engines: `es_tuned` is {meta['config']['tuned']}, with {len(meta['synonym_rules'])} active synonym rules; "
-        "`query_builder.py` "
+        f"- Engines: `es_tuned` is {meta['config']['tuned']}, with {len(meta['synonym_rules'])} "
+        "active synonym rules; `query_builder.py` "
         f"SHA-256 `{meta['config']['query_builder_sha256'][:12]}…`. Index `{meta['shop']['index']}` "
         f"(definition {meta['shop']['definition_version']}), {meta['shop']['documents']:,} documents, "
         f"{meta['shop']['sold_out_documents']:,} sold out; module {meta['shop']['module_version']}.",
