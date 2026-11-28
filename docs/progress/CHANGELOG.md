@@ -3,6 +3,24 @@
 Milestone releases promoted from `develop` to `main` (`docs/ai/03_GIT_TESTING_PIPELINE.md` §2, §13). Details in the
 milestone notes (`docs/report/notes/`).
 
+## m3-search — 2026-11-28
+
+### What works now
+- The shop's search runs on Elasticsearch (versioned index as code, alias swap, incremental sync): typo tolerance,
+  synonyms, in-stock products first, pages, filters and sort as before. A change is searchable in about a second
+  (`results/summary/freshness-products.md`); if Elasticsearch fails, the shop uses Odoo's own search.
+- Search synonyms are managed in Odoo (Website > Configuration > Search synonyms), 20 starting rules, ranked in tiers.
+- Evaluation harness: NDCG@10 on 300 dev queries with intervals and paired tests (`results/summary/ndcg-dev-both.md`);
+  the tuned search is above Odoo's own search and above Elasticsearch out of the box on dev (the test set is unread).
+- Module 19.0.0.6.0; 652 tools tests, 85 module tests including Elasticsearch. Demo script:
+  `docs/report/notes/M3-checkpoint.md`.
+
+### Known limitations
+- The in-stock rule costs NDCG (ESCI labels ignore stock); a sold-out exact match comes after weaker in-stock matches.
+- The first search after an Elasticsearch restart can fall back once. Snapshot restore took 78 s at the gate (target
+  60 s).
+- No events, dashboards or lost-demand logic yet (M4–M6). No shop-owner interview yet (Task 1.6).
+
 ## m2-catalog — 2026-11-19
 
 ### What works now

@@ -1,19 +1,16 @@
 # STATUS
 
-Updated: 2026-11-19 by agent session 7 — Task 2.6 (M2 release): regression gate passed, task PR open
+Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the manual test and the release
 
 ## Current position
-- Milestone: M2 — Datasets, evaluation protocol, catalog import — **release in progress**. M1 released 2026-11-14
-  (PR #22, merge commit f3926a1, tag `m1-stack`)
-- M2 order: 2.1 ✓ → 2.2 ✓ → 2.3a ✓ → 2.3b ✓ → 2.4a ✓ → 2.4b ✓ (+ availability follow-up ✓) → 2.5 ✓ → 2.6. Task 1.6
-  (interview) still open, in parallel
-- Task: **2.6 — milestone note and promotion** (`docs/report/notes/M2.md`, `CHANGELOG.md`, regression gate items 1–3
-  + full-catalog baseline reproduction, SonarCloud fixes of 2.5, `--no-dev` keeps the table, `import verify --limit`)
-  — state: **implemented, gate passed, waiting for CI and the supervisor's manual test**; then the release PR
-  `develop → main` and tag `m2-catalog`. Protocol tags `protocol-v1` (5689f1e) and `protocol-v1.1` (27640d6)
-- Branch / PR: `docs/m2-release` (from `develop` d15bebd)
-- Local checkout: on `docs/m2-release`; no other worktree (the regress worktree was removed); ESCI in
-  `data/raw/esci/` (3 files, verified)
+- Milestone: M3 — Search engine (FR1–FR3, fallback, synonyms). M2 released 2026-11-19 (PR #32 4f62925, release PR
+  #33 merge commit 8c7558a, tag `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
+- M3 order: 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → **3.7**. Task 1.6 (interview) still open, in parallel
+- Task: **3.7 — checkpoint "search works" and promotion** — state: **prepared, stale table headers fixed; waiting for the manual test, "merge", then the release PR and the tag `m3-search`**
+- Branch / PR: `docs/m3-checkpoint` (from `develop` e880c7b) — PR to `develop` opened 2026-11-28
+- Local checkout: on `docs/m3-checkpoint`; ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
+  interim demo script `docs/report/notes/M3-demo.md` stays local and untracked (never committed unless asked;
+  listed in `.git/info/exclude`, local only)
 - Repository: https://github.com/akramnemri/odoo-search-lost-demand (public, default branch `develop`)
 
 ## Milestone 0 exit check (2026-10-28)
@@ -25,7 +22,10 @@ Updated: 2026-11-19 by agent session 7 — Task 2.6 (M2 release): regression gat
 - `main` still holds only the prompt pack: the first promotion `develop` → `main` is Task 1.7 (tag `m1-stack`)
 
 ## Environment
-- Doctor: 52 OK, 1 WARN (free disk 35.7 GB), 0 FAIL, 3 SKIP — 2026-11-19 with the stack up (72 GB on 2026-11-14 after the supervisor freed
+- Doctor: 55 OK, 1 WARN (free disk 33.6 GB), 0 FAIL, 2 SKIP — 2026-11-20 after the Task 3.3 live checks (one run
+  about 2 min after restarting Elasticsearch showed 3 FAIL "no answer" on its Elasticsearch checks; the next run
+  was clean, cluster healthy); 55 OK after the Task 3.2 manual test (new check `product
+  changes waiting`) (54 OK earlier that day; 52 OK, 1 WARN, 3 SKIP on 2026-11-19) (72 GB on 2026-11-14 after the supervisor freed
   space)
 - Stack: `uv run shop up|down|status|logs`; `compose.yaml` (project `odoo-search-lost-demand`); clean start from empty
   volumes healthy in 94 s; `shop up` from stopped 66–82 s; images pulled 2026-10-29 (2.34 GB compressed)
@@ -74,13 +74,24 @@ Updated: 2026-11-19 by agent session 7 — Task 2.6 (M2 release): regression gat
   above — **the baseline every campaign restores**, protocol §8); `before-2-4a` (2026-11-14, 19.8 MB: module
   19.0.0.1.0, no catalog); `baseline-empty` (2026-11-06, 6.9 MB: 1 product, module not installed);
   `after-1-2a-manual-test` (2026-11-06, older: its integration user cannot create products)
-- Module `website_sale_lost_demand` **19.0.0.2.0** in `shop` (upgraded 2026-11-14 with `odoo module upgrade`, then
-  `docker compose restart odoo`); 19.0.0.1.0 was installed from Apps on 2026-11-06 (browser re-test of 1.3);
+- Module `website_sale_lost_demand` **19.0.0.5.0** in `shop` (Task 3.3 branch, upgraded 2026-11-20 after
+  `uv run shop env init` added `LOAD_TEST_KEY` to `.env` and `docker compose up -d odoo` recreated the container
+  so it reads `LOST_DEMAND_LOAD_TEST_KEY`; then `docker compose restart odoo`). 19.0.0.4.0 (upgraded 2026-11-20 with `odoo module upgrade`, 10 s,
+  then `docker compose restart odoo`; 19.0.0.3.0 earlier that day, 19.0.0.2.0 since 2026-11-14). The upgrade logs
+  three "Missing not-null constraint on lost_demand.index.queue.*" warnings from its first registry load (code
+  ahead of the table); the columns are NOT NULL afterwards and a fresh install logs none. Snapshot `baseline-catalog` still holds
+  19.0.0.2.0: after restoring it, upgrade the module again (same catalog data; not re-saved without the supervisor); 19.0.0.1.0 was installed from Apps on 2026-11-06 (browser re-test of 1.3);
   snapshot `baseline-empty` is the state without it. `shop` also holds an archived throwaway user `ld_tester`
   (internal, Website designer) from that test. `shop test module` uses a throwaway `shop_test`, dropped after
   each run
-- Elasticsearch: users `odoo_app`, `shop_tools`, personal Kibana user `supervisor` (built-in `editor` role); no indices
-- Product index: none
+- Elasticsearch: users `odoo_app`, `shop_tools`, personal Kibana user `supervisor` (built-in `editor` role)
+- Product index (Tasks 3.1–3.2, 2026-11-20): alias `shop-products` → **`shop-products-v5`** (definition version 2:
+  `free_qty`), 19,869 documents (= Odoo's 19,869 products to index: active, `sale_ok`), 1,828 with
+  `in_stock=false`; kept in sync by the outbox (empty after the probe run). Old indices `shop-products-v1..v4`
+  (~70 MB each; v1–v4 are definition 1) kept — delete them only on the supervisor's instruction. Rebuilds: v1 17 s,
+  v2 14 s, v3 21 s (CLI), v4 28 s (Settings button), v5 17 s (CLI). Synonyms set `shop-synonyms`: created empty
+  by the first rebuild. The probe runs and the manual test left 64 inventory moves in `shop` on 2026-11-20
+  (each stock change undone by a second adjustment); every price and quantity is back to its value
 - Events stored: 0
 
 ## Last completed tasks
@@ -247,7 +258,8 @@ Updated: 2026-11-19 by agent session 7 — Task 2.6 (M2 release): regression gat
   sample), update 122 s, second run 66 s with 0 changes and the record untouched, `shop import verify` 10/10; built-in
   browser: an out-of-stock product shows "Out of Stock" with Add to cart hidden, an in-stock one (13) keeps Add to
   cart, one with 4 units shows "4 Units in stock". `baseline-catalog` re-saved. 3 new tool tests (390 total)
-- 2.6 — implemented 2026-11-19 on `docs/m2-release`, waiting for CI and the manual test — `baseline_search.py`: the
+- 2.6 — merged 2026-11-19 (PR #32, 4f62925, squash, after the supervisor's manual test); M2 released the same day:
+  release PR #33 (`develop → main`, merge commit 8c7558a), annotated tag `m2-catalog` on it — `baseline_search.py`: the
   5 SonarCloud findings of 2.5 fixed (regex without backtracking, outcome constants, `load_hand_picked` split, plain
   `if` for length buckets); `--no-dev` writes its run folder only and leaves `results/summary/baseline-search.md`
   unchanged. `shop import verify --limit N` draws from the first N products like `import catalog --limit N` (the
@@ -275,7 +287,195 @@ Updated: 2026-11-19 by agent session 7 — Task 2.6 (M2 release): regression gat
   code references; findings; screenshot list; limits). Published run from a clean checkout at 5bb9e2f (a first run
   on uncommitted code was discarded; the table keeps a "-dirty" mark when that happens). 14 new tool tests (404)
 
+- 3.1 — merged 2026-11-20 (PR #34, squash 7a393ca); manual test passed 2026-11-20, run by the agent: CLI rebuild
+  into v3 in 21 s; alias and count checked through the API as `shop_tools` (Kibana sign-in not used); Settings ›
+  Website block "In sync" 19,869/19,869 and its "Rebuild product index" button built v4 in 28 s; doctor
+  `product index alias` and `product index count` OK. What was built: index definition as
+  JSON in the module (`addons/website_sale_lost_demand/elastic/products/`: settings and analyzers of `04` §5,
+  strict mapping without `color` — Odoo has no colour field —, empty synonyms seed); `services/product_index.py`
+  (pure: definition loader, documents, versioned names, rebuild = synonyms set if missing → `shop-products-v<N+1>`
+  → bulk 500 per request → refresh → count must equal both the documents sent and Odoo's count → one `_aliases`
+  call; on any failure the alias stays, the half-built index is kept); `models/product_index.py`
+  (`lost_demand.product.index`, abstract: reads active `sale_ok` templates in batches of 500, stock from
+  `qty_available`, private `_rebuild()` for administrators/superuser); Settings › Website: index status (alias,
+  documents vs. products) and "Rebuild product index" button; `uv run shop index rebuild [--check]` (`odoo shell`
+  in the container; `--check` = the doctor's count check); doctor: `product index alias` (elastic) and
+  `product index count` (odoo, psql count vs. alias count); module 19.0.0.3.0 depends on `website_sale_stock`.
+  Synonym sets verified on the basic cluster (empty set accepted; a rule added later applied without reindex),
+  recorded in `docs/setup/VERSIONS.md`. Tests: 441 tools (+31), 27 module (+12, 3 of them `es`, on test-only
+  `shop-products-test*` indices removed after each test)
+
+- 3.2 — merged 2026-11-20 (PR #35, squash 85102c8, on the supervisor's "merge" after CI). **Manual test passed
+  2026-11-20, run by the agent** on the
+  supervisor's request ("do the manual test for me"); the Odoo backend sign-in was not used (the agent enters no
+  passwords), so backend steps ran through the same server code: (1) product 4242 set to 0 on hand by an
+  inventory adjustment over JSON-2 (what "On Hand › Apply" calls) → index `free_qty 0`, `in_stock false` after
+  0.63 s; the shop's own availability route `/website_sale/get_combination_info` gave `free_qty 0`, not orderable;
+  (2) Settings fields read in `odoo shell` as the admin user: "Reachable", "basic (active)", "In sync" on
+  `shop-products-v5` 19,869/19,869, "Up to date"; scheduled action active, every 1 minute; the form view holds
+  the new block; (3) Elasticsearch stopped: price saved in 0.11 s, Settings computed in 2.1 s with
+  "Unreachable … the shop keeps working" and "1 product changes waiting"; started again: searchable 51.4 s
+  later, block back to "Up to date"; (4) probe reproduction (below) and doctor OK; product 4242 restored (price
+  35.99, 6 on hand). Screenshots S3.1–S3.3 (`docs/report/kit/figures.md`) still need a signed-in browser.
+  Built: outbox
+  `lost_demand.index.queue` (template ID as a plain integer, rows written by a pre-commit callback, one per product
+  per transaction, then `ir.cron._trigger()`); hooks (all `super()` first): `product.template` and `product.product`
+  create/write/unlink (indexed fields only), `product.public.category` write(name)/unlink,
+  `stock.quant._update_available_quantity` (the one funnel of inventory adjustments, deliveries, receipts and
+  reservations); job *Lost-demand search: sync product changes to Elasticsearch* (every minute + trigger):
+  `FOR UPDATE SKIP LOCKED`, merge per product, bulk 500 through the alias with `require_alias=true`, delete
+  sent rows, refused items retried after 30 s doubling to 1 h (never dropped; "refused" after 10), outage =
+  rows untouched, never raises (Odoo deactivates failing cron jobs), 50 s budget then "partially done";
+  index stores the shop's **free quantity** (`free_qty`, website warehouse, `in_stock` also true for products
+  without stock tracking) — mapping `_meta.definition_version` 2, the sync waits for a rebuild when the alias
+  holds another version; rebuild and sync serialised by a PostgreSQL advisory lock (rebuild locks on its own
+  cursor, then reads on a new one: REPEATABLE READ snapshot after the lock), waiting rows due again after a
+  rebuild; Settings › Website block "Product changes" (waiting, refused, oldest); doctor `product changes
+  waiting` (odoo); `uv run shop probe products [--count 30] [--timeout] [--seed]`; module 19.0.0.4.0.
+  Found by tests: the job was first named `_flush`, which overrides the ORM's `BaseModel._flush()` (renamed
+  `_send_to_index`). Report kit `docs/report/kit/` created (supervisor's request) and its rule added to
+  `CLAUDE.md`. Tests: 462 tools (+21), 45 module (+18, 5 of them `es`)
+
+- 3.3 — merged 2026-11-20 (PR #36, squash b807c00, by the agent on the supervisor's "Merge now" after all six
+  checks were green). **Manual test run by the agent 2026-11-20** on
+  the supervisor's request (built-in browser for the public shop pages, scripts for the rest; no sign-in):
+  (1) "royal blue bedspreads" 1,000 results, a royal blue velvet bedspread first, category bar and price range
+  filled; page 2, "price low to high" sort, a category while searching (Bedding & Bath: only bedding hits),
+  "theottle cable" (throttle cables first), "windex" (Windex products first): all 200, no error;
+  (2) in-stock first: page 1 of three sold-out products' names is all in stock — **finding**: product 35's
+  exact name ranks it 1st with `es_tuned` but it is **absent** with the default `es_tuned_stock`: 14,664
+  in-stock products loosely match (typo tolerance, any word), the in-stock-first sort fills the 1,000 hits
+  before it; also the price sort and page 2 already show weak matches (a $2.99 eyeshadow for "royal blue
+  bedspreads"); (3) Elasticsearch stopped: "windex" in the browser shows Odoo's 36 results and its 2
+  categories, "theottle cable" Odoo's 0, no error page; started again: Elasticsearch results 97 s later (its
+  first answer, 1 s after start, was a 401 while its security index loaded, which re-opened the circuit for
+  30 s); while down, one warning per re-opening (every 30 s); doctor afterwards 55 OK, 0 FAIL.
+  **Fix (supervisor: "Option A", 2026-11-20):** `es_tuned_stock` asks Elasticsearch for the 1,000 best-scored
+  hits (sort `_score`, `template_id`) with `docvalue_fields: ["in_stock"]`, and `hit_ids(in_stock_first=True)`
+  puts in-stock ones first within them (stable): the stock rule reorders, never removes. Live re-check: the
+  three sold-out exact matches are back (pages 43–45 of 48, after every in-stock hit; page 1 all in stock).
+  Tests now 511 tools (+49 in 3.3), 64 module (+19: a sold-out best match shown after the in-stock ones on a
+  real page; on the real cluster, with room for one hit the sold-out best match is kept). One module run
+  errored on a 14 s page (12 s client timeout) while the supervisor's kind cluster `mlops-lab-*` was busy;
+  the re-run passed (same page 0.81 s). Module version unchanged (Python only); Odoo restarted.
+  Also found: `shop lint` (pre-commit `--all-files`) checks tracked files only — new files passed unchecked
+  until `git add`; fixed in 809df19
+  Built: `controllers/main.py` (`WebsiteSaleLostDemand`): `_shop_lookup_products` (website_sale/controllers/
+  main.py:239) — Elasticsearch ranks at most 1,000 template IDs (published, website, selected category and its
+  subcategories), Odoo re-filters them with `product.template._search_get_detail()`'s base domain as the shopper
+  and keeps Elasticsearch's order (or the sort the shopper picked); no text or engine `odoo` → `super()`; any
+  `EsUnavailable` / `ConfigError` / `MalformedResponse` → `super()` (native results). `_get_shop_domain`
+  (line 158): `super()` without the words AND id in the hits, so categories, attributes and price range follow.
+  `services/query_builder.py` (pure, snapshot-tested): `es_plain`, `es_tuned` v0 (untuned: shop analyzers,
+  name^3 brand^2 description, `fuzziness AUTO`, `prefix_length 1`), `es_tuned_stock` (in-stock first, rule (a),
+  default); ties by `template_id`, `_source: false`, `track_total_hits: false`. `services/shop_search.py`: engine
+  switch (`X-Lost-Demand-Key` = `LOAD_TEST_KEY`, `X-Lost-Demand-Engine`; with the key only, response header
+  `X-Lost-Demand-Engine-Used`, `odoo_fallback` on failure), one search through `guarded()`. `EsClient`: shopper
+  searches on their own 8-thread pool. Config `LOST_DEMAND_ES_SEARCH_MAX_HITS` (1,000, ≤ 10,000) and
+  `LOST_DEMAND_LOAD_TEST_KEY` (`.env.example`, compose, optional). Module 19.0.0.5.0. Design review findings
+  (category filter pushed to Elasticsearch, price kept Odoo-only, separate pool, `_get_shop_domain`) and the
+  test finding (category-page product links) in `docs/report/kit/engineering-log.md`. Tests: 505 tools (+43),
+  62 module (+17: 14 `HttpCase` on real `/shop` pages with a fake low-level client — order kept, unpublished
+  never shown, pages, category, chosen sort, typo with categories, no-hit, down, circuit, slow within budget,
+  switch with/without key —, 3 `es` on the real cluster: stemming, typo, in-stock rule). Live checks
+  (agent, 2026-11-20, observations, not recorded runs): `royal blue bedspreads` 0 results with `odoo`, 1,000 with
+  the Elasticsearch engines; `theottle cable` 0 → 768, throttle cables on top; warm pages median 246 ms
+  (`es_tuned_stock`) vs 453 ms (`odoo`), 18 requests each; Elasticsearch stopped: every page 200 with Odoo's
+  results (`odoo_fallback`), ~0.9 s for the first 3, then circuit open (one warning logged) ~0.3 s; started
+  again: Elasticsearch results 54 s later
+
+- 3.4 — merged 2026-11-21 (PR #37, squash b68a5cc, by the agent on the supervisor's "Merge now" after all six
+  checks were green). **Manual test passed 2026-11-21, run by the agent** on the
+  supervisor's request: (1) `uv run shop eval ndcg --engine all --mode both` at 4f5ea13 (440 s): the generated
+  table differs from the committed one only in its run line; (2) the table read: run line with a clean commit,
+  method notes, "dev only" warning, both modes, comparisons, consistency 300/300; (3) a second run (432 s):
+  every table row identical to the first; it had one Elasticsearch fallback in http mode (a single missed
+  500 ms deadline, no circuit opening, nothing in the Odoo log), answered by the engine on the retry; (4)
+  `--mode direct` alone 34 s with the same numbers; `--set test` and `--engine odoo --mode direct` refused with
+  their messages. Improvements from the test: progress lines are flushed at once (a redirected log stayed empty
+  until the end), and the run records which (engine, query) needed a retry (`run.json`
+  `fallback_retried`, table note). Tests 558 tools.
+  Implementation (2026-11-21):
+  Built: `tools/shoptools/eval/metrics.py` (NDCG@10 with ESCI gains, judged@10, condensed NDCG@10, percentile
+  bootstrap 10,000, paired randomization test 10,000, Holm) and `tools/shoptools/eval/ndcg.py` + `uv run shop eval
+  ndcg --set dev --engine <list>|all --mode http|direct|both [--limit N]`: `http` = real `/shop` pages through the
+  Task 3.3 evaluation headers (fallback retried once, then the run stops and writes nothing); `direct` =
+  Elasticsearch as `shop_tools` with the module's own `query_builder.py` loaded from its file; `both` adds the
+  consistency check; dev only (test sets refused until Task 8.2); inputs checked against the slice manifest and
+  the protocol's gains; run folder `run.json` (04 §12 fields: git, seed, versions, data SHA-256, shop and index
+  state, machine), `rankings.jsonl`, `scores.json`; table `results/summary/ndcg-dev-<mode>.md`. Found and fixed
+  during the task (details in `docs/report/kit/engineering-log.md`): the shared page parser skipped product
+  links with non-ASCII slugs (12 products, 4 judged for dev queries; found by the consistency check), and the
+  Task 2.5 baseline harness had silently measured Elasticsearch since Task 3.3 (no engine header): it now asks
+  for engine `odoo` and checks the answer; re-run 2026-11-21 (run `baseline-search-20261121T112213Z`, git
+  49e3979): every row identical to the committed table (kept). A first full NDCG run stopped when Docker
+  Desktop stopped (nothing written). Tests: 557 tools (+46: metrics 18, harness 22, parser 1, baseline fetcher 5);
+  no module change (module stays 19.0.0.5.0)
+
+- 3.5 — merged 2026-11-27 (PR #38, squash 899f714, by the agent on the supervisor's "Merge now" after all six
+  checks were green; configuration approved, stock rule (a) kept). Built:
+  `TunedConfig` in `services/query_builder.py` (fields, match type, fuzziness, prefix_length, tie_breaker,
+  minimum_should_match, name phrase bonus, internal-reference match, stock rule tiered/boosted), `TUNED_V0` kept,
+  **`TUNED_V1` = v0 + `tie_breaker` 0.3 + exact case-insensitive `ref` match** is the shop's configuration
+  (module 19.0.0.5.0, Python only; Odoo restarted); `tools/shoptools/eval/tuning.py` + `uv run shop eval tune
+  <variant> | --list | --table` (variant vs parent in direct mode on dev and a run-time **dev-typo** set, stream
+  `dev-typos`; paired difference with halves, hits, in-stock share, took p95, reference@1 on 50 seeded
+  products; decision computed by the pre-registered rule); `tuning.toml` (stage 1 committed before any run at
+  6d6c3c4, stage 2 at acc8e29, stage 3 at 0e59ad4); `docs/evaluation/experiments.md` (method, rule,
+  interpretation, no numbers); ADR-020 (Proposed). **14 experiments of a budget of 15**: kept the tie-breaker
+  and the reference match (and their combination `c01`); dropped 9 (typo tolerance off, `cross_fields`, prefix
+  0 and 2, "most words must match" — which did cut the weak tail but lost on typo queries —, `most_fields`,
+  phrase bonus, lighter description, unstemmed name); stock rule (b) ×1.2 gained clearly but kept 94.99 % in
+  stock in the top 10 (threshold 95 %), ×2.0 gained too little: **rule (a) stays** by the rule — the supervisor
+  may still choose (b) ×1.2. Fixed during the task: console output crashed on "Δ" in a Windows log (results
+  already written; safe output now); the table rounded 94.99 % to 95.0 % (two decimals now); the local demo
+  script made runs dirty (now in `.git/info/exclude`, local only). Tests: 603 tools, 65 module (+1 `es`: a
+  reference finds its product with v1, not with v0); one module run failed on my own test data (the reference
+  shared letters with a test product name) and passed after the fix
+
+- 3.6 — merged 2026-11-28 (PR #39, squash e880c7b, all 6 checks green; ADR-021 Accepted). `lost_demand.synonym` (Website › Configuration › Search synonyms, administrators; validated rules,
+  word forms shown as sent; sync by the existing job; 20 editable starting rules; Settings line); module 19.0.0.6.0.
+  **Ranking (ADR-021):** a search with a word of an active rule is ranked in tiers over the whole search (typed forms in
+  the name, then synonyms, then the rest); other searches keep `TUNED_V1` exactly. The first version (stemmed-word
+  bonus, `TUNED_V2`) was removed: "trainers" listed toy trains. `es` test: order for every term of every rule.
+  **Found and fixed:** Odoo runs the jobs of every database, so `shop_test` replaced the live synonyms set during module
+  tests (product sync of 3.2 had the same hole; all 19,869 live documents compared with Odoo on reference, name and
+  published state: no damage; price and stock not compared); `serves_the_shop` guards it. The state row could collide
+  between two runs (savepoint). **Corrected:** the starting list is not independent of the dev queries (no test query).
+  Direct mode reads the active rules (psql, read-only). Tests: 651 tools, 85 module. Limits: the stock rule still
+  comes first, so a sold-out typed match follows in-stock matches of lower tiers; names only; "trainer" is itself
+  ambiguous (CPR trainers). Agent note: scratch checks on throwaway indices used the `odoo_app` account of `.env`;
+  local branches already squash-merged were deleted (`git branch -D`) when starting 3.4, 3.5 and 3.6
+
 ## Latest results
+- **Starting synonym list with tiers** (runs `ndcg-dev-direct-20261128T204514Z`, `ndcg-dev-typo-direct-20261128T204555Z`
+  against the empty-set runs of 2026-11-27; `results/summary/ndcg-dev-direct.md`, `ndcg-dev-typo-direct.md`): `es_tuned`
+  +0.0014 on dev, −0.0002 on dev-typo, neither significant (limit −0.005: kept); http = direct on 300/300 (run
+  `ndcg-dev-both-20261128T204653Z`, table not committed); tables regenerated with a correct header in 3.7: dev-typo
+  −0.0009, same conclusion. Dev numbers, optimistic
+- **Relevance tuning on dev** (`results/summary/tuning-dev.md`, 14 runs `results/tune-*` from clean commits;
+  method `docs/evaluation/experiments.md`): see the table; decisions computed by the pre-registered rule
+- **NDCG@10 on dev with `TUNED_V1`** (run `ndcg-dev-both-20261127T025204Z`, git a1cb6d6,
+  `results/summary/ndcg-dev-both.md`): http `odoo` 0.3247, `es_plain` 0.5001, **`es_tuned` 0.5307**,
+  `es_tuned_stock` 0.4661; **`es_tuned` − `es_plain` +0.0306 [+0.0057, +0.0554], Holm p 0.0165** (v0 was not
+  significant); both Elasticsearch engines above `odoo` (Holm p 0.0003); direct and http agree 300/300. Dev
+  numbers, optimistic for the tuned engine (chosen on them): the reported comparison is Task 8.2. `es_plain`
+  moved 0.5000 → 0.5001 since 21 November without a query change (one near-tie at ranks 9–10 flipped:
+  segment statistics) — rebuild the index right before the M8 campaign
+- **NDCG@10 on the dev queries, all engines, both modes** (run `ndcg-dev-both-20261121T113222Z`, git 49e3979,
+  `results/summary/ndcg-dev-both.md`; reproduced by run `ndcg-dev-both-20261121T112458Z`: identical rows,
+  identical `scores.json`, rankings identical but for `took_ms`): http mode `odoo` 0.3247, `es_plain` 0.5000,
+  `es_tuned` (v0, untuned) 0.5216, `es_tuned_stock` 0.4599; `es_tuned` − `es_plain` +0.0216, interval crosses 0
+  (Holm p 0.11: no claim); both Elasticsearch engines above `odoo` (Holm p 0.0003); the stock rule costs about
+  0.06 (protocol: a product trade-off, to report); `odoo` shows no result for 73 queries (= the 2.5 baseline);
+  direct and http agree on 300/300 top 10s. **Dev only: a tuning baseline for Task 3.5, not a reported result**
+- **Product change → searchable in the index (FR1, target < 60 s)** (run `probe-products-20261120T174549Z`,
+  commit 55767d6, `results/summary/freshness-products.md`): 30 changes (15 price, 15 stock), **30 visible, 0
+  timeouts, p50 1.12 s, p95 2.19 s, max 4.38 s**. Index level only: the shop page searches Elasticsearch from
+  Task 3.3. Reproduced in the manual test from clean commit c8641c9 (run `probe-products-20261120T184703Z`,
+  not committed as the table): 30/30, p50 1.01 s, p95 1.19 s, max 1.21 s, 0 timeouts. Not a protocol result yet (04 §11.4 is measured again at the M8 campaign). Live outage check
+  (agent, 2026-11-20, not a recorded run): with Elasticsearch stopped a price write took 0.06 s and waited in
+  the outbox (0 refusals); visible 64.4 s after `docker compose start elasticsearch` (startup + next minute run)
 - **Baseline, Odoo's native shop search, dev queries** (run `baseline-search-20261115T022019Z`, commit 5bb9e2f,
   `results/summary/baseline-search.md`): of 300 dev queries, **73 (24 %) show no result** although every wanted
   product is in the shop (15 % for 1–2 words, 23 % for 3–4, 33 % for 5+, 46 % with a negation word); Odoo's
@@ -285,6 +485,44 @@ Updated: 2026-11-19 by agent session 7 — Task 2.6 (M2 release): regression gat
   `baseline-search-20261119T154209Z`, git bc36eb3): every table row identical
 
 ## Decisions since last milestone
+- Task 3.6 plan accepted 2026-11-27 ("go as the recommendations", after the supervisor asked for a deeper review
+  and a mitigation of over-broad rules): Odoo is the source of truth, the sync job pushes the whole set when it
+  differs (no Elasticsearch call on save); no analyzer change, Odoo adds singular/plural forms; a general-
+  vocabulary seed list measured on dev before/after (pre-registered: no loss above 0.005 on dev or dev-typo);
+  administrators only; **literal-word bonus**: a second scoring of the shopper's own words without synonyms
+  (`analyzer: shop_index`), so products matching the typed words rank above synonym-only matches (laptop before
+  pc); neutral for queries without synonyms (verified on test resources, to be verified on all dev queries)
+- Task 3.5 configuration approved (supervisor, 2026-11-27, "Approve, merge after CI"): `TUNED_V1`, ADR-020
+  Accepted
+- Task 3.5 stock rule (supervisor, 2026-11-27, "Keep rule (a)"): `es_tuned_stock` keeps rule (a) "tiered"
+  (every in-stock product before every sold-out one); rule (b) ×1.2 not chosen (ADR-020)
+- Task 3.5 plan accepted 2026-11-27 ("go as the recommendations", after a second, deeper review): query
+  settings as data (`TunedConfig`, `TUNED_V0` kept, the winner `TUNED_V1`); `uv run shop eval tune <variant>`
+  compares a variant with its parent in direct mode on dev and on a run-time **dev-typo** set (protocol typo
+  model, stream `dev-typos`); experiments pre-registered in three stages (single changes on v0, one combination,
+  stock rule (b) vs (a)), at most 15 runs; keep/drop computed by the pre-registered rule (+0.005 on dev and no
+  loss on either half of dev, or a functional goal met within −0.005); stock rule (a) stays unless (b) gains
+  ≥ 0.02 with ≥ 95 % in-stock in the top 10 (supervisor decides); exact internal-reference match if it costs
+  nothing
+- Task 3.4 plan accepted 2026-11-20 ("go as the recommendations", after a second, deeper review): paired
+  statistics (difference interval, randomization test, Holm) included now; `--engine all` adds
+  `es_tuned_stock`; an Elasticsearch fallback in `http` mode fails the run (one retry); `--mode both` with the
+  consistency check; no test-set path before the freeze (Task 8.2)
+- Task 3.3 manual-test finding (supervisor, 2026-11-20, "Option A"): the in-stock rule (a) applies after the
+  1,000-hit relevance cut, never before it; Task 3.5 still measures `minimum_should_match` and rule (b)
+- Task 3.3 plan accepted 2026-11-20 ("go as the recommendations", after the supervisor asked for a second,
+  deeper review): engines `es_plain`, `es_tuned` (v0, untuned) and `es_tuned_stock` (shoppers' default, in-stock
+  first by rule (a)); at most 1,000 hits per search; an explicit sort order sorts the hits with Odoo's order;
+  Elasticsearch shows published products only, also to internal users
+- Task 3.2 plan accepted 2026-11-20 ("go as the recommendations", after a deeper review): index the free
+  quantity (definition version 2, rebuild once), the probe measures change → searchable in the index until
+  Task 3.3 adds the shop page, refused rows kept and retried hourly (never dropped)
+- Report kit (supervisor, 2026-11-20): `docs/report/kit/` is updated at the end of every task (Odoo overrides,
+  engineering log, figures, results index, outline); rule in `CLAUDE.md` and the task report template (03 §14)
+- Task 3.1 plan accepted 2026-11-19 ("Go, as recommended"): index files inside the module (the Odoo container mounts
+  only `addons/`; `elastic/README.md` points there); `shop index rebuild` runs the rebuild in `odoo shell`, no
+  administrator rights for the API user; empty synonyms seed until Tasks 3.5/3.6 (chosen on dev queries); no `color`
+  field; old indices kept until the supervisor deletes them
 - Repository `odoo-search-lost-demand`, public; code license LGPL-3.0-only (`LICENSE` + `COPYING`)
 - Repository stays on the Windows drive (consequence in ADR-014: restart Odoo after Python changes)
 - Version table approved (ADR-018); PostgreSQL 16 kept; Docker Desktop stays at 4.60.1
@@ -361,10 +599,12 @@ Updated: 2026-11-19 by agent session 7 — Task 2.6 (M2 release): regression gat
 - Kibana and Elasticsearch memory under real dashboard and indexing load is not measured yet (M4, M7, M8)
 - Clean start 387 s on 2026-11-19 (target < 5 min; 93 s on 2026-11-14) with ~17 containers of other projects running
   (a kind cluster among them); the timing targets assume a quieter engine. Stop other stacks before timed runs
-- Fresh stack: cluster health yellow — Kibana 9.5 creates `.entity_analytics.watchlists.default` with 1 replica,
-  which a one-node cluster cannot assign. Not blocking; follow-up: set `number_of_replicas: 0` on it in `es-setup`
-  (or an index template) in M3
-- Free disk 35.7 GB on 2026-11-19 after the gate (doctor WARN below 50 GB): enough for M3; never prune without the supervisor
+- Fresh stack: cluster health was yellow at the M2 gate. Checked 2026-11-20: Kibana 9.5 creates
+  `.entity_analytics.watchlists.default` with `auto_expand_replicas: 0-1`, so on one node it settles at 0 replicas
+  (green on the real stack). The yellow was most likely transient while Kibana started; `es-setup` cannot change an
+  index created after it runs, so nothing was changed. Re-check at the M3 regression gate
+- Free disk 39.2 GB on 2026-11-20 (35.7 GB on 2026-11-19; doctor WARN below 50 GB): enough for M3; never prune
+  without the supervisor
 - The PostgreSQL password was shown once in the agent chat (process list check, before the fix); it never reached
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
@@ -373,12 +613,43 @@ Updated: 2026-11-19 by agent session 7 — Task 2.6 (M2 release): regression gat
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor: manual test of Task 2.6** (PR from `docs/m2-release`): read `docs/report/notes/M2.md` and the
-  `m2-catalog` entry of `docs/progress/CHANGELOG.md`; optionally `uv run shop eval baseline-search --no-dev`
-  (about 30 s) and check that `git status` shows `results/summary/baseline-search.md` unchanged; optionally
-  `uv run shop import verify --limit 500` (10 of 10 on the full shop)
-- Then, on the supervisor's "merge": squash-merge the task PR, open the release PR `develop → main` (merge commit,
-  gate results in the description), and after it merges tag `m2-catalog` on `main`
+- **Supervisor:** (1) run `docs/report/notes/M3-checkpoint.md`; (2) done: the generators' stale header text is fixed and the tables regenerated (652 tool tests); (3) "merge" of the 3.7
+  PR after CI, then the release PR `develop → main` (merge commit) and the tag `m3-search`. Regression gate of
+  2026-11-28 passed (items 1–5 and 10): `docs/report/notes/M3.md`
+- Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,
+  Kibana not needed); (2) open `results/summary/ndcg-dev-both.md`; (3) run it again and compare the table rows
+  (`git diff results/summary/ndcg-dev-both.md` shows only the run line); optional: `--mode direct` alone
+  (under a minute), `--set test` (refused)
+- Task 3.5 must address what remains of the 3.3 finding: sold-out exact matches sit after up to ~1,000 weak in-stock matches
+  (`minimum_should_match`, rule (b) "boosted"), and weak matches surface under the price sort. The original manual-test steps, kept for the supervisor's own run (the stack
+  runs module 19.0.0.5.0 with the fix):
+  1. Browser, `http://127.0.0.1:8069/shop?search=royal blue bedspreads` (Odoo alone finds nothing: baseline),
+     `theottle cable` (typo), `windex`: results, prices, pages; open page 2; pick "Price - Low to High" in the
+     sort menu; open a category from the left list while searching;
+  2. a sold-out product of the results sits after the in-stock ones (e.g. search a word of the Giftgarden shelf
+     from the 2.4b follow-up);
+  3. `docker compose stop elasticsearch`, search again: results (Odoo's own, e.g. `royal blue bedspreads` shows
+     none, `windex` 36), no error page; `docker compose start elasticsearch`: within ~1–2 min Elasticsearch
+     results return (breaker cooldown 30 s after Elasticsearch answers again);
+  4. optional: `uv run shop doctor`; read `docs/report/kit/odoo-overrides.md` § Task 3.3;
+  5. say "merge" (or what to change). Screenshots S3.7–S3.9 (`docs/report/kit/figures.md`) need a browser.
+- Known limits to decide later (not bugs of 3.3): the sort menu still says "Featured" while results are in
+  relevance order (a "Relevance" entry would be a template change); the Elasticsearch engines do not search the
+  internal reference (`default_code`), Odoo's does — a Task 3.5 candidate; typo tolerance makes totals large
+  (capped at 1,000) — `minimum_should_match` is a Task 3.5 experiment; the first search after a restart of
+  Elasticsearch can fall back once (cold caches, 518 ms measured)
+- Task 3.2's optional screenshots S3.1–S3.3 and its manual-test steps, for reference:
+  1. Odoo › Inventory › a product › "On Hand" › set the quantity to 0 (or Settings › Website, change a price);
+     within a minute `GET shop-products/_search?q=template_id:<id>` (Kibana Dev Tools, read-only) shows
+     `free_qty: 0`, `in_stock: false` (shop ordering by stock comes with Task 3.3);
+  2. Settings › Website › "Product changes": "Up to date"; Settings › Technical › Scheduled Actions shows
+     "Lost-demand search: sync product changes to Elasticsearch" (every 1 minute);
+  3. `docker compose stop elasticsearch`, change a price: the save is instant and the block shows "1 product
+     changes waiting"; `docker compose start elasticsearch`: within ~1–2 min it is sent (block back to "Up to date");
+  4. `uv run shop probe products` → read p50/p95 (last run: p95 2.19 s), then `uv run shop doctor`
+     (`product changes waiting` OK);
+  5. read `docs/report/kit/odoo-overrides.md` (the file asked for the report)
+- Supervisor: old product indices (`shop-products-v1..v3`, ~70 MB each) are kept; say when to delete them
 - Idea for M4/M6 (not decided): Odoo's "Get notified when back in stock" form on out-of-stock pages is an explicit
   lost-demand signal (a shopper asking for a missing product); consider it as an extra event
 - Agent note: `odoo module upgrade -c /etc/odoo/odoo.conf -d shop website_sale_lost_demand` inside the `odoo`

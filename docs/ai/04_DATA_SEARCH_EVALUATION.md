@@ -141,6 +141,7 @@ Index `shop-products-v<N>`, alias `shop-products`, 1 shard, 0 replicas, refresh 
     }
   },
   "mappings": {
+    "_meta": { "definition_version": 2 },
     "dynamic": "strict",
     "properties": {
       "template_id":  { "type": "integer" },
@@ -157,7 +158,7 @@ Index `shop-products-v<N>`, alias `shop-products`, 1 shard, 0 replicas, refresh 
       "categories":   { "type": "keyword" },
       "category_ids": { "type": "integer" },
       "price":        { "type": "scaled_float", "scaling_factor": 100 },
-      "qty_available":{ "type": "float" },
+      "free_qty":     { "type": "float" },
       "in_stock":     { "type": "boolean" },
       "published":    { "type": "boolean" },
       "website_ids":  { "type": "integer" },
@@ -173,7 +174,16 @@ Notes:
   Verify on the running Basic cluster that the synonyms API works; if it does not, fall back to file or inline synonyms
   regenerated from Odoo plus the reload-search-analyzers API, and record the decision.
 - Synonym sets apply at search time only (`updateable: true`): updates need no reindex.
+- As built (Task 3.6, ADR-021): the rules live in Odoo (`lost_demand.synonym`) and the sync job replaces the set
+  `shop-synonyms` when it differs; synonyms run before the stemmer, so Odoo sends each term with its simple
+  singular/plural form; a search containing a rule word is ranked in tiers over the whole search (typed forms in the
+  name, then synonyms, then the rest: `_ranked_by_tier`), every other search is unchanged; test indices use their own set
+  (`IndexNames.synonyms_set`). Starting list: 20 rules, `data/lost_demand_synonym_data.xml`.
 - `*.std` subfields (standard analyzer) let the **plain** engine represent "Elasticsearch out of the box" without a second index.
+- As built (Tasks 3.1–3.2): no `color` field (Odoo has none); `free_qty` = what the shop can sell (on hand minus
+  reserved, website warehouse, Odoo's own rule) replaced `qty_available` in definition version 2 (Task 3.2);
+  `in_stock` = `free_qty > 0` or the product does not track stock. `_meta.definition_version` is raised at
+  every mapping or analyzer change: the incremental sync writes only into an index of the current version.
 - Later fields: `popularity` (`rank_feature`, only with the leakage rule of §3), `embedding` (`dense_vector`, FR13).
 
 ## 6. Query design
@@ -187,6 +197,20 @@ Notes:
 | `hybrid` (FR13) | `es_tuned_stock` fused with kNN on embeddings, fusion done in the module |
 
 All engines apply the same filters: `published = true`, current website, plus FR5 filters.
+
+As built (Task 3.3, `services/query_builder.py`, bodies pinned by snapshot tests): `es_plain` as above; `es_tuned`
+**v0, not tuned yet** = `multi_match` `best_fields` over `name^3`, `brand^2`, `description` (shop analyzers:
+stemming + synonyms) with `fuzziness: AUTO`, `prefix_length: 1`; `es_tuned_stock` = `es_tuned`'s 1,000
+best-scored hits, then in-stock ones first within them, by score in each group (rule (a) applied **after** the
+cut: supervisor's option A, 2026-11-20 — sorting by stock before the cut let weak in-stock matches push a
+sold-out exact match out of the results; the module reads `in_stock` with `docvalue_fields`), the shop's
+default. All sort ties by `template_id` (reproducible order), return IDs only (`_source: false`,
+`track_total_hits: false`), at most 1,000 hits.
+As tuned (Task 3.5, ADR-020): `es_tuned` uses `TUNED_V1` = v0 + `tie_breaker` 0.3 + an exact, case-insensitive
+match on the internal reference `ref` (a `bool` with the `multi_match` or the `term`, `minimum_should_match` 1);
+`es_tuned_stock` keeps rule (a). Experiments, rule and interpretation: `docs/evaluation/experiments.md`; numbers:
+`results/summary/tuning-dev.md`; tool: `uv run shop eval tune <variant> | --list | --table` (direct mode, dev and
+a run-time dev-typo set, stream `dev-typos`).
 
 **Tuning space** (dev set only, one change per experiment, each recorded in `docs/evaluation/experiments.md`
 with its NDCG@10 and run ID): analyzers and stemmer, field boosts, `best_fields` vs `cross_fields` vs `most_fields`,
@@ -339,6 +363,15 @@ write the summary to `results/summary/`, and report in `docs/evaluation/results.
   test between engines on per-query scores; report differences and p-values.
 - The test set is run **once**, after the configuration freeze (Task 8.1).
 - Threats: labels reflect Amazon's catalog; our catalog is a slice; Odoo's native ordering is not relevance-based by design.
+- As built (Task 3.4): `tools/shoptools/eval/metrics.py` (NDCG@10, judged@10, condensed NDCG@10, percentile bootstrap,
+  paired randomization test, Holm) and `tools/shoptools/eval/ndcg.py`: `uv run shop eval ndcg --set dev --engine
+  <list>|all --mode http|direct|both [--limit N]`. `--set test`/`test-typo` are refused until Task 8.2. `http` sends
+  the evaluation headers (key + engine) and stops the run if Elasticsearch fails twice for a query (one retry);
+  `direct` loads the module's `query_builder.py` from its file (same query code, same 1,000-hit cut and stock rule).
+  A ranking is one shop page (`shop_ppg`, 21): NDCG@10 and judged@10 use its first 10, condensed NDCG@10 the whole
+  page. Seeded streams `ndcg-bootstrap:<engine>`, `ndcg-difference:<a>-<b>`, `ndcg-permutation:<a>-<b>` (mode-free:
+  identical scores give identical intervals in both modes). Inputs checked against `slice-manifest.json`. Table:
+  `results/summary/ndcg-dev-<mode>.md` (generated; `--limit` runs write only their run folder).
 
 ### 11.2 Lost-demand detection — hidden catalog (target: ≥ 80 % of hidden products flagged)
 

@@ -1,0 +1,127 @@
+# Engineering log: problems met, causes, fixes, lessons
+
+Newest task last. M1 and M2 problems are in the milestone notes' "Problems met" tables
+([M1](../notes/M1.md), [M2](../notes/M2.md)); the most instructive ones are repeated here in one line each so the
+report can tell the story of the project in one place.
+
+## Before M3 (summary)
+
+| Task | Problem | Cause | Fix | Lesson |
+|---|---|---|---|---|
+| 1.1 | A blank `admin/admin` database appeared at every start | `db_name` in `odoo.conf` makes Odoo 19 create it | `db_name` removed, `dbfilter` kept | read the server's start-up code, not only its docs |
+| 1.3 | Settings page took 7.7 s with Elasticsearch stopped | the DNS lookup of a stopped container takes 8 s and the client timeout does not cover it | every call in a thread pool with a hard deadline: 2.09 s | a timeout is only as good as the steps it covers |
+| 2.3b | Hiding single "Exact" products would make the lost-demand recall ≈ 3 % by construction | most E products are E for one query only | protocol v1.1 (B2): hide all E products of 20 % of the queries | measure the protocol on the data before using it |
+| 2.4b | Applying an unchanged stock quantity still created a move | `action_apply_inventory` always moves | adjust only differing products | idempotent imports must compare before writing |
+
+## M3 — Task 3.1 (product index, full rebuild)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| An index that points to a missing synonyms set is unusable | Elasticsearch resolves the set when the index is created | the rebuild creates the set first, and never overwrites it | order of creation is part of the design |
+
+## M3 — Task 3.2 (incremental sync, FR1)
+
+Found during the design review (before code), then confirmed in the Odoo 19 source:
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The index would say "in stock" for a product the shop shows as sold out | the shop uses the **free** quantity (on hand − reserved, website warehouse); the index used on-hand | index `free_qty`; reservations also trigger a sync; mapping version 2 | index what the user sees, computed the way the application computes it |
+| Products that do not track stock would look "out of stock" | their quantity is always 0 | `in_stock` = free quantity > 0 **or** not stock-tracked (Odoo's `_is_sold_out` rule) | copy business rules from the source, including their exceptions |
+| A sync write to a missing alias would create a plain index named like the alias | Elasticsearch auto-creates indices on write | bulk requests use `require_alias=true` (verified on the cluster) | defaults that "help" can break invariants (alias = only door) |
+| A failing sync job could be switched off by Odoo | Odoo deactivates a cron job after 5 failures over 7 days | the job never raises for an Elasticsearch problem: it logs, rows wait | read how the framework treats failure before choosing to raise |
+| A full rebuild could silently lose a change the sync had just sent | Odoo transactions are REPEATABLE READ: the rebuild could read with a snapshot older than the sync's last commit, then the alias swap drops the sync's write | the rebuild takes a PostgreSQL advisory lock on its own cursor, then reads on a *new* cursor; the sync skips while the lock is held; waiting rows go to the new index after the swap | isolation level decides correctness, not just locking |
+| After a mapping change, every sync write would be refused one by one | the index behind the alias still has the old mapping | mapping `_meta.definition_version`; the sync waits ("rebuild needed") instead of failing | version the schema the code writes to |
+
+Found by the tests:
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| 12 module tests errored on the first run; the outbox's own searches started the sync job | the job's method was called `_flush`, which overrides the ORM's `BaseModel._flush()` | renamed `_send_to_index` | check new method names against the framework's base classes |
+| `env.flush_model` does not exist | in 19.0 `flush_model` is a model method | `self.flush_model([...])` | never trust remembered APIs (project rule) |
+
+## M3 — Task 3.3 (shop search through Elasticsearch, with fallback)
+
+Found during the two design reviews (before code), by reading the Odoo 19 source and by trying the planned
+queries on the real index (read-only, as `shop_tools`, 2026-11-20; observations, not protocol results):
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| A typo query would show products but an empty category list and no attribute filters | `shop()` builds those from `_get_shop_domain()`, which still matched Odoo's words | override `_get_shop_domain()` too: Odoo's filters without the words, limited to the products found | follow every use of the data you replace, not only the main call |
+| With at most 1,000 hits, a category page could miss products of that category ranked lower | the category was only filtered by Odoo, after the cut | the selected category and its subcategories are also filtered in Elasticsearch | filter before cutting, re-check after |
+| Pushing the price filter into Elasticsearch would shrink the price slider to the current selection | Odoo computes the slider's range from all matches, ignoring the price filter | price, tags and attributes stay Odoo-only filters | mirror the framework's semantics, not just its results |
+| A slow sync job could make shoppers' searches queue | one worker pool of 4 threads served both background jobs and shopper calls | shopper searches got their own 8-thread pool | isolate the latency-critical path |
+| The first search after Elasticsearch starts can miss the 500 ms deadline (518 ms measured, cold caches) | caches are empty at start; warm searches took 30–150 ms | accepted: one fallback, the circuit needs 3 failures to open | measure cold and warm paths separately |
+| Typo tolerance (`fuzziness: AUTO`) matches far more products ("windex": 36 → 3,018) | each word may differ by up to 2 letters | top results stay right; totals are capped at 1,000; `minimum_should_match` etc. are Task 3.5 experiments | a recall gain has a precision cost: measure it (NDCG) |
+| Odoo's search finds a product by its internal reference; the Elasticsearch engines do not | `ref` is indexed but not among the searched fields | left for Task 3.5 (one change at a time); ESCI queries never contain references | list functional gaps, don't hide them |
+
+Found by the tests:
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The category-page test saw no product, though the page listed them | on a category page Odoo 19 links a product as `/shop/<category>/<product>` (`product_template.py:1117`, `_get_product_url`); the page parser expected `/shop/<product>` | the test parser accepts both forms. The baseline harness parses only `/shop?search=` pages (no category), so its results are unaffected; the Task 3.4 harness must accept both | check a test's own parser against the real markup when it says "nothing" |
+
+Found by the manual test (agent, 2026-11-20):
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| A sold-out product searched by its exact name is not in the results at all (ranked 1st without the stock rule) | typo tolerance and "any word" matching find 14,664 in-stock products; the in-stock-first sort is applied before the 1,000-hit cut, so in-stock weak matches fill every place | supervisor's option A: Elasticsearch ranks by score only and the stock rule reorders the 1,000 best hits (`docvalue_fields: in_stock`); live re-check: the three sold-out exact matches tested are back, on pages 43–45 of 48. Still deep in the list: Task 3.5 (`minimum_should_match`, rule (b)) | a sort rule and a result cap interact: decide which comes first, and test with a product that should lose the sort |
+| The "price low to high" sort and page 2 show unrelated products | the 1,000 hits include weak matches, which a non-relevance sort brings to the top | Task 3.5 (fewer weak matches) | a recall-oriented query needs a precision floor once users can re-sort |
+| Recovery after an Elasticsearch restart took 97 s once (54 s before) | its first answer was 401 while the security index loaded; a failure in the trial re-opens the circuit for 30 s | none needed: designed behaviour, documented | readiness is more than "port open" |
+| `shop lint` passed although 6 new files broke the format and line-length rules (CI would have failed) | pre-commit `--all-files` checks tracked files only; the new files were not yet added to git | formatted, lines shortened; run the lint after `git add` | a gate only covers what it sees: stage new files before running it |
+
+## M3 — Task 3.4 (NDCG harness)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| One dev query's top 10 differed between the `direct` and `http` modes (the consistency check) | Odoo keeps non-ASCII letters in URL slugs (a Cyrillic "kha" that looks like an "x"; Chinese, Hindi): 12 products, 4 judged for dev queries; the page parser accepted only `[a-z0-9-]` | the parser accepts any slug character but `/ ? # "` (shared with the baseline harness); then 300/300 identical | build the cross-check into the harness: it found what unit tests with ASCII fixtures could not |
+| Re-running the Task 2.5 baseline after that fix gave a different table ("theottle cable": 0 → 768 results) | since Task 3.3 a plain `/shop?search=` is answered by Elasticsearch; the baseline harness sent no engine header and silently measured `es_tuned_stock` | it now sends the evaluation headers (engine `odoo`) and stops unless the shop answers with `odoo`; re-run: every row identical to the committed table | changing a default changes what old measurement tools measure: make tools name what they measure and check it |
+| Identical scores in the two modes got slightly different confidence intervals | the bootstrap's random stream was labelled per mode | streams labelled per engine (and per pair), not per mode | a seed label is part of the method: choose it so equal inputs give equal outputs |
+| The first full run stopped at an HTTP 500 | Docker Desktop stopped running mid-run (not the harness) | the run wrote nothing (by design); re-run after Docker was restarted | partial results must never look like results |
+| `run.json` cannot list the synonym rules | the `shop_tools` role has no synonyms privilege (cluster `manage_search_synonyms`) | recorded as a limit; Task 3.6's synonym model can be read over JSON-2 | write down what a run cannot record |
+| A run's log file stayed empty for its 7 minutes (manual test) | Python buffers stdout when it goes to a file | progress lines are flushed at once | long jobs must report progress where the operator looks |
+| One of 1,200 http searches fell back to Odoo once in a re-run (retried, same results) | a single Elasticsearch answer slower than the shop's 500 ms deadline (no circuit opening) | the run now records which engine and query needed a retry (`run.json`, table note) | a retry that hides a problem must leave a trace |
+
+## M3 — Task 3.5 (relevance tuning)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Tuning on 300 queries can chase noise and choose by taste | many small effects, one dev set | experiments, stages and a keep/drop rule committed before any run; the decision is computed by code (`tuning.decide`); each gain must hold on both halves of dev; a budget of 15 runs | pre-register the method, then let the code decide |
+| Typo tolerance would look useless on dev queries | dev queries rarely contain typos | a run-time dev-typo set with the protocol's own typo model; no variant may lose more than 0.005 on it | measure a requirement on data that exercises it, without touching the test set |
+| All 11 stage-1 runs ended with a crash | a redirected stdout is cp1252 on Windows and has no "Δ"; the crash came after the results were written | console output replaces characters the encoding lacks | write results before reporting them, and test output on the real console |
+| A local untracked file would mark every run `-dirty` | `git status --porcelain` lists untracked files; the supervisor's demo script is kept local | the file is in the repository's local `.git/info/exclude` (not committed, not global) | the dirty flag must reflect the code, so keep local files out of git's view |
+| The generated table's "95.0 %" contradicted its own "keep (a): needs 95 %" | rounding: the real value was 94.99 % | two decimals; `shop eval tune --table` regenerates the table from the run folders | when a threshold decides, print enough digits to see it |
+| A lower-weighted copy of the name field (`name.std`) changed nothing at all | `best_fields` keeps only the best field's score; the stemmed name, weighted higher, always wins | none (dropped by the rule) | know how a scoring mode combines fields before adding fields to it |
+| The variant that removed the weak tail ("most words must match") hurt typo queries | a typo can make a required word miss | dropped by the rule; the weak tail remains an open point (ADR-020) | a precision lever and typo tolerance interact: measure both |
+| `es_plain`, whose query did not change, moved by 0.0001 between 21 and 27 November (one query: ranks 9 and 10 swapped) | BM25 statistics include deleted copies of updated documents until Elasticsearch merges segments, so near-ties can flip between days (within a day, runs are identical) | none needed now; before the M8 test campaign, rebuild the index (fresh segments) right before the runs — noted in STATUS | "same index" means same segments too: rebuild before a measurement that must be exactly reproducible |
+
+## M3 — Task 3.6 (synonyms)
+
+Found during the design review, on the cluster with throwaway resources (before code):
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| A rule "sneakers, trainers" would not expand "trainer" | the search analyzer applies synonyms before stemming: rules match only the exact forms they list | Odoo sends each term with its simple singular/plural form, shown to the administrator | test the analyzer chain with `_analyze` before designing on top of it |
+| Moving synonyms after stemming would fix forms but merge unrelated words | the stemmer turns "trainers" into "train" (a toy train would bring sneakers) | not done: analyzer unchanged, no rebuild | a "cleaner" fix can be worse: check what the stemmer really does |
+| Elasticsearch stored "=>" as a valid rule | its synonyms API hardly validates rule text | validation in Odoo with clear messages | never rely on the remote system to validate input |
+| With a rule "laptop, pc", a search for "pc" listed laptops first (the supervisor's concern, confirmed) | the rarer word gets a higher score (BM25 idf), so synonym matches can outrank the typed word | first a bonus on the typed words (`TUNED_V2`, boost 3; its neutrality was checked only on searches without synonyms); removed later, see the toy trains entry below: tiers replaced it | measure a countermeasure's side effects on everything else, not only on the case it fixes |
+
+Found while building and testing:
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The settings view referred to the synonyms action before it existed | manifest data files load in order | synonym views listed before the settings view | an XML reference needs its target loaded first |
+| The ndcg comparison test lost a run | two fake runs in the same second got the same run id (real runs take minutes) | the test renames the first run folder | timestamps are not unique ids under fast tests |
+| The upgrade logged "missing not-null constraint" for the new model | the registry's first load runs before the table exists (same as Task 3.2) | none needed: the columns are NOT NULL afterwards (checked with `information_schema`) | read a warning's cause before acting on it |
+| The literal-word bonus put toy trains above sneakers for "trainers" (manual test), and 75 page-1 products out of order over all rule words, not only there | it scored stemmed words; its check covered only searches without synonyms | replaced by tiers over the whole search, only when a rule word is present; an `es` test orders every term of every rule | test the case a change is for, over all its inputs, not only that it leaves the others alone |
+| Tiers on the rule word alone made longer searches worse than no tier ("trainers women") | one word outweighed the rest of the search | the tier asks for the whole search | a probe that does not share the design's own definition finds what the first probe hides |
+| The module tests' database was replacing the live synonyms set | Odoo runs the scheduled jobs of every database; all reach the same Elasticsearch; the product sync of Task 3.2 had the same hole (every live document compared with Odoo on reference, name and published state: no damage) | `serves_the_shop`: only `ODOO_DB_NAME` writes | an unexplained test failure (a row nobody wrote) deserves its cause, not a retry |
+| A data record for the state row would have broken the next upgrade of `shop` | the row already existed there without an XML id | stored in a savepoint instead; looked at the real database first | check the live data before adding a unique record |
+| The documents said the starting list was written without seeing dev queries | not true: dev examples had been read in the same session | corrected everywhere | provenance claims must be checked like numbers |
+
+## M3 — Task 3.7 (checkpoint)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Generated NDCG tables still said "version 0, not tuned yet" two tasks after the tuning | the sentence is fixed text in `ndcg.py`, not read from the run | the header names the configuration and the number of rules from the run (`tuned_label`, test); tables regenerated | text in a generated file should come from the run or be left out |
+| The gate's tests and snapshot were refused ("odoo is not running and healthy") after a restart | the script did not wait for Odoo to be healthy | redone after a wait | a gate script waits on health, not on a command's return |
+| On the fresh index `es_plain` had 293 of 300 identical top 10s in the two modes | likely the import's backlog was being sent to the index during the run (not checked) | none: the tuned engines had 300 of 300 | let the outbox empty before measuring a rebuilt index |

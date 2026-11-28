@@ -12,12 +12,22 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from shoptools import __version__, catalog_import, moduletest, odoodb, odoosrc, snapshot, stack
+from shoptools import (
+    __version__,
+    catalog_import,
+    index_rebuild,
+    moduletest,
+    odoodb,
+    odoosrc,
+    probe,
+    snapshot,
+    stack,
+)
 from shoptools.data import esci, slice_builder
 from shoptools.doctor.expected import VERSIONS_FILE, find_repo_root, load_expected
 from shoptools.doctor.report import SECTIONS, run_doctor
 from shoptools.envfile import PROFILES, init_env
-from shoptools.eval import baseline_search
+from shoptools.eval import baseline_search, ndcg, tuning
 
 ACTION_METAVAR = "<action>"
 
@@ -37,8 +47,8 @@ PLANNED_COMMANDS: dict[str, tuple[str, str]] = {
     "data": ("fetch datasets and build the catalog slice", "2.1"),
     "import": ("import the catalog into Odoo", "2.4"),
     "index": ("rebuild or check the product index", "3.1"),
-    "probe": ("measure freshness of products and events", "3.2"),
-    "eval": ("run evaluation campaigns (baseline search; later NDCG, detection, speed)", "2.5"),
+    "probe": ("measure freshness of product changes (events in M4)", "3.2"),
+    "eval": ("run evaluation campaigns (baseline search, NDCG; later detection, speed)", "2.5"),
     "kibana": ("import or export Kibana saved objects", "4.5"),
     "shoppers": ("run Locust virtual shoppers", "5.3"),
     "scenario": ("run scripted end-to-end scenarios", "6.4"),
@@ -341,13 +351,115 @@ def _add_eval_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="only the hand-picked queries (skip the 300 dev queries); writes the run folder, not the table",
     )
+    ndcg_parser = kinds.add_parser(
+        "ndcg",
+        help="NDCG@10 of the search engines on the dev queries (Task 3.4; read-only)",
+    )
+    ndcg_parser.add_argument(
+        "--set",
+        dest="query_set",
+        default=ndcg.DEV,
+        help="query set: dev or dev-typo (test and test-typo are refused until the freeze, Task 8.2)",
+    )
+    ndcg_parser.add_argument(
+        "--engine",
+        default=",".join(ndcg.DEFAULT_ENGINES),
+        help=f"comma-separated engines, or all ({', '.join(ndcg.ALL_ENGINES)}); default: protocol's three",
+    )
+    ndcg_parser.add_argument(
+        "--mode",
+        choices=ndcg.MODES,
+        default=ndcg.HTTP,
+        help="http: real /shop page (reported numbers); direct: Elasticsearch only; both: both + consistency",
+    )
+    tune = kinds.add_parser(
+        "tune",
+        help="one relevance-tuning experiment on the dev queries (Task 3.5; read-only, direct mode)",
+    )
+    tune.add_argument("variant", nargs="?", help="a variant of tools/shoptools/eval/tuning.toml")
+    tune.add_argument("--list", action="store_true", help="list the variants and their decisions")
+    tune.add_argument(
+        "--table", action="store_true", help="rewrite the table from the run folders; run nothing"
+    )
+    ndcg_parser.add_argument(
+        "--compare-to",
+        default=None,
+        help="an earlier run folder name (results/ndcg-...): paired difference with it on the same queries",
+    )
+    ndcg_parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="only the first N dev queries (a quick look: writes the run folder, not the table)",
+    )
 
 
 def _run_eval(namespace: argparse.Namespace) -> int:
     repo_root = _repo_root("eval")
     if repo_root is None:
         return 1
+    if namespace.eval_kind == "tune":
+        return tuning.run_tune(
+            repo_root, namespace.variant, list_only=namespace.list, table_only=namespace.table
+        )
+    if namespace.eval_kind == "ndcg":
+        engines = (
+            ndcg.ALL_ENGINES
+            if namespace.engine == "all"
+            else tuple(name.strip() for name in namespace.engine.split(",") if name.strip())
+        )
+        return ndcg.run_ndcg(
+            repo_root,
+            namespace.query_set,
+            engines,
+            namespace.mode,
+            namespace.limit,
+            compare_to=namespace.compare_to,
+        )
     return baseline_search.run_baseline_search(repo_root, with_dev=not namespace.no_dev)
+
+
+def _add_index_arguments(parser: argparse.ArgumentParser) -> None:
+    actions = parser.add_subparsers(dest="index_action", metavar="<action>", required=True)
+    rebuild = actions.add_parser(
+        "rebuild",
+        help="load every product into a new index, check the count, move the alias (a few minutes)",
+    )
+    rebuild.add_argument(
+        "--check",
+        action="store_true",
+        help="only compare the index with Odoo's product count; change nothing",
+    )
+
+
+def _run_index(namespace: argparse.Namespace) -> int:
+    repo_root = _repo_root("index")
+    if repo_root is None:
+        return 1
+    return index_rebuild.run_rebuild(repo_root, check_only=namespace.check)
+
+
+def _add_probe_arguments(parser: argparse.ArgumentParser) -> None:
+    actions = parser.add_subparsers(dest="probe_action", metavar="<action>", required=True)
+    products = actions.add_parser(
+        "products",
+        help="change prices and stock through Odoo's API, time until each change is searchable (FR1)",
+    )
+    products.add_argument("--count", type=int, default=30, help="changes to measure (default: 30)")
+    products.add_argument(
+        "--timeout", type=float, default=120.0, help="seconds to wait for one change (default: 120)"
+    )
+    products.add_argument("--seed", type=int, default=probe.SEED, help="seed of the product draw")
+
+
+def _run_probe(namespace: argparse.Namespace) -> int:
+    repo_root = _repo_root("probe")
+    if repo_root is None:
+        return 1
+    if namespace.count < 1:
+        print("shop probe products: --count must be at least 1", file=sys.stderr)
+        return 1
+    return probe.run_probe(repo_root, namespace.count, namespace.timeout, namespace.seed)
 
 
 # command -> (function adding its arguments, function running it)
@@ -368,6 +480,8 @@ IMPLEMENTED_COMMANDS: dict[
     "data": (_add_data_arguments, _run_data),
     "import": (_add_import_arguments, _run_import),
     "eval": (_add_eval_arguments, _run_eval),
+    "index": (_add_index_arguments, _run_index),
+    "probe": (_add_probe_arguments, _run_probe),
 }
 
 

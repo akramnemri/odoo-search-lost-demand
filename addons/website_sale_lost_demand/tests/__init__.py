@@ -1,1 +1,11 @@
-from . import test_es_integration, test_product_brand, test_settings_page
+from . import (
+    test_es_integration,
+    test_index_sync,
+    test_product_brand,
+    test_product_index,
+    test_product_index_es,
+    test_settings_page,
+    test_shop_search,
+    test_shop_search_es,
+    test_synonyms,
+)

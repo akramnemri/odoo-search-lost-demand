@@ -29,13 +29,20 @@ from typing import Any, Protocol, TypeVar
 
 from .breaker import BreakerState, CircuitBreaker
 from .config import EsConfig, load_config
+from .product_index import IndexStatus, read_status
 
 _logger = logging.getLogger(__name__)
 T = TypeVar("T")
 ERROR_TEXT_LIMIT = 200
+# One request of an administrator's job (a bulk of 500 products, creating an index): generous, not endless.
+ADMIN_TIMEOUT_SECONDS = 120.0
 # Calls hanging in a DNS lookup occupy a worker until it gives up; when all are busy, new calls wait in the
 # queue and hit their deadline, so a dead cluster never piles up threads.
 POOL_WORKERS = 4
+# Shopper searches have their own workers (Task 3.3): the sync job's bulk requests (up to 120 s) and the
+# settings page never make a shopper's search queue behind them. In the threaded development server all
+# requests share one process; with Odoo workers (load tests) every process has its own pools.
+SEARCH_POOL_WORKERS = 8
 
 
 class EsUnavailable(Exception):
@@ -61,7 +68,17 @@ class ClusterStatus:
 class EsService(Protocol):
     """What the Odoo glue needs; tests replace it with a fake (tests/fake_es.py)."""
 
+    config: EsConfig
+
     def cluster_status(self, refresh: bool = False) -> ClusterStatus: ...
+
+    def product_index_status(self) -> IndexStatus: ...
+
+    def admin_call(self, operation: Callable[[Any], T], timeout: float = ...) -> T: ...
+
+    def client_errors(self) -> tuple[type[Exception], ...]: ...
+
+    def guarded(self, operation: Callable[[Any], T], timeout: float | None = None) -> T: ...
 
 
 def _body(response: Any) -> Mapping[str, Any]:
@@ -97,10 +114,13 @@ class EsClient:
         self._cached: tuple[float, ClusterStatus] | None = None
         self.breaker = CircuitBreaker(config.breaker_failures, config.breaker_reset_seconds, clock)
         self._pool = ThreadPoolExecutor(max_workers=POOL_WORKERS, thread_name_prefix="lost-demand-es")
+        self._search_pool = ThreadPoolExecutor(
+            max_workers=SEARCH_POOL_WORKERS, thread_name_prefix="lost-demand-search"
+        )
 
-    def _within(self, seconds: float, call: Callable[[], T]) -> T:
-        """Run `call` in the pool; raise DeadlineExceeded when it has not finished after `seconds`."""
-        future = self._pool.submit(call)
+    def _within(self, seconds: float, call: Callable[[], T], pool: ThreadPoolExecutor | None = None) -> T:
+        """Run `call` in a pool; raise DeadlineExceeded when it has not finished after `seconds`."""
+        future = (pool or self._pool).submit(call)
         try:
             return future.result(timeout=seconds)
         except FutureTimeout:
@@ -169,7 +189,32 @@ class EsClient:
             checked_at=checked_at,
         )
 
-    # --- shopper requests (used from Task 3.3) ---
+    # --- administrator pages and jobs (Task 3.1) ---
+
+    def product_index_status(self) -> IndexStatus:
+        """Where the product alias points and its document count, within the status timeout; never raises."""
+        timeout = self.config.status_timeout
+        try:
+            return self._within(timeout, lambda: read_status(self._raw().options(request_timeout=timeout)))
+        except (*self._client_errors(), DeadlineExceeded) as error:
+            return IndexStatus(error=describe_error(error))
+
+    def admin_client(self, timeout: float = ADMIN_TIMEOUT_SECONDS) -> Any:
+        """The raw client with a long per-request timeout, outside the circuit breaker: for an administrator's
+        job (index rebuild) that runs in the caller's thread, because it reads Odoo records between calls.
+        Never for shopper requests. Its errors are `client_errors()`."""
+        return self._raw().options(request_timeout=timeout)
+
+    def admin_call(self, operation: Callable[[Any], T], timeout: float = ADMIN_TIMEOUT_SECONDS) -> T:
+        """Run `operation(client)` within a hard deadline, outside the circuit breaker: for background jobs
+        (the index sync) that must not hang on a DNS lookup. Raises one of `client_errors()` or
+        DeadlineExceeded. Like `guarded()`, `operation` may only use the client it receives."""
+        return self._within(timeout, lambda: operation(self.admin_client(timeout)))
+
+    def client_errors(self) -> tuple[type[Exception], ...]:
+        return self._client_errors()
+
+    # --- shopper requests (Task 3.3: services/shop_search.py) ---
 
     def guarded(self, operation: Callable[[Any], T], timeout: float | None = None) -> T:
         """Run `operation(client)` through the circuit breaker; raise EsUnavailable instead of a client error.
@@ -181,7 +226,11 @@ class EsClient:
             raise EsUnavailable("circuit open: Elasticsearch failed recently")
         seconds = timeout or self.config.search_timeout
         try:
-            result = self._within(seconds, lambda: operation(self._raw().options(request_timeout=seconds)))
+            result = self._within(
+                seconds,
+                lambda: operation(self._raw().options(request_timeout=seconds)),
+                pool=self._search_pool,
+            )
         except (*self._client_errors(), DeadlineExceeded) as error:
             if self.breaker.record_failure():
                 _logger.warning("Elasticsearch circuit opened: %s", describe_error(error))
