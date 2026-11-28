@@ -122,6 +122,6 @@ Found while building and testing:
 
 | Problem | Cause | Fix | Lesson |
 |---|---|---|---|
-| Generated NDCG tables still said "version 0, not tuned yet" two tasks after the tuning | the sentence is fixed text in `ndcg.py`, not read from the run | reported; fix pending the supervisor | text in a generated file should come from the run or be left out |
+| Generated NDCG tables still said "version 0, not tuned yet" two tasks after the tuning | the sentence is fixed text in `ndcg.py`, not read from the run | the header names the configuration and the number of rules from the run (`tuned_label`, test); tables regenerated | text in a generated file should come from the run or be left out |
 | The gate's tests and snapshot were refused ("odoo is not running and healthy") after a restart | the script did not wait for Odoo to be healthy | redone after a wait | a gate script waits on health, not on a command's return |
 | On the fresh index `es_plain` had 293 of 300 identical top 10s in the two modes | likely the import's backlog was being sent to the index during the run (not checked) | none: the tuned engines had 300 of 300 | let the outbox empty before measuring a rebuilt index |

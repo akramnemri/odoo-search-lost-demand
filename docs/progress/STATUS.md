@@ -6,8 +6,7 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
 - Milestone: M3 — Search engine (FR1–FR3, fallback, synonyms). M2 released 2026-11-19 (PR #32 4f62925, release PR
   #33 merge commit 8c7558a, tag `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M3 order: 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → **3.7**. Task 1.6 (interview) still open, in parallel
-- Task: **3.7 — checkpoint "search works" and promotion** — state: **prepared; waiting for the manual test, the
-  stale-header decision, "merge", then the release PR and the tag `m3-search`**
+- Task: **3.7 — checkpoint "search works" and promotion** — state: **prepared, stale table headers fixed; waiting for the manual test, "merge", then the release PR and the tag `m3-search`**
 - Branch / PR: `docs/m3-checkpoint` (from `develop` e880c7b) — PR to `develop` opened 2026-11-28
 - Local checkout: on `docs/m3-checkpoint`; ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
   interim demo script `docs/report/notes/M3-demo.md` stays local and untracked (never committed unless asked;
@@ -452,7 +451,8 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
 - **Starting synonym list with tiers** (runs `ndcg-dev-direct-20261128T204514Z`, `ndcg-dev-typo-direct-20261128T204555Z`
   against the empty-set runs of 2026-11-27; `results/summary/ndcg-dev-direct.md`, `ndcg-dev-typo-direct.md`): `es_tuned`
   +0.0014 on dev, −0.0002 on dev-typo, neither significant (limit −0.005: kept); http = direct on 300/300 (run
-  `ndcg-dev-both-20261128T204653Z`, table not committed). Dev numbers, optimistic
+  `ndcg-dev-both-20261128T204653Z`, table not committed); tables regenerated with a correct header in 3.7: dev-typo
+  −0.0009, same conclusion. Dev numbers, optimistic
 - **Relevance tuning on dev** (`results/summary/tuning-dev.md`, 14 runs `results/tune-*` from clean commits;
   method `docs/evaluation/experiments.md`): see the table; decisions computed by the pre-registered rule
 - **NDCG@10 on dev with `TUNED_V1`** (run `ndcg-dev-both-20261127T025204Z`, git a1cb6d6,
@@ -613,8 +613,7 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** (1) run `docs/report/notes/M3-checkpoint.md`; (2) decide the stale header text of the generated tables
-  (`tools/shoptools/eval/ndcg.py:544`, `tools/shoptools/probe.py`: fix and regenerate, or leave); (3) "merge" of the 3.7
+- **Supervisor:** (1) run `docs/report/notes/M3-checkpoint.md`; (2) done: the generators' stale header text is fixed and the tables regenerated (652 tool tests); (3) "merge" of the 3.7
   PR after CI, then the release PR `develop → main` (merge commit) and the tag `m3-search`. Regression gate of
   2026-11-28 passed (items 1–5 and 10): `docs/report/notes/M3.md`
 - Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,

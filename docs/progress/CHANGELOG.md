@@ -12,14 +12,13 @@ milestone notes (`docs/report/notes/`).
 - Search synonyms are managed in Odoo (Website > Configuration > Search synonyms), 20 starting rules, ranked in tiers.
 - Evaluation harness: NDCG@10 on 300 dev queries with intervals and paired tests (`results/summary/ndcg-dev-both.md`);
   the tuned search is above Odoo's own search and above Elasticsearch out of the box on dev (the test set is unread).
-- Module 19.0.0.6.0; 651 tools tests, 85 module tests including Elasticsearch. Demo script:
+- Module 19.0.0.6.0; 652 tools tests, 85 module tests including Elasticsearch. Demo script:
   `docs/report/notes/M3-checkpoint.md`.
 
 ### Known limitations
 - The in-stock rule costs NDCG (ESCI labels ignore stock); a sold-out exact match comes after weaker in-stock matches.
 - The first search after an Elasticsearch restart can fall back once. Snapshot restore took 78 s at the gate (target
   60 s).
-- Generated result tables carry stale header text ("version 0, not tuned yet"); their numbers are right.
 - No events, dashboards or lost-demand logic yet (M4–M6). No shop-owner interview yet (Task 1.6).
 
 ## m2-catalog — 2026-11-19
