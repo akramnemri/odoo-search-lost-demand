@@ -14,7 +14,7 @@ the shopper's default engine is used. Only a request with the right key learns w
 from __future__ import annotations
 
 import hmac
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,10 +23,12 @@ from .query_builder import (
     ENGINES,
     ES_ENGINES,
     SearchFilters,
+    SynonymMatch,
     build_search,
     hit_ids,
     stock_first,
 )
+from .synonyms import Rule, match_rules
 
 KEY_HEADER = "X-Lost-Demand-Key"
 ENGINE_HEADER = "X-Lost-Demand-Engine"
@@ -77,10 +79,18 @@ class SearchHits:
 
 
 def search_template_ids(
-    service: Any, alias: str, engine: str, text: str, filters: SearchFilters, size: int
+    service: Any,
+    alias: str,
+    engine: str,
+    text: str,
+    filters: SearchFilters,
+    size: int,
+    rules: Sequence[Rule] = (),
 ) -> SearchHits:
     """Ranked template IDs for `text` (already cleaned). Raises EsUnavailable or MalformedResponse."""
-    body = build_search(engine, text, filters, size)
+    found = match_rules(text, rules)
+    synonyms = SynonymMatch(*found) if found else None
+    body = build_search(engine, text, filters, size, synonyms=synonyms)
 
     def run(client: Any) -> Mapping[str, Any]:
         # Runs in a worker thread: only the client may be used here (es_client module docstring).

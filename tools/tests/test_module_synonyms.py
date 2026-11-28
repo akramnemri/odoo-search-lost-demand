@@ -14,6 +14,7 @@ from services.synonyms import (
     InvalidRule,
     Rule,
     desired_set,
+    match_rules,
     parse_rule,
     read_set,
     same_rules,
@@ -172,3 +173,43 @@ def test_other_errors_are_not_mistaken_for_a_missing_set() -> None:
 
     with pytest.raises(Down):
         read_set(client, "shop-synonyms", (Down,))
+
+
+# --- which rules a search uses ---
+
+RULES = [
+    parse_rule(EQUIVALENT, "sneakers, trainers"),
+    parse_rule(EQUIVALENT, "laptop, notebook computer"),
+    parse_rule(EQUIVALENT, "computer, pc"),
+    parse_rule(ONE_WAY, "torch", "flashlight"),
+    parse_rule(EQUIVALENT, "t-shirt, tee"),
+]
+
+
+@pytest.mark.parametrize("text", ["blue lamp", "train set", "flashlight", "sneakerhead", "", "trainerz"])
+def test_searches_without_a_rule_word_are_untouched(text: str) -> None:
+    assert match_rules(text, RULES) is None  # "train" is not "trainers"; a one-way target triggers nothing
+
+
+def test_typed_forms_come_first_and_small_words_do_not_count() -> None:
+    groups, rest = match_rules("Trainers for women's running", RULES)
+
+    assert groups == ((("trainers", "trainer"), ("sneakers", "sneaker")),)
+    assert rest == "women's running"
+
+
+def test_longest_phrase_wins_and_every_rule_word_is_a_group() -> None:
+    groups, rest = match_rules("notebook computer torch red", RULES)
+
+    assert [group[0][0] for group in groups] == ["notebook computer", "torch"]
+    assert groups[1][1] == ("flashlight", "flashlights")
+    assert rest == "red"
+
+
+def test_terms_with_punctuation_match_however_they_are_typed() -> None:
+    for text in ("t-shirt", "T shirt", "t-shirts"):
+        assert match_rules(text, RULES)[0][0][0][0] == "t-shirt"
+
+
+def test_no_rules() -> None:
+    assert match_rules("trainers", []) is None

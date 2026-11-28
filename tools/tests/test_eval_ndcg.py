@@ -458,3 +458,19 @@ def test_compare_to_refuses_another_query_set(repo: Path, engines: FakeEngines, 
 
     assert _run(repo, engines, set_name="dev-typo", engines=("es_plain",), compare_to=before.name)[0] == 1
     assert "another query set" in capsys.readouterr().err
+
+
+def test_direct_mode_ranks_with_the_shops_rules(query_builder: Any) -> None:
+    synonyms = ndcg.load_module_file(REPO_ROOT / ndcg.SYNONYMS, "test_synonyms_module")
+    rules = [synonyms.parse_rule("equivalent", "sneakers, trainers")]
+    sent: list[Any] = []
+
+    def es(path: str, body: Any) -> dict[str, Any]:
+        sent.append(body)
+        return {"hits": {"hits": []}}
+
+    fetch = ndcg.direct_fetcher(es, query_builder, 1, 1000, 21, {}, rules, REPO_ROOT)
+    fetch("es_tuned", "trainers")
+    fetch("es_tuned", "lamp")
+
+    assert "function_score" in sent[0]["query"] and "function_score" not in sent[1]["query"]

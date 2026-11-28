@@ -27,25 +27,28 @@ without reindexing (Task 3.1). Checked on the cluster before the design (throwaw
    shows the exact line sent ("Sent to search").
 3. **Rules are validated in Odoo** with clear messages (two terms at least for "same meaning", reserved
    characters, a letter or digit in every term, length, duplicates, at most 10 terms per list).
-4. **Typed words rank first** (`TUNED_V2` = `TUNED_V1` + `literal_boost` 3, `services/query_builder.py`): the
-   shopper's words are scored a second time with the index-time analyzer (no synonyms) and added to the score, so
-   products that contain what the shopper typed come before products found only through a synonym. Without a
-   synonym in the query both scores are proportional for every product, so the order is unchanged: page 1 was
-   identical to `TUNED_V1` on all 300 dev and 300 dev-typo queries for both tuned engines (2026-11-27).
-5. **A starting list of 20 rules** of general shop vocabulary (US/UK variants, everyday equivalents), written
-   without looking at the dev or test queries (protocol §3), installed as editable data (`noupdate`); ambiguous
-   words are one-way ("torch" → flashlight). Measured on dev before and after loading (pre-registered rule: no
-   loss above 0.005 on dev or dev-typo): passed (`results/summary/ndcg-dev-direct.md`,
-   `results/summary/ndcg-dev-typo-direct.md`, comparison sections).
+4. **Typed words rank first, for every rule** (revised 2026-11-28, supervisor: "option A, ... works globally"). A
+   search that contains a word of an active rule (`services/synonyms.py`, `match_rules`) is ranked in tiers
+   (`services/query_builder.py`, `_ranked_by_tier`): products whose name has the whole search in exact forms, then the
+   same with a rule word replaced by its synonym, then the rest; by score within each tier. Every other search keeps
+   exactly its own query (`TUNED_V1`). Exact forms, because the stemmer merges unrelated words ("trainers" and
+   "train"); the whole search, because one rule word must not outweigh the others ("television stand"); small words
+   ("for") do not count; what is found never changes, only the order. A first version (a bonus on stemmed words,
+   `TUNED_V2`) was removed: the manual test showed toy trains above sneakers for "trainers".
+5. **A starting list of 20 rules** of everyday vocabulary, installed as editable data (`noupdate`); ambiguous words
+   are one-way. It is not independent of the dev queries (correction in `docs/evaluation/experiments.md`); no test
+   query was used.
+6. **Only the shop's database writes to the shop's Elasticsearch** (`serves_the_shop`): Odoo runs the scheduled jobs
+   of every database it owns, so the throwaway `shop_test` was replacing the live synonyms set during module tests.
 
 ## Consequences
 - A rule works within seconds of saving (cron trigger, then Elasticsearch reloads the analyzers by itself).
-- The literal bonus costs a second scoring clause: Elasticsearch's `took` p95 rose by about 10–25 ms on dev
-  (88–93 ms, under the 100 ms target), measured 2026-11-27; it is part of the speed campaign (M5, M8).
+- A product whose name lacks a typed word (only its description has it) ranks with the rest for such a search.
+- The tiers compare names only and rely on the simple English word forms.
 - Synonym-expanded words get no typo tolerance (Elasticsearch does not apply fuzziness to them).
 - The plural helper is simple English and can produce a harmless non-word (it is shown to the administrator).
 - The starting list is frozen with the configuration (Task 8.1); its size (20) is reported.
 
 ## Revisit when
 The catalogue or language changes, a rule's effect is disputed (a per-rule match preview would help), or the
-speed campaign shows the bonus clause is too costly (it could be added only when a rule applies to the query).
+speed campaign shows the tiers are too costly.

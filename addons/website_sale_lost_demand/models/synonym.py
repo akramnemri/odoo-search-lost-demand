@@ -9,8 +9,9 @@ Administrators (Settings group) manage the rules (security/ir.model.access.csv).
 
 import logging
 
-from odoo import api, fields, models
+from odoo import api, fields, models, tools
 from odoo.exceptions import ValidationError
+from psycopg2 import IntegrityError
 
 from ..services.config import ConfigError
 from ..services.es_client import DeadlineExceeded, describe_error
@@ -92,6 +93,7 @@ class LostDemandSynonym(models.Model):
     @api.model
     def _request_sync(self):
         """Ask the sync job to run after this transaction commits (never in a rolled-back one)."""
+        self.env.registry.clear_cache()  # _active_rules
         precommit = self.env.cr.precommit
         if not precommit.data.get(SYNC_REQUEST_KEY):
             precommit.data[SYNC_REQUEST_KEY] = True
@@ -107,9 +109,20 @@ class LostDemandSynonym(models.Model):
     # --- the sync, run by the product sync job ---
 
     @api.model
-    def _desired_set(self):
+    def _parsed_rules(self):
         rules = self.sudo().with_context(active_test=True).search([])
-        return desired_set((rule.id, parse_rule(rule.rule_type, rule.terms, rule.targets)) for rule in rules)
+        return [(rule.id, parse_rule(rule.rule_type, rule.terms, rule.targets)) for rule in rules]
+
+    @api.model
+    @tools.ormcache()
+    def _active_rules(self):
+        """The active rules for the shop search (shoppers have no access to the model, hence sudo above):
+        kept in the registry cache, so a search reads no synonym from the database; cleared by each change."""
+        return tuple(rule for _id, rule in self._parsed_rules())
+
+    @api.model
+    def _desired_set(self):
+        return desired_set(self._parsed_rules())
 
     @api.model
     def _sync_to_search(self, names: IndexNames = PRODUCTS) -> str:
@@ -137,5 +150,9 @@ class LostDemandSynonym(models.Model):
     def _store_state(self, state: str) -> str:
         params = self.env["ir.config_parameter"].sudo()
         if params.get_param(STATE_PARAM) != state:  # no write (and no database churn) every minute
-            params.set_param(STATE_PARAM, state)
+            try:
+                with self.env.cr.savepoint():
+                    params.set_param(STATE_PARAM, state)
+            except IntegrityError:  # a parallel run created the row first: its value stands, nothing is lost
+                _logger.info("Synonym state already stored by a parallel run")
         return state

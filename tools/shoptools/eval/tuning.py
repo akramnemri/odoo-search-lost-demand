@@ -148,13 +148,27 @@ class Hits:
 Search = Callable[[Any, str, str], Hits]  # (TunedConfig, engine, text) -> hits
 
 
-def es_search(es: ndcg.EsPost, query_builder: ModuleType, website_id: int, max_hits: int) -> Search:
+def es_search(
+    es: ndcg.EsPost,
+    query_builder: ModuleType,
+    website_id: int,
+    max_hits: int,
+    rules: Sequence[Any] = (),
+    repo_root: Path = Path("."),
+) -> Search:
     def search(tuned: Any, engine: str, text: str) -> Hits:
         clean = query_builder.clean_query(text)
         if not clean:
             return Hits(ids=[], took_ms=None)
         filters = query_builder.SearchFilters(website_id=website_id)
-        body = query_builder.build_search(engine, clean, filters, max_hits, tuned=tuned)
+        body = query_builder.build_search(
+            engine,
+            clean,
+            filters,
+            max_hits,
+            tuned=tuned,
+            synonyms=ndcg.synonym_match(clean, rules, query_builder, repo_root),
+        )
         response = es(f"/{ndcg.PRODUCT_ALIAS}/_search", body)
         try:
             ids = query_builder.hit_ids(response, in_stock_first=query_builder.stock_first(engine, tuned))
@@ -423,7 +437,9 @@ def connect(repo_root: Path, query_builder: ModuleType) -> Context:
     config = ndcg.load_module_file(repo_root / ndcg.MODULE_CONFIG, "lost_demand_module_config")
     max_hits = int(config.OPTIONAL_NUMBERS["SEARCH_MAX_HITS"][0])
     return Context(
-        search=es_search(es, query_builder, facts.website_id, max_hits),
+        search=es_search(
+            es, query_builder, facts.website_id, max_hits, ndcg.read_rules(repo_root), repo_root
+        ),
         sold_out=sold_out_ids(es),
         facts=facts,
         max_hits=max_hits,

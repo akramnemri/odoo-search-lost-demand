@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-Starting synonym list (Task 3.6, protocol §3): general shop vocabulary only (US/UK variants and everyday
-equivalents), written without looking at the dev or test queries; frozen with the configuration (Task 8.1),
+Starting synonym list (Task 3.6, protocol §3): everyday shop vocabulary (US/UK variants and equivalents). No test
+query was used. The author had read dev examples in docs/report/notes/baseline-search.md before writing it
+(hoodie / hooded sweatshirt, sneakers / trainers, cell phone / cellphone; bedspread / coverlet appeared in dev
+results), so it is NOT independent of the dev queries and dev numbers may favour it; frozen with the configuration (Task 8.1),
 its size reported. noupdate: an upgrade never overwrites what the administrator changed. Ambiguous words are
 one-way ("torch" is also a blowtorch, "tap" also a tap dance), so they only widen in the safe direction.
 -->

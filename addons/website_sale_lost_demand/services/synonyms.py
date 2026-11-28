@@ -13,8 +13,8 @@ sent with its simple singular or plural form, and the administrator sees the exa
 Elasticsearch accepts almost any text as a rule (it stored "=>" as a rule in the same check), so the rules are
 validated here, with messages an administrator can act on.
 
-Over-broad rules ("laptop, pc") are softened by the query, not here: `query_builder` scores the typed words a
-second time without synonyms (`literal_boost`), so products that match what the shopper typed come first.
+Over-broad rules ("laptop, pc") are softened by the query: `match_rules` finds the rules a search uses, and
+`query_builder` ranks products with the typed words before products with a synonym before accidental matches.
 """
 
 from __future__ import annotations
@@ -56,14 +56,14 @@ def check_term(term: str) -> None:
 
 
 def word_forms(term: str) -> list[str]:
-    """The term and the simple English singular or plural of its last word (letters only, 3 or more).
+    """The term and the simple English singular or plural of its last word (letters and hyphens, 3 or more).
 
     Deliberately simple and visible: the administrator sees every form in the line sent to search.
     """
     words = term.split(" ")
     last = words[-1]
     forms = [last]
-    if len(last) >= 3 and last.isalpha():
+    if len(last) >= 3 and last.replace("-", "").isalpha():
         if last.endswith("ies") and len(last) > 4:
             forms.append(last[:-3] + "y")
         elif last.endswith(("ses", "xes", "zes", "ches", "shes")):
@@ -127,6 +127,57 @@ def parse_rule(rule_type: str, terms_text: str | None, targets_text: str | None 
     if overlap:
         raise InvalidRule(f"{', '.join(overlap)} is both typed and searched for: list it once, as typed.")
     return Rule(rule_type, tuple(terms), tuple(targets))
+
+
+# --- which rules a search uses ------------------------------------------------------------------------------
+
+_TOKEN = re.compile(r"\w+(?:['\u2019]\w+)*", re.UNICODE)  # words as the standard tokenizer cuts them
+# Words that say nothing about the product: "trainers for women" must match a name without "for".
+SMALL_WORDS = frozenset(
+    ["a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"]
+)
+
+
+def _tokens(text: str) -> tuple[str, ...]:
+    return tuple(_TOKEN.findall(text.lower()))
+
+
+def match_rules(
+    text: str, rules: Iterable[Rule]
+) -> tuple[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...], str] | None:
+    """The groups and the rest for `query_builder.SynonymMatch`, or None when no rule word is in the search.
+
+    Each group is one rule word of the search: its own forms, and the forms of everything its rules relate
+    it to. Longer phrases win ("notebook computer" before "computer"); one-way rules start from typed words.
+    """
+    by_form: dict[tuple[str, ...], tuple[list[str], list[str]]] = {}
+    for rule in rules:
+        everything = _expanded([*rule.terms, *rule.targets])
+        for term in rule.terms:
+            own = word_forms(term)
+            for form in own:
+                typed, others = by_form.setdefault(_tokens(form), ([], []))
+                typed.extend(own)
+                others.extend(everything)
+    tokens = _tokens(text)
+    longest = max((len(form) for form in by_form), default=0)
+    groups: list[tuple[tuple[str, ...], tuple[str, ...]]] = []
+    rest: list[str] = []
+    position = 0
+    while position < len(tokens):
+        for length in range(min(longest, len(tokens) - position), 0, -1):
+            found = by_form.get(tokens[position : position + length])
+            if found:
+                typed_forms = tuple(dict.fromkeys(found[0]))
+                related = tuple(word for word in dict.fromkeys(found[1]) if word not in typed_forms)
+                groups.append((typed_forms, related))
+                position += length
+                break
+        else:
+            if tokens[position] not in SMALL_WORDS:
+                rest.append(tokens[position])
+            position += 1
+    return (tuple(groups), " ".join(rest)) if groups else None
 
 
 # --- the Elasticsearch set ----------------------------------------------------------------------------------

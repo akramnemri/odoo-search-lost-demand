@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
+from psycopg2 import IntegrityError
 
 from ..models import res_config_settings as settings_module
 from ..models.index_queue import CRON_XMLID
@@ -112,11 +113,27 @@ class TestSynonyms(TransactionCase):
         self.assertIn("Not sent to search yet", settings.lost_demand_synonyms_message)
         self.assertEqual(settings.lost_demand_synonyms_count, SEED_RULES)
 
+    def test_a_parallel_run_storing_the_state_first_never_raises(self):
+        params = type(self.env["ir.config_parameter"])
+        with patch.object(params, "set_param", side_effect=IntegrityError("duplicate key")):
+            state = self.Synonym._sync_to_search()
+
+        self.assertEqual(state, f"in sync: {SEED_RULES} rules")
+        self.assertEqual(len(self.pushed()), SEED_RULES)
+
     def test_scheduled_job_sends_synonyms_even_when_products_wait(self):
         self.cluster.version = 1  # an index of an older definition: product changes wait for a rebuild
-        self.env["lost_demand.index.queue"]._cron_send_to_index()
+        with patch.dict("os.environ", {"ODOO_DB_NAME": self.env.cr.dbname}):
+            self.env["lost_demand.index.queue"]._cron_send_to_index()
 
         self.assertEqual(len(self.pushed()), SEED_RULES)
+
+    def test_a_throwaway_database_never_writes_to_the_shops_elasticsearch(self):
+        with patch.dict("os.environ", {"ODOO_DB_NAME": "another_database"}):
+            self.env["lost_demand.index.queue"]._cron_send_to_index()
+
+        self.assertEqual(self.cluster.synonyms.puts, [])
+        self.assertEqual(self.cluster.bulk_calls, [])
 
     def test_settings_line_when_in_sync(self):
         self.Synonym._sync_to_search()
@@ -132,3 +149,20 @@ class TestSynonyms(TransactionCase):
 
         with self.assertRaises(AccessError):
             self.Synonym.with_user(user).search([])
+
+    # --- the rules the shop search uses ---
+
+    def test_active_rules_are_cached_and_follow_every_change(self):
+        before = len(self.Synonym._active_rules())
+        with self.assertQueryCount(0):
+            self.Synonym._active_rules()
+
+        rule = self.Synonym.create({"terms": "zqxa, zqxb"})
+        self.assertEqual(len(self.Synonym._active_rules()), before + 1)
+        rule.active = False
+        self.assertEqual(len(self.Synonym._active_rules()), before)
+
+    def test_shoppers_search_with_the_rules_without_access_to_the_model(self):
+        public = self.env.ref("base.public_user")
+
+        self.assertEqual(len(self.Synonym.with_user(public)._active_rules()), SEED_RULES)

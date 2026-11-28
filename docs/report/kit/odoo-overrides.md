@@ -227,5 +227,8 @@ No Odoo method is overridden: Task 3.6 **adds** a model and plugs into Odoo's ow
   overwrites the administrator's edits.
 - **Settings**: two computed fields on `res.config.settings` and a button of type `action` to the synonyms list.
 
-The ranking side (typed words before synonym-only matches) is in our query code, not in Odoo: see
-`services/query_builder.py` (`literal_boost`) and ADR-021.
+The ranking side (typed words, then synonyms, then the rest) is in our query code, not in Odoo: see
+`services/query_builder.py` (`_ranked_by_tier`) and ADR-021. The rules the shop search needs come from
+`lost_demand.synonym._active_rules()` (Odoo's registry cache, `tools.ormcache`, cleared by every change).
+The scheduled job acts only in the shop's own database (`serves_the_shop`): Odoo's server runs the jobs of
+every database it owns (`odoo/service/server.py`, `cron_database_list`).

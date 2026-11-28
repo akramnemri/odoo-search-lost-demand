@@ -79,6 +79,7 @@ MODES = (HTTP, DIRECT, BOTH)
 MODULE_SERVICES = Path("addons") / "website_sale_lost_demand" / "services"
 QUERY_BUILDER = MODULE_SERVICES / "query_builder.py"
 MODULE_CONFIG = MODULE_SERVICES / "config.py"
+SYNONYMS = MODULE_SERVICES / "synonyms.py"
 SUMMARY_DIR = Path("results") / "summary"
 SLICE_MANIFEST = slice_builder.PROCESSED_DIR / "slice-manifest.json"
 DATA_FILES = (slice_builder.DEV_FILE, slice_builder.QRELS_FILE)
@@ -192,6 +193,35 @@ def http_fetcher(key: str, esci_of: Mapping[int, str], base_url: str = stack.ODO
     return fetch
 
 
+RULES_SQL = (
+    "SELECT COALESCE(json_agg(json_build_array(rule_type, terms, targets) ORDER BY id), '[]') "
+    "FROM lost_demand_synonym WHERE active"
+)
+
+
+def read_rules(repo_root: Path) -> list[Any]:
+    """The shop's active synonym rules, parsed by the module's own code: direct mode ranks as the shop does.
+    Read-only, with psql in the `db` container like the doctor: no rights for the integration user."""
+    from shoptools.doctor.system import RealSystem
+
+    synonyms = load_module_file(repo_root / SYNONYMS, "lost_demand_synonyms")
+    settings = odoodb.read_settings(repo_root / ".env")
+    command = stack.compose_command(
+        repo_root, "exec", "-T", "db", "psql", "-U", "odoo", "-d", settings.db_name, "-tAc", RULES_SQL
+    )
+    answer = RealSystem().run(command, timeout=30.0)
+    if answer is None or not answer.ok:
+        raise NdcgError("the synonym rules cannot be read from the shop database: `uv run shop doctor`")
+    return [synonyms.parse_rule(*row) for row in json.loads(answer.stdout)]
+
+
+def synonym_match(text: str, rules: Sequence[Any], query_builder: ModuleType, repo_root: Path) -> Any:
+    if not rules:
+        return None
+    found = load_module_file(repo_root / SYNONYMS, "lost_demand_synonyms").match_rules(text, rules)
+    return query_builder.SynonymMatch(*found) if found else None
+
+
 EsPost = Callable[[str, Mapping[str, Any] | None], Mapping[str, Any]]  # (path, body or None for GET) -> JSON
 
 
@@ -223,6 +253,8 @@ def direct_fetcher(
     max_hits: int,
     depth: int,
     esci_of: Mapping[int, str],
+    rules: Sequence[Any] = (),
+    repo_root: Path = Path("."),
 ) -> Fetch:
     """The module's query, sent to Elasticsearch directly; the module's cut and stock rule, one page kept."""
 
@@ -234,7 +266,14 @@ def direct_fetcher(
             return Ranking(products=[], engine_used=engine)
         filters = query_builder.SearchFilters(website_id=website_id)
         response = es(
-            f"/{PRODUCT_ALIAS}/_search", query_builder.build_search(engine, text, filters, max_hits)
+            f"/{PRODUCT_ALIAS}/_search",
+            query_builder.build_search(
+                engine,
+                text,
+                filters,
+                max_hits,
+                synonyms=synonym_match(text, rules, query_builder, repo_root),
+            ),
         )
         try:
             ids = query_builder.hit_ids(response, in_stock_first=query_builder.stock_first(engine))[:depth]
@@ -695,6 +734,7 @@ class Connections:
 
     fetchers: dict[str, Fetch]
     facts: ShopFacts
+    rules: Sequence[Any] = ()  # active synonym rules
 
 
 def connect(
@@ -714,6 +754,7 @@ def connect(
         facts = read_shop_facts(json2_caller(repo_root), es)
     except CatalogImportError as error:
         raise NdcgError(str(error)) from error
+    rules = read_rules(repo_root)
     fetchers: dict[str, Fetch] = {}
     if HTTP in modes:
         key = env.get("LOAD_TEST_KEY", "")
@@ -728,9 +769,9 @@ def connect(
             config.OPTIONAL_NUMBERS["SEARCH_MAX_HITS"][0]
         )  # the module's default (not overridden in compose)
         fetchers[DIRECT] = direct_fetcher(
-            es, query_builder, facts.website_id, max_hits, facts.page_size, esci_of
+            es, query_builder, facts.website_id, max_hits, facts.page_size, esci_of, rules, repo_root
         )
-    return Connections(fetchers=fetchers, facts=facts)
+    return Connections(fetchers=fetchers, facts=facts, rules=rules)
 
 
 def _print(text: str) -> None:
@@ -866,6 +907,7 @@ def _run(
         "queries": len(queries),
         "fallback_retries": sum(len(result.retried) for result in results),
         "fallback_retried": [list(item) for result in results for item in result.retried],
+        "synonym_rules": [rule.line() for rule in connections.rules],
         "compared_to": compare_to,
         "started_at": started_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ended_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),

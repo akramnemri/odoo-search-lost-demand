@@ -104,15 +104,9 @@ def test_tuned_engine_v1() -> None:
     }
 
 
-# TUNED_V2 (Task 3.6, ADR-021): v1 + the typed words scored again without synonyms, boost 3.
-LITERAL_BONUS = {
-    "multi_match": {**V1_MATCH["bool"]["should"][0]["multi_match"], "analyzer": "shop_index", "boost": 3.0}
-}
-
-
-def test_tuned_engine_v2_is_the_shops() -> None:
+def test_tuned_engine_v1_is_the_shops() -> None:
     assert build_search(ES_TUNED, "royal blue bedspread", FILTERS, 50) == {
-        "query": {"bool": {"must": [V1_MATCH], "filter": SHOP_FILTERS, "should": [LITERAL_BONUS]}},
+        "query": {"bool": {"must": [V1_MATCH], "filter": SHOP_FILTERS}},
         "sort": ["_score", {"template_id": "asc"}],
         "size": 50,
         "_source": False,
@@ -123,7 +117,7 @@ def test_tuned_engine_v2_is_the_shops() -> None:
 def test_stock_engine_cuts_by_score_and_reads_the_stock_flag() -> None:
     """Option A (2026-11-20): Elasticsearch ranks by score only; the stock rule applies after the cut."""
     assert build_search(ES_TUNED_STOCK, "royal blue bedspread", FILTERS, 50) == {
-        "query": {"bool": {"must": [V1_MATCH], "filter": SHOP_FILTERS, "should": [LITERAL_BONUS]}},
+        "query": {"bool": {"must": [V1_MATCH], "filter": SHOP_FILTERS}},
         "sort": ["_score", {"template_id": "asc"}],
         "size": 50,
         "_source": False,
@@ -233,19 +227,11 @@ def _tuned_body(**changes: object) -> dict:
 def test_v1_is_v0_with_the_two_kept_changes() -> None:
     from dataclasses import replace
 
-    from services.query_builder import TUNED, TUNED_V0, TUNED_V1, TUNED_V2
+    from services.query_builder import TUNED, TUNED_V0, TUNED_V1
 
     assert replace(TUNED_V0, tie_breaker=0.3, ref_exact_boost=10.0) == TUNED_V1
-    assert TUNED == TUNED_V2 == replace(TUNED_V1, literal_boost=3.0)
-    assert TUNED_V2.stock_rule == "tiered"  # rule (a) stays (experiments.md, stage 3)
-
-
-def test_literal_bonus_joins_the_phrase_bonus() -> None:
-    query = _tuned_body(name_phrase_boost=2.0, literal_boost=3.0)["query"]["bool"]
-
-    assert [next(iter(clause)) for clause in query["should"]] == ["match_phrase", "multi_match"]
-    assert query["should"][1]["multi_match"]["analyzer"] == "shop_index"
-    assert "analyzer" not in query["must"][0]["multi_match"]  # the main clause keeps the synonyms
+    assert TUNED == TUNED_V1
+    assert TUNED_V1.stock_rule == "tiered"  # rule (a) stays (experiments.md, stage 3)
 
 
 def test_exact_words_leave_fuzziness_out() -> None:
@@ -310,7 +296,6 @@ def test_boosted_stock_rule_multiplies_in_stock_scores_and_keeps_elasticsearch_o
         ({"stock_rule": "random"}, "stock_rule"),
         ({"stock_factor": 0}, "stock_factor"),
         ({"name_phrase_boost": -1.0}, "boosts"),
-        ({"literal_boost": 0.0}, "boosts"),
     ],
 )
 def test_invalid_settings_are_refused(changes: dict, message: str) -> None:
@@ -320,3 +305,36 @@ def test_invalid_settings_are_refused(changes: dict, message: str) -> None:
 
     with pytest.raises(ValueError, match=message):
         replace(TUNED_V0, **changes)
+
+
+# --- ranking by tier for searches that contain a synonym rule word (Task 3.6, ADR-021) ---
+
+
+def test_tiers_look_at_the_whole_search() -> None:
+    from services.query_builder import SynonymMatch
+
+    match = SynonymMatch(groups=((("trainers", "trainer"), ("sneakers",)),), rest="women")
+    plain = build_search(ES_TUNED, "trainers for women", FILTERS, 10)
+    body = build_search(ES_TUNED, "trainers for women", FILTERS, 10, synonyms=match)
+
+    scored = body["query"]["function_score"]
+    assert scored["query"] == plain["query"]  # what is found does not change, only the order
+    assert (scored["score_mode"], scored["boost_mode"]) == ("first", "multiply")
+    typed, either = scored["functions"]
+    assert (typed["weight"], either["weight"]) == (2500.0, 50.0)
+    rest = {"match": {"name": {"query": "women", "operator": "and", "analyzer": "shop_index"}}}
+    assert typed["filter"]["bool"]["must"][1] == either["filter"]["bool"]["must"][1] == rest
+    assert typed["filter"]["bool"]["must"][0]["bool"]["should"] == [
+        {"match_phrase": {"name.std": "trainers"}},
+        {"match_phrase": {"name.std": "trainer"}},
+    ]
+    assert len(either["filter"]["bool"]["must"][0]["bool"]["should"]) == 3
+
+
+def test_the_plain_engine_has_no_tiers() -> None:
+    from services.query_builder import SynonymMatch
+
+    match = SynonymMatch(groups=((("tv",), ("television",)),))
+    assert build_search(ES_PLAIN, "tv", FILTERS, 10, synonyms=match) == build_search(
+        ES_PLAIN, "tv", FILTERS, 10
+    )

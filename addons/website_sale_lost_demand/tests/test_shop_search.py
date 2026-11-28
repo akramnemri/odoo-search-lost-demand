@@ -184,6 +184,15 @@ class TestShopSearch(HttpCase):
 
         self.assertEqual(self.client.requests, [])
 
+    def test_a_rule_word_adds_tiers_and_other_searches_do_not_change(self):
+        self.rank(self.alpha)
+
+        self.shop("trainers")  # a starting rule
+        self.shop(WORD)
+
+        self.assertIn("function_score", self.client.requests[0]["query"])
+        self.assertNotIn("function_score", self.client.requests[1]["query"])
+
     # --- fallback ---
 
     def native(self):

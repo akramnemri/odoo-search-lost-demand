@@ -17,6 +17,7 @@ rebuild and the job never run together (PostgreSQL advisory lock, see `REBUILD_L
 """
 
 import logging
+import os
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -54,6 +55,13 @@ class FlushResult:
     failed: int = 0  # products Elasticsearch refused (retried later)
     waiting: str = ""  # why nothing was sent (index not ready, rebuild running, outage)
     errors: list[str] = field(default_factory=list)
+
+
+def serves_the_shop(database: str) -> bool:
+    """Odoo runs the scheduled jobs of EVERY database it owns, also of the throwaway `shop_test` of the module
+    tests (odoo/service/server.py, cron_database_list), and all of them reach the same Elasticsearch: only the
+    shop's database (ODOO_DB_NAME, compose.yaml) may write the shop's index and synonyms."""
+    return database == os.environ.get("ODOO_DB_NAME", database)
 
 
 class LostDemandIndexQueue(models.Model):
@@ -108,6 +116,8 @@ class LostDemandIndexQueue(models.Model):
 
         Synonyms first (Task 3.6): they do not depend on the product index (a rebuild or a definition change
         never makes a new rule wait), and the call never raises."""
+        if not serves_the_shop(self.env.cr.dbname):
+            return
         self.env["lost_demand.synonym"]._sync_to_search()
         result = self._send_to_index(commit=True)
         if result.sent or result.failed:

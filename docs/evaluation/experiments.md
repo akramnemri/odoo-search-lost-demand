@@ -144,3 +144,26 @@ sections of `results/summary/ndcg-dev-direct.md` and `results/summary/ndcg-dev-t
 change of `es_tuned` is far inside the pre-registered limit, so **the list is kept**. As expected for general
 vocabulary, few dev queries contain a rule's words; the list's effect is for shoppers who use these words, and
 the vocabulary-mismatch subset of the test set (Task 8.2) will measure it on real queries.
+
+### Corrections and second design (2026-11-28, after the manual test; written before the re-measurement)
+
+**Provenance correction.** The section above says the list was written without looking at the dev queries. That is
+wrong: the agent had read the dev examples of `docs/report/notes/baseline-search.md` and dev search results in the
+same session, and several rules coincide with them (hoodie / hooded sweatshirt, sneakers / trainers, cell phone /
+cellphone, bedspread / coverlet). No test query was used, so protocol §3 is respected, but the list is not
+independent of dev: dev results with it are optimistic. The result above is also superseded: it was measured with
+the literal-word bonus (`TUNED_V2`), which the manual test showed to be wrong ("trainers" listed toy trains first);
+the neutrality check had covered only searches without synonyms. `TUNED_V2` is removed; the shop uses `TUNED_V1`.
+
+**Second design (explored, not pre-registered).** A search containing a word of an active rule is ranked in tiers:
+the product name has the whole search in exact forms; the same with a rule word replaced by its synonym; the rest.
+Variants were compared on probes of every term of every starting rule, on about 25 invented longer searches and on
+the 19 dev queries that contain a rule word: an always-on exact bonus (hurt dev and typos), tiers on the rule word
+alone (worse than nothing on longer searches), tiers on the whole search (kept). The weights and the list of small
+words were chosen during this exploration, which looked at dev labels: too few queries to conclude anything.
+
+**Acceptance rule, as before:** the list with the tiers is kept if `es_tuned` loses no more than 0.005 NDCG@10 on dev
+and on dev-typo against the empty-set runs of 2026-11-27 (`ndcg-dev-direct-20261127T045354Z`,
+`ndcg-dev-typo-direct-20261127T045452Z`). Those runs are a day old, so a near-tie may also have flipped for another
+reason (Task 3.5 observation). Direct mode now reads the active rules, so it ranks as the shop does; `run.json`
+records them.
