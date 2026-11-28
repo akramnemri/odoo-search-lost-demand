@@ -1,13 +1,14 @@
 # STATUS
 
-Updated: 2026-11-28 by agent session 10 — Task 3.7 started (checkpoint and release of M3)
+Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the manual test and the release
 
 ## Current position
 - Milestone: M3 — Search engine (FR1–FR3, fallback, synonyms). M2 released 2026-11-19 (PR #32 4f62925, release PR
   #33 merge commit 8c7558a, tag `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M3 order: 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → **3.7**. Task 1.6 (interview) still open, in parallel
-- Task: **3.7 — checkpoint "search works" and promotion** — state: in progress (supervisor: "go with the pull")
-- Branch / PR: `docs/m3-checkpoint` (from `develop` e880c7b) — PR not opened yet
+- Task: **3.7 — checkpoint "search works" and promotion** — state: **prepared; waiting for the manual test, the
+  stale-header decision, "merge", then the release PR and the tag `m3-search`**
+- Branch / PR: `docs/m3-checkpoint` (from `develop` e880c7b) — PR to `develop` opened 2026-11-28
 - Local checkout: on `docs/m3-checkpoint`; ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
   interim demo script `docs/report/notes/M3-demo.md` stays local and untracked (never committed unless asked;
   listed in `.git/info/exclude`, local only)
@@ -612,7 +613,10 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 started (checkpoint and rel
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Agent:** Task 3.7: demo script, NDCG and freshness refresh, regression gate, milestone note, PR, then the release
+- **Supervisor:** (1) run `docs/report/notes/M3-checkpoint.md`; (2) decide the stale header text of the generated tables
+  (`tools/shoptools/eval/ndcg.py:544`, `tools/shoptools/probe.py`: fix and regenerate, or leave); (3) "merge" of the 3.7
+  PR after CI, then the release PR `develop → main` (merge commit) and the tag `m3-search`. Regression gate of
+  2026-11-28 passed (items 1–5 and 10): `docs/report/notes/M3.md`
 - Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,
   Kibana not needed); (2) open `results/summary/ndcg-dev-both.md`; (3) run it again and compare the table rows
   (`git diff results/summary/ndcg-dev-both.md` shows only the run line); optional: `--mode direct` alone

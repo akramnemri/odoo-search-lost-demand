@@ -20,3 +20,4 @@ uncommitted code is marked `-dirty` and is not citable.
 | Search page p95, ES `took` p95 | 04 §11.3 | Locust (M5) | — | — | planned |
 | Event → Kibana delay | 04 §11.4 | probe events (M4) | — | — | planned |
 | Events stored, dashboard load | 04 §11.5 | REES46 replay (M7) | — | — | planned |
+| M3 regression gate (clean start, snapshot, import, fallback, freshness, NDCG on a fresh index) | 03 §9 items 1–5, 10 | `docs/report/notes/M3.md` | `docs/report/notes/M3.md` | `results/ndcg-dev-both-20261128T213930Z`, `results/probe-products-20261128T213906Z` (isolated stack) | done 2026-11-28 (Task 3.7) |
