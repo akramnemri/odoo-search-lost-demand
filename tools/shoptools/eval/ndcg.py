@@ -166,6 +166,16 @@ def load_module_file(path: Path, name: str) -> ModuleType:
     return module
 
 
+def tuned_label(query_builder: ModuleType) -> str:
+    """What `es_tuned` is in this code: the name of the configuration the shop uses, e.g. "`TUNED_V1`"."""
+    names = [
+        name
+        for name, value in vars(query_builder).items()
+        if name.startswith("TUNED_V") and value is query_builder.TUNED
+    ]
+    return f"`{names[0]}`" if names else "`TUNED` (unnamed)"
+
+
 # --- fetching rankings --------------------------------------------------------------------------------------
 
 
@@ -541,7 +551,8 @@ def render_summary(
         f"({metrics.RESAMPLES:,} resamples), paired randomization tests "
         f"({metrics.PERMUTATIONS:,} permutations), "
         f"seed {meta['seed']}.",
-        f"- Engines: `es_tuned` is version 0, **not tuned yet** (Task 3.5 tunes it); `query_builder.py` "
+        f"- Engines: `es_tuned` is {meta['config']['tuned']}, with {len(meta['synonym_rules'])} "
+        "active synonym rules; `query_builder.py` "
         f"SHA-256 `{meta['config']['query_builder_sha256'][:12]}…`. Index `{meta['shop']['index']}` "
         f"(definition {meta['shop']['definition_version']}), {meta['shop']['documents']:,} documents, "
         f"{meta['shop']['sold_out_documents']:,} sold out; module {meta['shop']['module_version']}.",
@@ -889,6 +900,9 @@ def _run(
             "resamples": metrics.RESAMPLES,
             "permutations": metrics.PERMUTATIONS,
             "query_builder_sha256": _sha256(repo_root / QUERY_BUILDER),
+            "tuned": tuned_label(
+                load_module_file(repo_root / QUERY_BUILDER, "lost_demand_query_builder_label")
+            ),
             "limit": limit,
         },
         "seed": seed,

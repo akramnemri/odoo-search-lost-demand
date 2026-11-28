@@ -1,7 +1,7 @@
 # ADR-021 — Synonyms managed in Odoo, with typed words ranked first
 
-- Status: Proposed (2026-11-27, agent, Task 3.6; plan accepted by the supervisor: "go as the recommendations",
-  after a deeper review that asked to mitigate over-broad rules)
+- Status: **Accepted** (2026-11-28, supervisor: "Approve, merge after CI"; plan accepted by "go as the recommendations",
+  ranking revised by "option A, ... works globally")
 - Date: 2026-11-27
 - Source: `docs/ai/05_ROADMAP.md` Task 3.6; `docs/ai/01_ARCHITECTURE.md` §6.3; `04` §5–6; protocol §3
 

@@ -171,3 +171,8 @@ records them.
 **Result (2026-11-28).** Runs `ndcg-dev-direct-20261128T204514Z` and `ndcg-dev-typo-direct-20261128T204555Z`; numbers in
 the comparison sections of `results/summary/ndcg-dev-direct.md` and `ndcg-dev-typo-direct.md`. Both changes are inside
 the limit and not significant: the list with the tiers is kept; no gain is claimed.
+
+**Regenerated (2026-11-28, Task 3.7, only to correct the header text).** The tables now come from runs
+`ndcg-dev-direct-20261128T224832Z` and `ndcg-dev-typo-direct-20261128T224943Z` (same code, rules and baseline runs). The
+small changes between the two pairs of runs (dev-typo went from -0.0002 to -0.0009) are far inside the limit; the
+probe's price and stock changes in between may have moved near-ties (not checked). The decision is unchanged.

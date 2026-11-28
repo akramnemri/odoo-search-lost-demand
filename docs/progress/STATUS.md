@@ -1,16 +1,14 @@
 # STATUS
 
-Updated: 2026-11-28 by agent session 10 — Task 3.6: tiers for every synonym rule (option A), PR #39
+Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the manual test and the release
 
 ## Current position
 - Milestone: M3 — Search engine (FR1–FR3, fallback, synonyms). M2 released 2026-11-19 (PR #32 4f62925, release PR
   #33 merge commit 8c7558a, tag `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- M3 order: 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → **3.6** → 3.7. Task 1.6 (interview) still open, in parallel
-- Task: **3.6 — synonym management (FR2, Administrator)** — state: **manual test run by the agent 2026-11-28; its
-  flaw fixed for every rule (supervisor: "option A, ... works globally"); waiting for CI, ADR-021 approval and the
-  supervisor's "merge"**
-- Branch / PR: `feat/synonyms` (from `develop` 899f714) — PR #39
-- Local checkout: on `feat/synonyms`; ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
+- M3 order: 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → **3.7**. Task 1.6 (interview) still open, in parallel
+- Task: **3.7 — checkpoint "search works" and promotion** — state: **prepared, stale table headers fixed; waiting for the manual test, "merge", then the release PR and the tag `m3-search`**
+- Branch / PR: `docs/m3-checkpoint` (from `develop` e880c7b) — PR to `develop` opened 2026-11-28
+- Local checkout: on `docs/m3-checkpoint`; ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
   interim demo script `docs/report/notes/M3-demo.md` stays local and untracked (never committed unless asked;
   listed in `.git/info/exclude`, local only)
 - Repository: https://github.com/akramnemri/odoo-search-lost-demand (public, default branch `develop`)
@@ -435,7 +433,7 @@ Updated: 2026-11-28 by agent session 10 — Task 3.6: tiers for every synonym ru
   reference finds its product with v1, not with v0); one module run failed on my own test data (the reference
   shared letters with a test product name) and passed after the fix
 
-- 3.6 — PR #39. `lost_demand.synonym` (Website › Configuration › Search synonyms, administrators; validated rules,
+- 3.6 — merged 2026-11-28 (PR #39, squash e880c7b, all 6 checks green; ADR-021 Accepted). `lost_demand.synonym` (Website › Configuration › Search synonyms, administrators; validated rules,
   word forms shown as sent; sync by the existing job; 20 editable starting rules; Settings line); module 19.0.0.6.0.
   **Ranking (ADR-021):** a search with a word of an active rule is ranked in tiers over the whole search (typed forms in
   the name, then synonyms, then the rest); other searches keep `TUNED_V1` exactly. The first version (stemmed-word
@@ -453,7 +451,8 @@ Updated: 2026-11-28 by agent session 10 — Task 3.6: tiers for every synonym ru
 - **Starting synonym list with tiers** (runs `ndcg-dev-direct-20261128T204514Z`, `ndcg-dev-typo-direct-20261128T204555Z`
   against the empty-set runs of 2026-11-27; `results/summary/ndcg-dev-direct.md`, `ndcg-dev-typo-direct.md`): `es_tuned`
   +0.0014 on dev, −0.0002 on dev-typo, neither significant (limit −0.005: kept); http = direct on 300/300 (run
-  `ndcg-dev-both-20261128T204653Z`, table not committed). Dev numbers, optimistic
+  `ndcg-dev-both-20261128T204653Z`, table not committed); tables regenerated with a correct header in 3.7: dev-typo
+  −0.0009, same conclusion. Dev numbers, optimistic
 - **Relevance tuning on dev** (`results/summary/tuning-dev.md`, 14 runs `results/tune-*` from clean commits;
   method `docs/evaluation/experiments.md`): see the table; decisions computed by the pre-registered rule
 - **NDCG@10 on dev with `TUNED_V1`** (run `ndcg-dev-both-20261127T025204Z`, git a1cb6d6,
@@ -614,16 +613,9 @@ Updated: 2026-11-28 by agent session 10 — Task 3.6: tiers for every synonym ru
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** approve ADR-021 and say "merge" of PR #39 after CI. The base image `odoo:19.0-20261015` is not on the
-  machine: `shop up` refuses (use `docker compose start`), and rebuilding our image needs it (download, ask first)
-- **Supervisor: manual test of Task 3.6** (PR from `feat/synonyms`; the stack runs module 19.0.0.6.0):
-  (1) Odoo › Website › Configuration › **Search synonyms**: the 20 starting rules; open one: "Sent to search";
-  (2) try an invalid rule ("sofa" alone, or "a => b") → a clear message, nothing saved;
-  (3) the roadmap's check: "sneakers, trainers" is already a starting rule — search the shop for `trainers`:
-  sneakers are found (or add your own rule, e.g. "laptop, pc", and search `pc` within a few seconds: more results,
-  PC products still first); (4) Settings › Website › "Search synonyms": "N active rules, sent to search";
-  (5) optional: archive a rule and search again; read ADR-021; then "merge". Tuning budget of Task 3.5: 14 of 15
-  used (3.6 measured with `shop eval ndcg --compare-to`, not a tuning slot)
+- **Supervisor:** (1) run `docs/report/notes/M3-checkpoint.md`; (2) done: the generators' stale header text is fixed and the tables regenerated (652 tool tests); (3) "merge" of the 3.7
+  PR after CI, then the release PR `develop → main` (merge commit) and the tag `m3-search`. Regression gate of
+  2026-11-28 passed (items 1–5 and 10): `docs/report/notes/M3.md`
 - Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,
   Kibana not needed); (2) open `results/summary/ndcg-dev-both.md`; (3) run it again and compare the table rows
   (`git diff results/summary/ndcg-dev-both.md` shows only the run line); optional: `--mode direct` alone

@@ -116,6 +116,7 @@ def test_summary_counts_timeouts_and_renders_a_table() -> None:
         "machine": "Windows AMD64",
     }
     table = probe.render_summary(meta, stats)
+    assert "Until Task" not in table and "the page itself is not timed" in table
     assert "| 3 | 2 | 1 | 1.20 s | 2.40 s | 2.40 s | 2 | 1.20 s | 2.40 s |" in table
     assert "(git aaaaaaa-dirty)" in table
     assert "synthetic" in table
