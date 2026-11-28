@@ -231,6 +231,9 @@ def test_full_run_writes_the_run_folder_and_the_table(repo: Path, engines: FakeE
     assert len((folder / "rankings.jsonl").read_text(encoding="utf-8").splitlines()) == 6
     table = (repo / "results" / "summary" / "ndcg-dev-http.md").read_text(encoding="utf-8")
     assert "Dev queries only" in table
+    query_builder = ndcg.load_module_file(repo / ndcg.QUERY_BUILDER, "query_builder_of_this_run")
+    assert f"`es_tuned` is {ndcg.tuned_label(query_builder)}, with 0 active synonym rules" in table
+    assert "not tuned yet" not in table
     assert "| `es_tuned` | 2 (+0 excluded) | 1.0000 [1.0000, 1.0000]" in table
     assert "`es_tuned` − `es_plain`" in table
     assert "Table: results/summary/ndcg-dev-http.md" in output
@@ -474,3 +477,14 @@ def test_direct_mode_ranks_with_the_shops_rules(query_builder: Any) -> None:
     fetch("es_tuned", "lamp")
 
     assert "function_score" in sent[0]["query"] and "function_score" not in sent[1]["query"]
+
+
+def test_the_label_names_the_configuration_the_shop_uses() -> None:
+    class Builder:
+        TUNED_V0 = object()
+        TUNED_V1 = object()
+        TUNED = TUNED_V1
+
+    assert ndcg.tuned_label(Builder) == "`TUNED_V1`"  # type: ignore[arg-type]
+    Builder.TUNED = object()
+    assert ndcg.tuned_label(Builder) == "`TUNED` (unnamed)"  # type: ignore[arg-type]
