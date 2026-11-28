@@ -118,3 +118,56 @@ few sold-out products in the top 10.
 excludes zero — a modest gain. The kept changes were chosen on these queries, so the dev gain is optimistic; the
 reported comparison of `odoo`, `es_plain` and `es_tuned` is the test-set run after the freeze (Task 8.2). Negative
 results are kept in the table on purpose.
+
+## Task 3.6 — the starting synonym list (pre-registered 2026-11-27, before the measurement)
+
+The list (`addons/website_sale_lost_demand/data/lost_demand_synonym_data.xml`, 20 rules) is general shop
+vocabulary written without looking at the dev or test queries (protocol §3). Ambiguous words are one-way.
+Each term is sent with its simple singular or plural form (the search analyzer applies synonyms before stemming;
+see `services/synonyms.py`). The shop's query is `TUNED_V2` = `TUNED_V1` + the literal-word bonus (products
+matching the typed words rank before synonym-only matches); with an empty synonyms set it gives the same page 1
+as `TUNED_V1` on all 300 dev and 300 dev-typo queries, for both tuned engines (checked 2026-11-27 before this
+section was written).
+
+Measurement: `uv run shop eval ndcg --mode direct --engine es_tuned,es_tuned_stock`, on `--set dev` and
+`--set dev-typo`, once with the empty set (before), then after the list is loaded and sent, with
+`--compare-to <before run>` (paired difference, same queries; the runs are minutes apart, so only the synonyms
+differ). **Rule:** the list is kept if `es_tuned` loses no more than 0.005 NDCG@10 on dev and on dev-typo;
+otherwise it is reported and the supervisor decides. This is not a tuning experiment (no keep/drop of rules
+one by one, the Task 3.5 budget is not used); the list's real effect is reported on the test set after the
+freeze (Task 8.2), including the vocabulary-mismatch subset (protocol §6.4).
+
+**Result (2026-11-27).** Before: runs `ndcg-dev-direct-20261127T045354Z` and `ndcg-dev-typo-direct-20261127T045452Z`
+(empty set, commit `1a43662`); after loading and sending the 20 rules: runs `ndcg-dev-direct-20261127T045735Z` and
+`ndcg-dev-typo-direct-20261127T045843Z`, each compared with its "before" run. The numbers are in the comparison
+sections of `results/summary/ndcg-dev-direct.md` and `results/summary/ndcg-dev-typo-direct.md`: on both sets the
+change of `es_tuned` is far inside the pre-registered limit, so **the list is kept**. As expected for general
+vocabulary, few dev queries contain a rule's words; the list's effect is for shoppers who use these words, and
+the vocabulary-mismatch subset of the test set (Task 8.2) will measure it on real queries.
+
+### Corrections and second design (2026-11-28, after the manual test; written before the re-measurement)
+
+**Provenance correction.** The section above says the list was written without looking at the dev queries. That is
+wrong: the agent had read the dev examples of `docs/report/notes/baseline-search.md` and dev search results in the
+same session, and several rules coincide with them (hoodie / hooded sweatshirt, sneakers / trainers, cell phone /
+cellphone, bedspread / coverlet). No test query was used, so protocol §3 is respected, but the list is not
+independent of dev: dev results with it are optimistic. The result above is also superseded: it was measured with
+the literal-word bonus (`TUNED_V2`), which the manual test showed to be wrong ("trainers" listed toy trains first);
+the neutrality check had covered only searches without synonyms. `TUNED_V2` is removed; the shop uses `TUNED_V1`.
+
+**Second design (explored, not pre-registered).** A search containing a word of an active rule is ranked in tiers:
+the product name has the whole search in exact forms; the same with a rule word replaced by its synonym; the rest.
+Variants were compared on probes of every term of every starting rule, on about 25 invented longer searches and on
+the 19 dev queries that contain a rule word: an always-on exact bonus (hurt dev and typos), tiers on the rule word
+alone (worse than nothing on longer searches), tiers on the whole search (kept). The weights and the list of small
+words were chosen during this exploration, which looked at dev labels: too few queries to conclude anything.
+
+**Acceptance rule, as before:** the list with the tiers is kept if `es_tuned` loses no more than 0.005 NDCG@10 on dev
+and on dev-typo against the empty-set runs of 2026-11-27 (`ndcg-dev-direct-20261127T045354Z`,
+`ndcg-dev-typo-direct-20261127T045452Z`). Those runs are a day old, so a near-tie may also have flipped for another
+reason (Task 3.5 observation). Direct mode now reads the active rules, so it ranks as the shop does; `run.json`
+records them.
+
+**Result (2026-11-28).** Runs `ndcg-dev-direct-20261128T204514Z` and `ndcg-dev-typo-direct-20261128T204555Z`; numbers in
+the comparison sections of `results/summary/ndcg-dev-direct.md` and `ndcg-dev-typo-direct.md`. Both changes are inside
+the limit and not significant: the list with the tiers is kept; no gain is claimed.

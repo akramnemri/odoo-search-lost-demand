@@ -75,7 +75,13 @@ class WebsiteSaleLostDemand(WebsiteSale):
             service = es_service()
             filters = SearchFilters(website_id=website.id, category_ids=self._lost_demand_categories(options))
             hits = search_template_ids(
-                service, search_alias(), choice.engine, text, filters, service.config.search_max_hits
+                service,
+                search_alias(),
+                choice.engine,
+                text,
+                filters,
+                service.config.search_max_hits,
+                request.env["lost_demand.synonym"]._active_rules(),
             )
         except (EsUnavailable, ConfigError, MalformedResponse) as error:
             _logger.debug("shop search answered by Odoo: %s", error)

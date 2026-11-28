@@ -9,7 +9,8 @@ The engines (names shared with the evaluation protocol, docs/evaluation/protocol
   `TunedConfig`. `TUNED_V0` (Task 3.3, not tuned): `name`, `brand`, `description` with weights 3 / 2 / 1 and
   typo tolerance (`fuzziness: AUTO`, first letter exact). Task 3.5 measured variants of it on the dev queries
   (`uv run shop eval tune`, tools/shoptools/eval/tuning.toml) and chose `TUNED_V1` (ADR-020): v0 plus a
-  `tie_breaker` of 0.3 and the internal-reference match. `TUNED` is the configuration the shop uses.
+  `tie_breaker` of 0.3 and the internal-reference match. A search that contains a word of an
+  active synonym rule is also ranked by tier (Task 3.6, ADR-021). `TUNED` is the configuration the shop uses.
 - `es_tuned_stock` — `es_tuned` with the in-stock rule of FR3. Implementation (a) "tiered", applied to the
   most relevant hits only: Elasticsearch returns the `size` best-scored products, then every in-stock one
   among them comes before every sold-out one, by score within each group (`hit_ids(in_stock_first=True)`).
@@ -49,6 +50,9 @@ PLAIN_FIELDS = ("name.std", "description.std", "brand.std")
 TUNED_FIELDS = ("name^3", "brand^2", "description")
 MATCH_TYPES = ("best_fields", "most_fields", "cross_fields")
 TIERED, BOOSTED = "tiered", "boosted"
+INDEX_ANALYZER = "shop_index"  # the index-time analyzer of the shop fields: no synonyms
+EXACT_NAME = "name.std"  # the name without stemming
+TIER_TYPED, TIER_SYNONYM = 2500.0, 50.0  # a ratio no score difference crosses (Task 3.6, ADR-021)
 STOCK_RULES = (TIERED, BOOSTED)
 
 
@@ -103,6 +107,15 @@ TUNED = TUNED_V1
 
 
 @dataclass(frozen=True)
+class SynonymMatch:
+    """The synonym rules a search uses (services/synonyms.py `match_rules`)."""
+
+    # One per rule word of the search: (its own forms, the forms of its synonyms).
+    groups: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]
+    rest: str = ""  # the other words of the search
+
+
+@dataclass(frozen=True)
 class SearchFilters:
     website_id: int
     # The selected category and its subcategories; empty: no category filter.
@@ -136,7 +149,7 @@ def _filters(filters: SearchFilters) -> list[dict[str, Any]]:
     return clauses
 
 
-def _tuned_match(text: str, tuned: TunedConfig) -> dict[str, Any]:
+def _words(text: str, tuned: TunedConfig) -> dict[str, Any]:
     multi_match: dict[str, Any] = {"query": text, "fields": list(tuned.fields), "type": tuned.match_type}
     if tuned.fuzziness is not None:
         multi_match["fuzziness"] = tuned.fuzziness
@@ -145,7 +158,49 @@ def _tuned_match(text: str, tuned: TunedConfig) -> dict[str, Any]:
         multi_match["tie_breaker"] = tuned.tie_breaker
     if tuned.minimum_should_match is not None:
         multi_match["minimum_should_match"] = tuned.minimum_should_match
-    match = {"multi_match": multi_match}
+    return multi_match
+
+
+def _tier(forms_per_group: Sequence[Sequence[str]], rest: str) -> dict[str, Any]:
+    """Products whose NAME holds one exact form (no stemming, no typo) of every group, and the rest."""
+    must: list[dict[str, Any]] = [
+        {
+            "bool": {
+                "should": [{"match_phrase": {EXACT_NAME: form}} for form in forms],
+                "minimum_should_match": 1,
+            }
+        }
+        for forms in forms_per_group
+    ]
+    if rest:
+        must.append({"match": {"name": {"query": rest, "operator": "and", "analyzer": INDEX_ANALYZER}}})
+    return {"bool": {"must": must}}
+
+
+def _ranked_by_tier(query: dict[str, Any], match: SynonymMatch) -> dict[str, Any]:
+    """Typed words before synonyms before accidental matches (ADR-021). Only for a search that contains a word
+    of an active rule: every other search keeps exactly its own query.
+
+    The tier looks at the WHOLE search ("television stand": the name must hold both parts), because one rule
+    word must not outweigh the other words. Exact forms, the stemmer merges unrelated words ("trainers"
+    and "train"). Multiplied, like the boosted stock rule, because scores vary by query."""
+    typed = [group[0] for group in match.groups]
+    either = [[*group[0], *group[1]] for group in match.groups]
+    return {
+        "function_score": {
+            "query": query,
+            "functions": [
+                {"filter": _tier(typed, match.rest), "weight": TIER_TYPED},
+                {"filter": _tier(either, match.rest), "weight": TIER_SYNONYM},
+            ],
+            "score_mode": "first",
+            "boost_mode": "multiply",
+        }
+    }
+
+
+def _tuned_match(text: str, tuned: TunedConfig) -> dict[str, Any]:
+    match = {"multi_match": _words(text, tuned)}
     if tuned.ref_exact_boost is None:
         return match
     # Either the words match, or the whole query is a product's internal reference (Odoo's own search finds a
@@ -159,10 +214,11 @@ def _query(engine: str, text: str, filters: SearchFilters, tuned: TunedConfig) -
         plain = {"multi_match": {"query": text, "fields": list(PLAIN_FIELDS)}}
         return {"bool": {"must": [plain], "filter": _filters(filters)}}
     query: dict[str, Any] = {"bool": {"must": [_tuned_match(text, tuned)], "filter": _filters(filters)}}
+    should: list[dict[str, Any]] = []
     if tuned.name_phrase_boost is not None:
-        query["bool"]["should"] = [
-            {"match_phrase": {"name": {"query": text, "boost": tuned.name_phrase_boost}}}
-        ]
+        should.append({"match_phrase": {"name": {"query": text, "boost": tuned.name_phrase_boost}}})
+    if should:
+        query["bool"]["should"] = should
     if engine == ES_TUNED_STOCK and tuned.stock_rule == BOOSTED:
         return {
             "function_score": {
@@ -176,7 +232,12 @@ def _query(engine: str, text: str, filters: SearchFilters, tuned: TunedConfig) -
 
 
 def build_search(
-    engine: str, text: str, filters: SearchFilters, size: int, tuned: TunedConfig | None = None
+    engine: str,
+    text: str,
+    filters: SearchFilters,
+    size: int,
+    tuned: TunedConfig | None = None,
+    synonyms: SynonymMatch | None = None,
 ) -> dict[str, Any]:
     """The `_search` body of one shop search. `text` must already be cleaned (`clean_query`) and not empty.
     `tuned` replaces the shop's configuration (`TUNED`) for the evaluation only."""
@@ -185,8 +246,11 @@ def build_search(
     if not text:
         raise ValueError("empty query: the shop lists products without Elasticsearch")
     tuned = tuned or TUNED
+    query = _query(engine, text, filters, tuned)
+    if synonyms is not None and engine != ES_PLAIN:  # the plain engine searches without synonyms
+        query = _ranked_by_tier(query, synonyms)
     body: dict[str, Any] = {
-        "query": _query(engine, text, filters, tuned),
+        "query": query,
         "sort": ["_score", {"template_id": "asc"}],
         "size": size,
         "_source": False,
