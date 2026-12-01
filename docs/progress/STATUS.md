@@ -9,8 +9,8 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, waiting
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
 - Task: **4.1 — event data stream as code** — state: **built, waiting for the supervisor's manual test** (plan accepted 2026-12-01, "Go, A and B")
 - Branch / PR: `feat/event-stream` (from `develop` fc7da99), PR to `develop` opened 2026-12-01
-- The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). Acceptance of the M3 demo: **not stated**
-  (asked 2026-12-01)
+- The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
+  2026-12-01)
 - Merged branches still present (never deleted without the supervisor): local `develop`, `docs/m3-checkpoint`,
   `feat/baseline-search`, `feat/catalog-availability`, `feat/catalog-import`, `feat/catalog-stock`,
   `feat/slice-enrichment`, `feat/slice-query-sets`, `feat/synonyms`; remote `docs/m3-checkpoint`, `feat/synonyms`
@@ -646,7 +646,7 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, waiting
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
-- M3 demo: accepted or not (the video is approved; acceptance not stated); screenshots S3.1–S3.14 not done
+- Screenshots S3.1–S3.14 not done
 - Calendar of milestone dates in `docs/ai/05_ROADMAP.md` (optional, helps warn about delays)
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
