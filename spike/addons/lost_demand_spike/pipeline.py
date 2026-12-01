@@ -11,6 +11,8 @@ from collections import deque
 from datetime import UTC, datetime
 
 from elasticsearch import ApiError, Elasticsearch, TransportError
+from odoo import SUPERUSER_ID, api
+from odoo.modules.registry import Registry
 from odoo.tools import SQL
 
 _logger = logging.getLogger("spike42")
@@ -137,7 +139,7 @@ def log_event(env, variant, event, fault=""):
     broken = fault == "dberror"
     if fault == "die":  # the process dies right after the request's commit, before any later step
         cr.postcommit.add(lambda: os._exit(1))
-    if variant in ("A1", "A2", "M"):
+    if variant in ("A1", "A2", "D", "M"):
 
         def precommit():
             try:
@@ -151,6 +153,8 @@ def log_event(env, variant, event, fault=""):
                 return
             if variant == "A2":
                 cr.postcommit.add(lambda: short_cursor(env, [], False))
+            elif variant == "D":
+                cr.postcommit.add(lambda: NUDGER.wake(cr.dbname))
 
         cr.precommit.add(precommit)
     elif variant == "B":
@@ -210,3 +214,44 @@ class Sender:
 
 
 SENDER = Sender()
+
+
+# --- option D: one thread per process wakes the job, at most once per second; the rows are in the outbox already
+class Nudger:
+    EVERY = 1.0
+    TRIES = 5
+
+    def __init__(self):
+        self.pid = None
+        self.lock = threading.Lock()
+        self.event = None
+        self.dbname = None
+
+    def wake(self, dbname):
+        try:
+            with self.lock:
+                if self.pid != os.getpid():  # started after the fork, in the process that serves requests
+                    self.pid = os.getpid()
+                    self.event = threading.Event()
+                    threading.Thread(target=self.run, daemon=True, name="spike42-nudger").start()
+                self.dbname = dbname
+            self.event.set()
+        except Exception as error:
+            _logger.warning("spike nudge-not-started error=%s", type(error).__name__)
+
+    def run(self):
+        while True:
+            self.event.wait()
+            time.sleep(self.EVERY)
+            self.event.clear()
+            for _ in range(self.TRIES):
+                try:
+                    with Registry(self.dbname).cursor() as cr:
+                        nudge(api.Environment(cr, SUPERUSER_ID, {}))
+                    break
+                except Exception as error:
+                    _logger.warning("spike nudge-retry error=%s", type(error).__name__)
+                    time.sleep(0.2)
+
+
+NUDGER = Nudger()

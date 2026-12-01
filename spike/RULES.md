@@ -30,6 +30,16 @@ The simplest option that passes: A1, then A2 (if A1 is too slow), then B (if A s
 read-only routes only), then C (only if A and B fail; never for purchases). A mix is allowed. None passes:
 report and stop.
 
+## Round 2 (supervisor: "1, second round", 2026-12-02), written before its first measured run
+Round 1 (daad730, 9f0a376) ended with no option passing. This round was designed AFTER seeing round 1's results.
+- `D`: outbox row in the request's transaction (like A2); a background thread, one per process, wakes the job at most
+  once per second, with up to 5 tries; if the process dies, the every-minute job sends the rows.
+- Gates, limits, seed, rounds and statistics as in round 1, with 0 and 4 workers. Only D can be chosen; A2 and M are
+  measured again for reference (M: is the cost the row or the wake-up?), their round 1 verdicts stand.
+- D passes every gate with 0 and 4 workers: it is chosen. It fails any gate: no further option, report and stop.
+- Not a gate, reported: D loses its event on a read-only route, as A2 (option A2's RO result stands for it).
+- Wiring check before the rules' first measured run: one page answers and its event arrives.
+
 ## Design of the runs
 - Delay: `/spike/event`, a light route (rate 10/s of full pages would measure the pages); both times come from
   containers of one machine (one kernel clock); polled every 100 ms
