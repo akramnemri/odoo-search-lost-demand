@@ -18,6 +18,7 @@ start() { # $1 workers, $2 dev
     sleep 1
   done
   sleep 5
+  b delay --label warmup --variants A2,C --rates 2 --count 6 > /dev/null # the first requests load Odoo
 }
 keep() { docker logs ldspike-spike-odoo-1 > "$LOG-$1.log" 2>&1; }
 phase() { echo "== $(date +%T) $*"; }
