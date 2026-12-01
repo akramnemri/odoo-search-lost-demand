@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo><data noupdate="1">
+    <record id="cron_flush" model="ir.cron">
+        <field name="name">SPIKE 4.2 flush</field>
+        <field name="model_id" ref="model_spike_event_outbox"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_flush()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+    </record>
+    <record id="cron_block_1" model="ir.cron">
+        <field name="name">SPIKE 4.2 blocker 1 (holds a cron worker)</field>
+        <field name="model_id" ref="model_spike_event_outbox"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_block()</field>
+        <field name="interval_number">365</field>
+        <field name="interval_type">days</field>
+        <field name="nextcall">2030-01-01 00:00:00</field>
+    </record>
+    <record id="cron_block_2" model="ir.cron">
+        <field name="name">SPIKE 4.2 blocker 2 (holds a cron worker)</field>
+        <field name="model_id" ref="model_spike_event_outbox"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_block()</field>
+        <field name="interval_number">365</field>
+        <field name="interval_type">days</field>
+        <field name="nextcall">2030-01-01 00:00:00</field>
+    </record>
+</data></odoo>

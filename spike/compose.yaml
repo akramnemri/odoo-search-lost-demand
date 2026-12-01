@@ -1,0 +1,52 @@
+# SPIKE 4.2, throwaway. Own project and volumes, nothing published, never the real database or Odoo.
+# docker compose -f spike/compose.yaml --env-file .env up -d
+name: ldspike
+services:
+  spike-db:
+    image: postgres:16.15-trixie
+    environment: {POSTGRES_USER: odoo, POSTGRES_PASSWORD: spike, POSTGRES_DB: postgres}
+    volumes: ["pg-data:/var/lib/postgresql/data"]
+    mem_limit: 1g
+  spike-proxy:
+    image: odoo-search-lost-demand/odoo:19.0-20261015
+    entrypoint: ["python3", "-u", "/spike/proxy.py"]
+    volumes: ["./:/spike:ro", "ctl:/ctl"]
+    networks: [default, real]
+  spike-odoo:
+    image: odoo-search-lost-demand/odoo:19.0-20261015
+    command:
+      - odoo
+      - --addons-path=/mnt/extra-addons,/mnt/spike-addons
+      - --workers=${SPIKE_WORKERS:-0}
+      - --dev=${SPIKE_DEV:-}
+    environment:
+      PGHOST: spike-db
+      PGPORT: "5432"
+      PGUSER: odoo
+      PGPASSWORD: spike
+      ODOO_DB_NAME: shop
+      ODOO_ADMIN_PASSWD: ${ODOO_ADMIN_PASSWD:?}
+      LOST_DEMAND_ES_URL: http://spike-proxy:9200
+      LOST_DEMAND_ES_USERNAME: shop_tools
+      LOST_DEMAND_ES_PASSWORD: ${SHOP_TOOLS_ES_PASSWORD:?}
+      SPIKE_STREAM: ${SPIKE_STREAM:-shop-events-test-spike42-main}
+    volumes:
+      - odoo-data:/var/lib/odoo
+      - ../addons:/mnt/extra-addons:ro
+      - ./addons:/mnt/spike-addons:ro
+    mem_limit: 2g
+    restart: "no"
+  spike-bench:
+    image: odoo-search-lost-demand/odoo:19.0-20261015
+    entrypoint: ["sleep", "infinity"]
+    user: root
+    environment:
+      ES_PASSWORD: ${SHOP_TOOLS_ES_PASSWORD:?}
+      SPIKE_STREAM: ${SPIKE_STREAM:-shop-events-test-spike42-main}
+      PGPASSWORD: spike
+    volumes: ["./:/spike:ro", "ctl:/ctl", "out:/out"]
+    networks: [default, real]
+volumes: {pg-data: {}, odoo-data: {}, ctl: {}, out: {}}
+networks:
+  default: {}
+  real: {external: true, name: odoo-search-lost-demand_default}
