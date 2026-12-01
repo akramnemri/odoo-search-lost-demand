@@ -22,6 +22,9 @@ Committed before the first measured run. Wiring checks (does a page answer, does
    During an outage: compared with option 0 in the same outage
 5. Purchases: no order means no event; a kill after the commit loses nothing
 
+Additions made after the wiring check, still before measuring: `die` (process ends right after the commit),
+`mixed` (400 and 409 in one bulk), `concurrent` (4 shoppers at once, looks for transaction conflicts in Odoo's log).
+
 ## Choice
 The simplest option that passes: A1, then A2 (if A1 is too slow), then B (if A slows or breaks pages, or for
 read-only routes only), then C (only if A and B fail; never for purchases). A mix is allowed. None passes:

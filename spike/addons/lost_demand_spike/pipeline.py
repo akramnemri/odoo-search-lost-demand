@@ -135,6 +135,8 @@ def log_event(env, variant, event, fault=""):
         return
     cr = env.cr
     broken = fault == "dberror"
+    if fault == "die":  # the process dies right after the request's commit, before any later step
+        cr.postcommit.add(lambda: os._exit(1))
     if variant in ("A1", "A2", "M"):
 
         def precommit():

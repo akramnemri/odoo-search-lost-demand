@@ -468,6 +468,98 @@ def burst(variant, number):
     emit({"kind": "burst", "variant": variant, "answered_200": answered})
 
 
+def mixed():
+    """Good, refused (400) and already stored (409) events in one bulk, sent by the outbox job."""
+    run = uuid.uuid4().hex
+    ids = [str(uuid.uuid4()) for _ in range(3)]
+    stamp = datetime.now().astimezone().isoformat(timespec="milliseconds")
+
+    def row(event_id, kind):
+        return json.dumps(
+            {
+                "@timestamp": stamp,
+                "event": {"id": event_id, "type": kind},
+                "source": "shop",
+                "traffic": "probe",
+                "labels": {"run_id": run},
+                "session": {"id": "0" * 64},
+            }
+        )
+
+    insert = (
+        "INSERT INTO spike_event_outbox (event_id, payload, attempts, next_attempt_at)"
+        " VALUES (%s, %s, 0, now() at time zone 'UTC')"
+    )
+    for batch in ([(ids[0], "probe")], [(ids[0], "probe"), (ids[1], "nonsense"), (ids[2], "probe")]):
+        with psycopg2.connect(host="spike-db", user="odoo", dbname="shop") as db, db.cursor() as cr:
+            for event_id, kind in batch:
+                cr.execute(insert, (event_id, row(event_id, kind)))
+        Shopper().get("/spike/event", Variant="A1", Run="mixed-trigger")
+        time.sleep(6)
+    body = es("POST", f"/{STREAM}/_search", {"size": 9, "query": {"term": {"labels.run_id": run}}})[1]
+    stored = sorted(h["_id"] for h in body["hits"]["hits"])
+    left = sql("SELECT count(*) FROM spike_event_outbox WHERE event_id = ANY(%s)", [ids])[0][0]
+    emit(
+        {"kind": "mixed", "stored": len(stored), "expected": stored == sorted([ids[0], ids[2]]), "left": left}
+    )
+
+
+def concurrent(variants, rounds=5, clients=4):
+    """Search pages from several shoppers at once: waits and transaction conflicts show up here."""
+    searches, _p = pages()
+    rng = random.Random(SEED)
+    shoppers = [Shopper() for _ in range(clients)]
+    for shopper in shoppers:
+        for path in searches:
+            shopper.get(path)
+    data, bad = {v: [] for v in variants}, {v: 0 for v in variants}
+    for _ in range(rounds):
+        order = variants[:]
+        rng.shuffle(order)
+        for variant in order:
+
+            def client(shopper, variant=variant):
+                for path in searches:
+                    status, _b, spent, _a = shopper.get(path, Variant=variant.replace("0b", "0"), Run="conc")
+                    data[variant].append(round(spent, 2))
+                    bad[variant] += status != 200
+
+            with ThreadPoolExecutor(clients) as pool:
+                list(pool.map(client, shoppers))
+            time.sleep(2)
+    for v in variants:
+        emit(
+            {
+                "kind": "concurrent",
+                "variant": v,
+                "n": len(data[v]),
+                "bad": bad[v],
+                "p50_ms": quantile(data[v], 0.5),
+                "p95_ms": quantile(data[v], 0.95),
+                "max_ms": max(data[v]),
+                "raw": data[v],
+            }
+        )
+
+
+def die(variants):
+    """The process dies between the request's commit and the next step (needs workers)."""
+    for variant in variants:
+        run = uuid.uuid4().hex
+        answers = []
+        for _ in range(5):
+            try:
+                answers.append(Shopper().get("/spike/event", Variant=variant, Fault="die", Run=run)[0])
+            except (OSError, http.client.HTTPException) as error:
+                answers.append(type(error).__name__)
+            time.sleep(3)
+        time.sleep(70)
+        body = es("POST", f"/{STREAM}/_search", {"size": 0, "query": {"term": {"labels.run_id": run}}})[1]
+        emit(
+            {"kind": "die", "variant": variant, "answers": answers, "stored": body["hits"]["total"]["value"]}
+        )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("what")
@@ -493,7 +585,11 @@ if __name__ == "__main__":
         outage_pages(chosen, ARGS.how)
     elif ARGS.what == "burst":
         burst(chosen[0], ARGS.count)
-    elif ARGS.what in ("faults", "locked", "busy"):
+    elif ARGS.what in ("faults", "locked", "busy", "concurrent", "die"):
         globals()[ARGS.what](chosen)
+    elif ARGS.what == "mixed":
+        mixed()
+    elif ARGS.what == "mode":
+        mode(ARGS.how)
     else:
         count()
