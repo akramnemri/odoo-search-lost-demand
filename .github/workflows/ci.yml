@@ -118,6 +118,8 @@ jobs:
         run: uv run --locked --no-build shop up --no-kibana
       - name: Run the module tests (unit + es)
         run: uv run --locked --no-build shop test module --es
+      - name: Run the event stream tests on the real Elasticsearch
+        run: uv run --locked --no-build shop test events
       - name: Show the stack state and logs
         if: failure()
         run: |

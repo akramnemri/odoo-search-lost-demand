@@ -56,8 +56,8 @@ outbox table **in the same transaction** (if Odoo rolls the change back, the out
 
 ```python
 def write(self, vals):
-    result = super().write(vals)                       # Odoo saves the product as usual
-    if INDEXED_TEMPLATE_FIELDS.intersection(vals):     # name, price, brand, categories, published, active, ...
+    result = super().write(vals)  # Odoo saves the product as usual
+    if INDEXED_TEMPLATE_FIELDS.intersection(vals):  # name, price, brand, categories, published, active, ...
         self.env["lost_demand.index.queue"]._enqueue(self.ids)
     return result
 ```
@@ -156,13 +156,13 @@ def _shop_lookup_products(self, options, post, search, website):
     choice = choose_engine(request.httprequest.headers, load_test_key(os.environ))
     text = clean_query(search)
     if not text or choice.engine == ODOO:
-        return self._lost_demand_native(...)            # super(): category browsing stays Odoo's
+        return self._lost_demand_native(...)  # super(): category browsing stays Odoo's
     try:
         hits = search_template_ids(es_service(), "shop-products", choice.engine, text, filters, 1000)
     except (EsUnavailable, ConfigError, MalformedResponse):
-        return self._lost_demand_native(...)            # super(): Odoo's native search
+        return self._lost_demand_native(...)  # super(): Odoo's native search
     products = self._lost_demand_products(hits.ids, options, post, website)
-    return False, len(products), products               # no "similar word": Elasticsearch's answer is final
+    return False, len(products), products  # no "similar word": Elasticsearch's answer is final
 ```
 
 `_lost_demand_products` re-filters Elasticsearch's IDs with **Odoo's own base domain**, taken from
@@ -232,3 +232,7 @@ The ranking side (typed words, then synonyms, then the rest) is in our query cod
 `lost_demand.synonym._active_rules()` (Odoo's registry cache, `tools.ormcache`, cleared by every change).
 The scheduled job acts only in the shop's own database (`serves_the_shop`): Odoo's server runs the jobs of
 every database it owns (`odoo/service/server.py`, `cron_database_list`).
+
+## Task 4.1 — event data stream
+
+No Odoo code: no method or view inherited, module version unchanged (19.0.0.6.0).

@@ -6,8 +6,10 @@ Read-only: the state reported by Docker Compose, then HTTP GETs on the published
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
+from shoptools import events
 from shoptools.doctor.checks import TROUBLESHOOTING, DoctorContext
 from shoptools.doctor.model import CheckResult, Status
 from shoptools.doctor.system import HttpResponse
@@ -124,8 +126,66 @@ def check_elastic(context: DoctorContext) -> list[CheckResult]:
         es_version_result(get("/"), expected.elasticsearch_version),
         license_result(get("/_license"), expected.elastic_license),
         product_index_result(get(f"/_alias/{PRODUCT_ALIAS}"), get(f"/{PRODUCT_ALIAS}/_count")),
-        CheckResult("elastic", "event data stream", Status.SKIP, "available from Task 4.1"),
+        event_stream_result(
+            get(f"/_data_stream/{events.STREAM}"),
+            get(f"/{events.STREAM}"),
+            get(f"/{events.STREAM}/_count"),
+            _event_definition_version(context),
+        ),
     ]
+
+
+def _event_definition_version(context: DoctorContext) -> int | None:
+    path = context.repo_root / events.DEFINITION_DIR / "index-template.json"
+    text = context.system.read_text(path)
+    return events.template_version(json.loads(text)) if text else None
+
+
+def event_stream_result(
+    stream: HttpResponse | None, index: HttpResponse | None, count: HttpResponse | None, version: int | None
+) -> CheckResult:
+    """The stream exists, comes from our template and its write index holds the repository's definition."""
+    name, setup = "event data stream", "run `docker compose up -d es-setup`"
+    expected = f"{events.STREAM}, definition {version}, {events.POLICY}, {events.PIPELINE}"
+    if stream is None:
+        return CheckResult("elastic", name, Status.FAIL, "no answer", expected, UP_HINT)
+    if stream.status == 404:
+        return CheckResult("elastic", name, Status.FAIL, "missing", expected, setup)
+    streams = (_json(stream) or {}).get("data_streams", []) if stream.status == 200 else []
+    indices = _answer(index)[0]
+    if len(streams) != 1 or indices is None:
+        problem = f"HTTP {stream.status}" if stream.status != 200 else "unexpected answer"
+        return CheckResult("elastic", name, Status.FAIL, problem, expected, TROUBLESHOOTING)
+    backing = streams[0].get("indices", [])
+    write_index = indices.get(backing[-1].get("index_name"), {}) if backing else {}
+    settings = write_index.get("settings", {}).get("index", {})
+    mappings = write_index.get("mappings", {})
+    wrong = [
+        what
+        for what, ok in (
+            ("template", streams[0].get("template") == events.TEMPLATE),
+            ("lifecycle policy", streams[0].get("ilm_policy") == events.POLICY),
+            ("pipeline", settings.get("final_pipeline") == events.PIPELINE),
+            ("strict mapping", mappings.get("dynamic") == "strict"),
+        )
+        if not ok
+    ]
+    if wrong:
+        found = f"wrong or missing: {', '.join(wrong)}"
+        return CheckResult("elastic", name, Status.FAIL, found, expected, setup)
+    found_version = mappings.get("_meta", {}).get("definition_version")
+    if found_version != version:
+        return CheckResult(
+            "elastic",
+            name,
+            Status.WARN,
+            f"definition {found_version}",
+            expected,
+            f"{setup}; the new definition applies from the next rollover (docs/ai/03 §10)",
+        )
+    documents = _documents(count)
+    counted = f"{documents:,} events" if documents is not None else "count unknown"
+    return CheckResult("elastic", name, Status.OK, f"definition {version}, {counted}", expected)
 
 
 def product_index_result(alias: HttpResponse | None, count: HttpResponse | None) -> CheckResult:
@@ -264,10 +324,27 @@ def check_kibana(context: DoctorContext) -> list[CheckResult]:
             headers={"x-elastic-internal-origin": "kibana"},
         )
         results.append(login_result("kibana", f"login ({user})", KIBANA_URL, me))
+        view = context.system.http_get(
+            f"{KIBANA_URL}/api/data_views/data_view/{events.STREAM}", auth=(user, password)
+        )
+        results.append(data_view_result(view))
     else:
         results.append(CheckResult("kibana", "personal login", Status.SKIP, "no login in .env (see [repo])"))
-    results.append(CheckResult("kibana", "data views and dashboards", Status.SKIP, "available from Task 4.5"))
+    results.append(CheckResult("kibana", "dashboards", Status.SKIP, "available from Task 4.5"))
     return results
+
+
+def data_view_result(response: HttpResponse | None) -> CheckResult:
+    name, hint = f"data view {events.STREAM}", "uv run shop kibana import"
+    body, problem = _answer(response)
+    if body is None:
+        if problem == "HTTP 404":
+            return CheckResult("kibana", name, Status.WARN, "missing", "imported", hint)
+        return CheckResult("kibana", name, Status.WARN, problem, "imported", TROUBLESHOOTING)
+    title = body.get("data_view", {}).get("title")
+    if title != events.STREAM:
+        return CheckResult("kibana", name, Status.WARN, f"reads {title}", f"reads {events.STREAM}", hint)
+    return CheckResult("kibana", name, Status.OK, "imported", "imported")
 
 
 def kibana_status_result(response: HttpResponse) -> CheckResult:

@@ -238,7 +238,12 @@ or normalized linear combination, tuned on the dev set. The `rrf` and `linear` r
 
 Data stream `shop-events` (index template with `data_stream`, `"dynamic": "strict"`, 1 shard, 0 replicas),
 ingest pipeline `shop-events-ingest` (sets `event.ingested`), ILM policy `shop-events-policy` (rollover by size/age;
-deletion only after the evaluation campaign is archived). All in `elastic/events/`.
+deletion only after the evaluation campaign is archived). All in `elastic/events/`, applied by `es-setup`.
+
+A strict mapping refuses unknown fields but accepts missing ones, so the pipeline also refuses (HTTP 400, Task 4.1,
+ADR-009): an event without one of the fields marked "yes" below, an unknown `event.type`, `source` or `traffic`, and
+a document `_id` different from `event.id`. Events are sent as nested objects, never dotted names. Numbers are never
+converted (`coerce: false`). Fields required for one event type only are checked where the event is built (4.3, 4.4).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|

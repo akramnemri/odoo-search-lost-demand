@@ -15,7 +15,9 @@ from pathlib import Path
 from shoptools import (
     __version__,
     catalog_import,
+    events,
     index_rebuild,
+    kibana,
     moduletest,
     odoodb,
     odoosrc,
@@ -49,7 +51,8 @@ PLANNED_COMMANDS: dict[str, tuple[str, str]] = {
     "index": ("rebuild or check the product index", "3.1"),
     "probe": ("measure freshness of product changes (events in M4)", "3.2"),
     "eval": ("run evaluation campaigns (baseline search, NDCG; later detection, speed)", "2.5"),
-    "kibana": ("import or export Kibana saved objects", "4.5"),
+    "events": ("send a sample event to the event stream", "4.1"),
+    "kibana": ("import Kibana data views (dashboards in Task 4.5)", "4.1"),
     "shoppers": ("run Locust virtual shoppers", "5.3"),
     "scenario": ("run scripted end-to-end scenarios", "6.4"),
     "replay": ("replay REES46 events into Elasticsearch", "7.3"),
@@ -219,6 +222,9 @@ def _add_test_arguments(parser: argparse.ArgumentParser) -> None:
     module.add_argument(
         "--keep-db", action="store_true", help=f"keep {moduletest.TEST_DB!r} after the run, to inspect it"
     )
+    suites.add_parser(
+        "events", help="the event rules on the running Elasticsearch, in throwaway streams (+ pytest args)"
+    )
 
 
 def _run_test(namespace: argparse.Namespace) -> int:
@@ -227,6 +233,8 @@ def _run_test(namespace: argparse.Namespace) -> int:
         return 1
     if namespace.test_suite == "tools":
         return moduletest.run_tool_tests(repo_root, namespace.extra_args)
+    if namespace.test_suite == "events":
+        return moduletest.run_tool_tests(repo_root, [*moduletest.EVENT_TESTS, *namespace.extra_args])
     return moduletest.run_module_tests(repo_root, with_es=namespace.es, keep_db=namespace.keep_db)
 
 
@@ -462,6 +470,34 @@ def _run_probe(namespace: argparse.Namespace) -> int:
     return probe.run_probe(repo_root, namespace.count, namespace.timeout, namespace.seed)
 
 
+def _add_events_arguments(parser: argparse.ArgumentParser) -> None:
+    actions = parser.add_subparsers(dest="events_action", metavar=ACTION_METAVAR, required=True)
+    actions.add_parser(
+        "sample", help="send one sample search event (traffic: probe); it stays in the event stream"
+    )
+
+
+def _run_events(namespace: argparse.Namespace) -> int:
+    repo_root = _repo_root("events")
+    if repo_root is None:
+        return 1
+    return events.run_sample(repo_root)
+
+
+def _add_kibana_arguments(parser: argparse.ArgumentParser) -> None:
+    actions = parser.add_subparsers(dest="kibana_action", metavar=ACTION_METAVAR, required=True)
+    actions.add_parser(
+        "import", help="import every kibana/*.ndjson; objects with the same id in Kibana are replaced"
+    )
+
+
+def _run_kibana(namespace: argparse.Namespace) -> int:
+    repo_root = _repo_root("kibana")
+    if repo_root is None:
+        return 1
+    return kibana.run_import(repo_root)
+
+
 # command -> (function adding its arguments, function running it)
 IMPLEMENTED_COMMANDS: dict[
     str, tuple[Callable[[argparse.ArgumentParser], None], Callable[[argparse.Namespace], int]]
@@ -482,6 +518,8 @@ IMPLEMENTED_COMMANDS: dict[
     "eval": (_add_eval_arguments, _run_eval),
     "index": (_add_index_arguments, _run_index),
     "probe": (_add_probe_arguments, _run_probe),
+    "events": (_add_events_arguments, _run_events),
+    "kibana": (_add_kibana_arguments, _run_kibana),
 }
 
 
@@ -505,7 +543,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Placeholders accept any arguments, so the message names the missing task instead of a usage error.
     namespace, extra_args = parser.parse_known_args(argv)
     implemented = IMPLEMENTED_COMMANDS.get(namespace.command)
-    passes_args = namespace.command == "test" and getattr(namespace, "test_suite", None) == "tools"
+    passes_args = namespace.command == "test" and getattr(namespace, "test_suite", None) in (
+        "tools",
+        "events",
+    )
     namespace.extra_args = extra_args
     if extra_args and not passes_args and (namespace.command is None or implemented is not None):
         parser.error(f"unrecognized arguments: {' '.join(extra_args)}")

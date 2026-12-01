@@ -173,8 +173,8 @@ the Odoo filestore and Elasticsearch data.
 |---|---|---|
 | `elastic` | `es-setup` only | Superuser. Password in `.env`, never used by the app |
 | `kibana_system` | Kibana | Built-in |
-| `odoo_app` | The Odoo module | Read/write on `shop-products*` and `shop-events*`, alias management for products, synonyms management if the API is used (verify required privileges) |
-| `shop_tools` | Host tools (replay, evaluation) | Write on `shop-events*`, read on `shop-*` |
+| `odoo_app` | The Odoo module | Read/write on `shop-products*`; read and add (`create_doc`, never change or delete) on `shop-events`; alias management for products, synonyms management if the API is used (verify required privileges) |
+| `shop_tools` | Host tools (replay, evaluation) | Read on `shop-*`; add (`create_doc`) on `shop-events`; create and delete throwaway streams `shop-events-test-*` (tests) |
 | Your own login | Kibana in the browser | A personal user created by `es-setup` (name in `.env`) with the built-in `editor` role: all Kibana features, read-only on data, so dashboards can be built in the UI (Task 4.5). Never `elastic` |
 
 Spec rule: only the Odoo server talks to Elasticsearch on behalf of shoppers. The browser never calls Elasticsearch.
@@ -349,7 +349,12 @@ searches use their own worker pool (8 threads), separate from background jobs. D
 Rules:
 
 - Events are built by `services/` and written to `lost_demand.event.outbox`; the flush job sends them with
-  `op_type=create` and a fixed `_id` (event UUID) so retries never duplicate. Final mechanism confirmed in Task 4.2.
+  `op_type=create` and a fixed `_id` (event UUID) so a retry is refused as a duplicate. Final mechanism confirmed in Task 4.2.
+  Limit: Elasticsearch checks `_id` inside one backing index, so a retry right after a rollover (10 GB or 90 days)
+  could store an event twice; count `event.id` distinct where it matters.
+- A refused event (HTTP 400: bad field, type or value; 409: already stored) is final: the sender must not retry it.
+  Elasticsearch's own error text can repeat a value of the event, so the sender never logs it as it is.
+- Only the database `ODOO_DB_NAME` sends events (`serves_the_shop`): Odoo runs the jobs of every database it owns
 - If a route is read-only in 19.0, do not write to its cursor: use a short-lived separate cursor or another mechanism
   validated by the spike. Purchase events stay transactional (no order, no event).
 - A shopper request never waits for Elasticsearch and never fails because event logging failed.

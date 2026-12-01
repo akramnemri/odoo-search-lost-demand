@@ -1,0 +1,76 @@
+{
+  "index_patterns": ["shop-events", "shop-events-test-*"],
+  "priority": 500,
+  "data_stream": {},
+  "_meta": {"description": "Shop events, one canonical schema for every source (ADR-009, docs/ai/04 section 7)"},
+  "template": {
+    "data_stream_options": {"failure_store": {"enabled": false}},
+    "settings": {
+      "index.number_of_shards": 1,
+      "index.number_of_replicas": 0,
+      "index.refresh_interval": "1s",
+      "index.mapping.coerce": false,
+      "index.lifecycle.name": "shop-events-policy",
+      "index.final_pipeline": "shop-events-ingest"
+    },
+    "mappings": {
+      "_meta": {"definition_version": 1},
+      "dynamic": "strict",
+      "properties": {
+        "@timestamp": {"type": "date", "format": "strict_date_optional_time"},
+        "event": {
+          "properties": {
+            "id": {"type": "keyword"},
+            "type": {"type": "keyword"},
+            "ingested": {"type": "date", "format": "strict_date_optional_time"}
+          }
+        },
+        "source": {"type": "keyword"},
+        "traffic": {"type": "keyword"},
+        "labels": {"properties": {"run_id": {"type": "keyword"}}},
+        "session": {"properties": {"id": {"type": "keyword"}}},
+        "search": {
+          "properties": {
+            "id": {"type": "keyword"},
+            "query": {
+              "type": "text",
+              "fields": {"keyword": {"type": "keyword", "ignore_above": 200}}
+            },
+            "query_normalized": {"type": "keyword"},
+            "result_count": {"type": "integer"},
+            "took_ms": {"type": "integer"},
+            "engine": {"type": "keyword"},
+            "page": {"type": "integer"},
+            "filters": {
+              "properties": {
+                "category_id": {"type": "integer"},
+                "brand": {"type": "keyword"},
+                "price_min": {"type": "float"},
+                "price_max": {"type": "float"},
+                "in_stock_only": {"type": "boolean"}
+              }
+            },
+            "position": {"type": "integer"}
+          }
+        },
+        "product": {
+          "properties": {
+            "id": {"type": "keyword"},
+            "ref": {"type": "keyword"},
+            "category": {"type": "keyword"},
+            "brand": {"type": "keyword"},
+            "price": {"type": "scaled_float", "scaling_factor": 100},
+            "in_stock": {"type": "boolean"}
+          }
+        },
+        "cart": {"properties": {"quantity": {"type": "integer"}}},
+        "order": {
+          "properties": {
+            "id": {"type": "keyword"},
+            "line_amount": {"type": "scaled_float", "scaling_factor": 100}
+          }
+        }
+      }
+    }
+  }
+}

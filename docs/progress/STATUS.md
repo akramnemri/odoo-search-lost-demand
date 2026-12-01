@@ -1,14 +1,14 @@
 # STATUS
 
-Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 started
+Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, waiting for the manual test
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.1 — event data stream as code** — state: **in progress** (plan accepted 2026-12-01)
-- Branch / PR: `feat/event-stream` (from `develop` fc7da99)
+- Task: **4.1 — event data stream as code** — state: **built, waiting for the supervisor's manual test** (plan accepted 2026-12-01, "Go, A and B")
+- Branch / PR: `feat/event-stream` (from `develop` fc7da99), PR to `develop` opened 2026-12-01
 - The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). Acceptance of the M3 demo: **not stated**
   (asked 2026-12-01)
 - Merged branches still present (never deleted without the supervisor): local `develop`, `docs/m3-checkpoint`,
@@ -98,7 +98,8 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 started
   v2 14 s, v3 21 s (CLI), v4 28 s (Settings button), v5 17 s (CLI). Synonyms set `shop-synonyms`: created empty
   by the first rebuild. The probe runs and the manual test left 64 inventory moves in `shop` on 2026-11-20
   (each stock change undone by a second adjustment); every price and quantity is back to its value
-- Events stored: 0
+- Event stream `shop-events` (Task 4.1, 2026-12-01): definition 1, ILM `shop-events-policy`, pipeline
+  `shop-events-ingest`; 1 sample event (`traffic = probe`); Kibana data view "Shop events" imported
 
 ## Last completed tasks
 - 0.1 — Machine inventory (read-only) — confirmed 2026-10-28 (no PR: before the repository existed)
@@ -459,6 +460,16 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 started
   `results/summary/ndcg-dev-both.md`, run `ndcg-dev-both-20261128T225048Z`): `es_tuned` 0.5320. The test set has never
   been used
 
+- 4.1 — built 2026-12-01 (branch `feat/event-stream`): `elastic/events/` (ILM policy, ingest pipeline, index template),
+  applied by `es-setup`, which creates the stream when missing; roles tightened (read and add only on `shop-events`;
+  `shop_tools` may create and delete `shop-events-test-*`); pipeline refuses missing required fields, unknown values
+  and `_id` ≠ `event.id` (ADR-009); `uv run shop test events` (also a step of the CI `module` job), `shop events
+  sample`, `shop kibana import` (brought forward from 4.5), doctor checks. Found by the live tests: the `fail`
+  processor answers 500 (scripts now: 400). Checks: 681 tools tests, 52 event tests, 85 module tests, doctor 57 OK,
+  1 WARN, 0 FAIL. Observations, not recorded runs: pipeline 4–13 µs per event (4 × 5,000 events); the Windows and
+  Docker clocks differ by about 0.4 s (matters for 4.6). Not tested: a rollover (needs `elastic`), a clean start
+  from empty volumes on this laptop (CI does it)
+
 ## Latest results
 - **Starting synonym list with tiers** (runs `ndcg-dev-direct-20261128T204514Z`, `ndcg-dev-typo-direct-20261128T204555Z`
   against the empty-set runs of 2026-11-27; `results/summary/ndcg-dev-direct.md`, `ndcg-dev-typo-direct.md`): `es_tuned`
@@ -640,7 +651,9 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 started
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- Finish Task 4.1 (`docs/ai/05_ROADMAP.md`), then its manual test by the supervisor
+- **Supervisor:** manual test of 4.1 (task report / PR): Kibana Discover, data view "Shop events", find the sample
+  event; then "merge" after CI. Then Task 4.2 [SPIKE], in a session of its own. 4.2/4.3 sender: treat 400 and 409 as
+  final, never log Elasticsearch's error text as it is, keep `serves_the_shop`
 - Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,
   Kibana not needed); (2) open `results/summary/ndcg-dev-both.md`; (3) run it again and compare the table rows
   (`git diff results/summary/ndcg-dev-both.md` shows only the run line); optional: `--mode direct` alone

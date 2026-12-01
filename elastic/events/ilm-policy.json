@@ -1,0 +1,14 @@
+{
+  "policy": {
+    "_meta": {
+      "description": "Shop events: a new backing index at 10 GB or 90 days. No delete phase: events are kept until the evaluation campaign is archived (docs/ai/04 section 7)."
+    },
+    "phases": {
+      "hot": {
+        "actions": {
+          "rollover": {"max_primary_shard_size": "10gb", "max_age": "90d"}
+        }
+      }
+    }
+  }
+}

@@ -126,3 +126,14 @@ Found while building and testing:
 | The gate's tests and snapshot were refused ("odoo is not running and healthy") after a restart | the script did not wait for Odoo to be healthy | redone after a wait | a gate script waits on health, not on a command's return |
 | On the fresh index `es_plain` had 293 of 300 identical top 10s in the two modes | likely the import's backlog was being sent to the index during the run (not checked) | none: the tuned engines had 300 of 300 | let the outbox empty before measuring a rebuilt index |
 | Demo test of 2026-11-29: after an Elasticsearch restart the shop stayed on fallback for over 180 s once (about 30 s and 70 s in two later runs); the first searches after a cold start fell back too; no error page | the log shows retries missing the 0.5 s deadline while Elasticsearch was cold, each miss reopening the circuit breaker; other containers were running, their effect was not tested | none (supervisor: known limit); the demo script states the measured range | a breaker that tests recovery with real searches under a short deadline recovers slowly on a cold engine |
+
+## M4 — Task 4.1 (event data stream)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| A strict mapping would accept an event without a session or a source | strict means "no unknown field", not "every field present" | the final pipeline refuses missing fields, unknown values and a wrong `_id` | check what a guarantee covers before relying on its name |
+| A refused event answered HTTP 500 | Elasticsearch's `fail` processor answers 500 (found by the live tests); a sender would retry a bad event forever | the checks are scripts that throw: 400 | test the status code of a refusal, not only that it is refused |
+| A write could have created a plain index called `shop-events` | the `auto_configure` privilege lets a first write create it, without our rules if the template is missing | the stream is created by `es-setup`; the privilege is gone; writes use `require_data_stream` | remove the privilege instead of hoping nobody uses it |
+| A retry can still be stored twice after a rollover | `_id` is checked inside one backing index (expected from the design of data streams; not tested here, a rollover needs `elastic`) | large rollover limits, documented | "idempotent" has a scope: say which |
+| The sample event was received 0.44 s before its own time | the Windows clock and the Docker clock differ | noted for the freshness probe (4.6): both times from one clock | look at the first real value before trusting a time difference |
+| A pasted shell script failed on a quote | a long heredoc in one command | scripts written to files (the supervisor had said so) | follow the known working method |

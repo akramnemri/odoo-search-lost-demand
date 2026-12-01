@@ -98,3 +98,23 @@ sequenceDiagram
 | S3.12 | `results/summary/tuning-dev.md` (rendered) | the tuning table: one row per experiment, decision column | to capture |
 | S3.13 | Odoo › Website › Configuration › Search synonyms | the list of the 20 starting rules, and a rule's form with "Sent to search" | to capture |
 | S3.14 | Shop, a rule "laptop, pc" | `/shop?search=pc`: more results, PC products still first (typed words rank first) | to capture |
+
+## D5 — From an event to the event stream (Task 4.1, FR6)
+
+```mermaid
+flowchart LR
+    S[Sender: Odoo, probes, replay<br/>read and add only] -->|create, _id = event.id| P[Pipeline shop-events-ingest<br/>stamps event.ingested<br/>required fields, known values, id]
+    P -->|missing or unknown value: 400| X[Refused]
+    P --> M[Strict mapping, 04 section 7]
+    M -->|unknown field or wrong type: 400| X
+    M -->|same id again: 409| X
+    M --> D[Data stream shop-events<br/>new backing index at 10 GB or 90 days, nothing deleted]
+    D --> K[Kibana data view Shop events]
+```
+
+## Screenshots to capture — M4
+
+| # | Screen | What it must show | State |
+|---|---|---|---|
+| S4.1 | Kibana › Discover, data view "Shop events" | the sample event: `event.type: search`, `traffic: probe`, `@timestamp` and `event.ingested` | to capture (4.1 manual test) |
+| S4.2 | Terminal | `uv run shop test events`: 52 tests passed | to capture |

@@ -73,8 +73,8 @@ Every "Used" feature is checked again on the running cluster (`GET _license` = b
 |---|---|---|---|
 | Role-based access control, file and native authentication, API keys | Spec security | Free – Basic | Used |
 | Cluster info, license and health APIs (`GET /`, `GET _license`, `GET _cluster/health`) | Module settings status, doctor | Core REST APIs, not a subscription feature (not in the PDF) | Used (Task 1.3; `odoo_app` needs only cluster `monitor`; answered on the basic cluster) |
-| Data streams, index lifecycle management, data stream lifecycle | Events | Free – Basic | Used |
-| Ingest pipelines (Ingest Node Pipeline Builder) | Events | Free – Basic | Used |
+| Data streams, index lifecycle management, data stream lifecycle | Events | Free – Basic | Used — confirmed on the basic cluster 2026-12-01 (Task 4.1): ILM rollover policy and data stream `shop-events`; data stream lifecycle and failure store not used |
+| Ingest pipelines (Ingest Node Pipeline Builder) | Events | Free – Basic | Used — confirmed on the basic cluster 2026-12-01 (Task 4.1): `set` and `script` processors as `index.final_pipeline` |
 | Synonym management, dynamically updateable synonyms | FR2 | Free – Basic | Used — confirmed on the basic cluster 2026-11-20 (Task 3.1): `odoo_app` (cluster `manage_search_synonyms`) created an empty set, an index used it in a `synonym_graph` filter (`updateable: true`), and a rule added later applied at search time without reindexing. Task 3.6 (2026-11-27): the module replaces the whole set (`PUT _synonyms/<set>`) and reads it back (`GET _synonyms/<set>?size=`); `multi_match` with `analyzer: shop_index` scores the typed words without synonyms |
 | Bulk API with `require_alias`, index aliases, mapping `_meta` | FR1 sync (Task 3.2) | Core REST APIs, not a subscription feature (not in the PDF) | Used — confirmed on the basic cluster 2026-11-20: a bulk write with `require_alias=true` to a name that is no alias is refused per item and creates no index (module test `es`) |
 | Type ahead, suggestions, corrections, aggregations | FR2–FR5 | Free – Basic | Used |
@@ -85,4 +85,5 @@ Every "Used" feature is checked again on the running cluster (`GET _license` = b
 | Retrievers: linear, rule, RRF, text similarity re-ranker; RRF for hybrid search | — | **Enterprise** | **Not used** (fusion in the module, ADR-016) |
 | Learning to Rank, Query Rules, DiskBBQ, rank vectors | — | **Enterprise** | **Not used** |
 | ELSER, inference with Elastic models, ML anomaly detection | — | Paid (not in Basic) | **Not used** |
+| Kibana saved objects import API (`POST /api/saved_objects/_import`), data views API | FR7 | Kibana REST API, not listed in the PDF pages read | Used — answered on the basic cluster 2026-12-01 as the personal user (`editor`) (Task 4.1) |
 | Kibana dashboards, Lens, Discover | FR7 | Free (pack starting point; the PDF pages read did not cover the Kibana rows) | Used — confirm on the running Kibana (Task 4.5) |
