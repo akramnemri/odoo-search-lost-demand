@@ -1,13 +1,13 @@
 # STATUS
 
-Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, waiting for the manual test
+Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual test passed, waiting for "merge"
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.1 — event data stream as code** — state: **built, waiting for the supervisor's manual test** (plan accepted 2026-12-01, "Go, A and B")
+- Task: **4.1 — event data stream as code** — state: **manual test passed, waiting for "merge" after CI** (plan accepted 2026-12-01, "Go, A and B")
 - Branch / PR: `feat/event-stream` (from `develop` fc7da99), PR to `develop` opened 2026-12-01
 - The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
   2026-12-01)
@@ -99,7 +99,7 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, waiting
   by the first rebuild. The probe runs and the manual test left 64 inventory moves in `shop` on 2026-11-20
   (each stock change undone by a second adjustment); every price and quantity is back to its value
 - Event stream `shop-events` (Task 4.1, 2026-12-01): definition 1, ILM `shop-events-policy`, pipeline
-  `shop-events-ingest`; 1 sample event (`traffic = probe`); Kibana data view "Shop events" imported
+  `shop-events-ingest`; 2 sample events (`traffic = probe`); Kibana data view "Shop events" imported
 
 ## Last completed tasks
 - 0.1 — Machine inventory (read-only) — confirmed 2026-10-28 (no PR: before the repository existed)
@@ -467,7 +467,11 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, waiting
   sample`, `shop kibana import` (brought forward from 4.5), doctor checks. Found by the live tests: the `fail`
   processor answers 500 (scripts now: 400). Checks: 681 tools tests, 52 event tests, 85 module tests, doctor 57 OK,
   1 WARN, 0 FAIL. Observations, not recorded runs: pipeline 4–13 µs per event (4 × 5,000 events); the Windows and
-  Docker clocks differ by about 0.4 s (matters for 4.6). Not tested: a rollover (needs `elastic`), a clean start
+  Docker clocks differ by about 0.4 s (matters for 4.6). **Manual test passed
+  2026-12-01, run by the agent** on the supervisor's request (the supervisor signed in to Kibana): sample sent; both
+  sample events shown in Discover, data view "Shop events", no test event; 52 event tests; doctor 57 OK, 1 WARN (free
+  disk 21.9 GB, FAIL below 20), 0 FAIL. The second sample was received 0.10 s after its own time (the first 0.44 s
+  before): the clock gap is not constant. Not tested: a rollover (needs `elastic`), a clean start
   from empty volumes on this laptop (CI does it)
 
 ## Latest results
@@ -651,8 +655,7 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, waiting
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** manual test of 4.1 (task report / PR): Kibana Discover, data view "Shop events", find the sample
-  event; then "merge" after CI. Then Task 4.2 [SPIKE], in a session of its own. 4.2/4.3 sender: treat 400 and 409 as
+- **Supervisor:** "merge" of the 4.1 PR after CI. Then Task 4.2 [SPIKE], in a session of its own. 4.2/4.3 sender: treat 400 and 409 as
   final, never log Elasticsearch's error text as it is, keep `serves_the_shop`
 - Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,
   Kibana not needed); (2) open `results/summary/ndcg-dev-both.md`; (3) run it again and compare the table rows
