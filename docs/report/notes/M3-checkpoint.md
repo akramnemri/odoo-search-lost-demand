@@ -93,8 +93,9 @@ Expected: engine `odoo_fallback`, products shown, no error page.
 docker compose start elasticsearch
 ```
 
-After 1–2 minutes the same search shows engine `es_tuned_stock` again (run it twice: the circuit breaker closes after
-its cooldown).
+The same search shows engine `es_tuned_stock` again after about 30 s to more than 3 minutes (measured 2026-11-29: about
+30 s, 70 s and over 180 s): run it again until it does. While Elasticsearch is cold a retry can miss the 0.5 s deadline
+and reopen the circuit breaker (known limit, not fixed).
 
 ## 6. NDCG on the dev queries
 
@@ -103,5 +104,5 @@ the real shop page. The shop's default costs relevance because ESCI labels ignor
 
 ## If something fails
 
-`uv run shop doctor` names the cause; `uv run shop status` shows the containers. Elasticsearch takes 1–2 minutes after
-a start. The backup for a live failure is the fallback itself: the shop keeps answering.
+`uv run shop doctor` names the cause; `uv run shop status` shows the containers. Elasticsearch can take more than
+3 minutes after a start (section 5). The backup for a live failure is the fallback itself: the shop keeps answering.

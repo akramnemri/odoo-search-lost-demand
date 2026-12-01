@@ -1,0 +1,47 @@
+{
+  "description": "Every shop event: sets event.ingested and refuses an event that breaks the rules a strict mapping cannot express (docs/ai/04 section 7). Scripts, not fail processors: a fail processor answers HTTP 500, which senders retry; a script answers 400. Messages never repeat a value sent by a client.",
+  "_meta": {"definition_version": 1},
+  "processors": [
+    {
+      "set": {
+        "tag": "ingested",
+        "field": "event.ingested",
+        "copy_from": "_ingest.timestamp",
+        "override": true
+      }
+    },
+    {
+      "script": {
+        "tag": "required",
+        "source": "for (def value : [ctx['@timestamp'], ctx.event?.id, ctx.event?.type, ctx.source, ctx.traffic, ctx.session?.id]) { if (value == null || value.toString().isEmpty()) { throw new IllegalArgumentException('event refused: a required field is missing (@timestamp, event.id, event.type, source, traffic, session.id, sent as nested objects)'); } }"
+      }
+    },
+    {
+      "script": {
+        "tag": "event-type",
+        "params": {"allowed": ["search", "click", "product_view", "add_to_cart", "remove_from_cart", "purchase", "probe"]},
+        "source": "if (params.allowed.contains(ctx.event.type) == false) { throw new IllegalArgumentException('event refused: unknown event.type'); }"
+      }
+    },
+    {
+      "script": {
+        "tag": "source",
+        "params": {"allowed": ["shop", "rees46"]},
+        "source": "if (params.allowed.contains(ctx.source) == false) { throw new IllegalArgumentException('event refused: unknown source'); }"
+      }
+    },
+    {
+      "script": {
+        "tag": "traffic",
+        "params": {"allowed": ["human", "virtual", "eval", "probe", "replay"]},
+        "source": "if (params.allowed.contains(ctx.traffic) == false) { throw new IllegalArgumentException('event refused: unknown traffic'); }"
+      }
+    },
+    {
+      "script": {
+        "tag": "document-id",
+        "source": "if (ctx.event.id != ctx._id) { throw new IllegalArgumentException('event refused: the document _id must be event.id'); }"
+      }
+    }
+  ]
+}

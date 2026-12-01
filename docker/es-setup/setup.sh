@@ -9,7 +9,7 @@ set -euo pipefail
 
 shopt -s inherit_errexit
 
-# es METHOD PATH [JSON_BODY]: prints the response body; on an HTTP error prints it to stderr and fails.
+# es METHOD PATH [JSON_BODY or @FILE]: prints the response body; on an HTTP error prints it to stderr and fails.
 # Credentials go through curl's config on stdin so they never appear in the process list.
 es() {
   local method=$1 path=$2 body=${3:-} response
@@ -57,6 +57,8 @@ fi
 echo "es-setup: setting the kibana_system password"
 es POST /_security/user/kibana_system/_password "{\"password\": \"${KIBANA_SYSTEM_PASSWORD}\"}" > /dev/null
 
+# Events are append-only: both users may add to shop-events and read it, never change or delete. Without
+# auto_configure nobody can create `shop-events` by writing to it (a plain index without our rules).
 echo "es-setup: role odoo_app (the Odoo module)"
 # monitor: settings-page status (version, license, health). manage_search_synonyms: synonym sets (Task 3.6).
 # manage on shop-products*: versioned indices and the alias swap (Task 3.1).
@@ -64,16 +66,18 @@ es PUT /_security/role/odoo_app '{
   "cluster": ["monitor", "manage_search_synonyms"],
   "indices": [
     {"names": ["shop-products*"], "privileges": ["create_index", "read", "write", "manage", "view_index_metadata"]},
-    {"names": ["shop-events*"], "privileges": ["auto_configure", "create_doc", "read", "view_index_metadata"]}
+    {"names": ["shop-events"], "privileges": ["create_doc", "read", "view_index_metadata"]}
   ]
 }' > /dev/null
 
+# shop-events-test-*: throwaway streams of `uv run shop test events`, created and deleted by the tests.
 echo "es-setup: role shop_tools (host tools: replay, evaluation, probes)"
 es PUT /_security/role/shop_tools '{
   "cluster": ["monitor"],
   "indices": [
     {"names": ["shop-*"], "privileges": ["read", "view_index_metadata"]},
-    {"names": ["shop-events*"], "privileges": ["auto_configure", "create_doc"]}
+    {"names": ["shop-events"], "privileges": ["create_doc"]},
+    {"names": ["shop-events-test-*"], "privileges": ["auto_configure", "create_doc", "delete_index"]}
   ]
 }' > /dev/null
 
@@ -87,8 +91,17 @@ es PUT /_security/user/shop_tools \
 es PUT "/_security/user/${KIBANA_PERSONAL_USER}" \
   "{\"password\": \"${KIBANA_PERSONAL_PASSWORD}\", \"roles\": [\"editor\"], \"full_name\": \"Personal Kibana login\"}" > /dev/null
 
-# Index templates, ingest pipelines and ILM policies from /elastic arrive with Tasks 3.1 (products)
-# and 4.1 (events); this step applies them once they exist.
-echo "es-setup: no Elasticsearch templates to apply yet (Tasks 3.1 and 4.1)"
+# Event data stream (Task 4.1). Order matters: the template names the policy and the pipeline, and the stream
+# is created from the template. The product index is built by the module (Task 3.1).
+echo "es-setup: event data stream shop-events"
+es PUT /_ilm/policy/shop-events-policy @/elastic/events/ilm-policy.json > /dev/null
+es PUT /_ingest/pipeline/shop-events-ingest @/elastic/events/ingest-pipeline.json > /dev/null
+es PUT /_index_template/shop-events-template @/elastic/events/index-template.json > /dev/null
+# The wildcard answers 200 with an empty list when there is none; an existing stream is left as it is.
+stream=$(es GET "/_data_stream/shop-events*?filter_path=data_streams.name")
+if [[ ${stream//[[:space:]]/} != *'"name":"shop-events"'* ]]; then
+  es PUT /_data_stream/shop-events > /dev/null
+  echo "es-setup: data stream shop-events created"
+fi
 
 echo "es-setup: done"

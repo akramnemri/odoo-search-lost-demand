@@ -1,14 +1,20 @@
 # STATUS
 
-Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the manual test and the release
+Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual test passed, waiting for "merge"
 
 ## Current position
-- Milestone: M3 — Search engine (FR1–FR3, fallback, synonyms). M2 released 2026-11-19 (PR #32 4f62925, release PR
-  #33 merge commit 8c7558a, tag `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- M3 order: 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → **3.7**. Task 1.6 (interview) still open, in parallel
-- Task: **3.7 — checkpoint "search works" and promotion** — state: **prepared, stale table headers fixed; waiting for the manual test, "merge", then the release PR and the tag `m3-search`**
-- Branch / PR: `docs/m3-checkpoint` (from `develop` e880c7b) — PR to `develop` opened 2026-11-28
-- Local checkout: on `docs/m3-checkpoint`; ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
+- Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
+  `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
+  `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
+- M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
+- Task: **4.1 — event data stream as code** — state: **manual test passed, waiting for "merge" after CI** (plan accepted 2026-12-01, "Go, A and B")
+- Branch / PR: `feat/event-stream` (from `develop` fc7da99), PR to `develop` opened 2026-12-01
+- The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
+  2026-12-01)
+- Merged branches still present (never deleted without the supervisor): local `develop`, `docs/m3-checkpoint`,
+  `feat/baseline-search`, `feat/catalog-availability`, `feat/catalog-import`, `feat/catalog-stock`,
+  `feat/slice-enrichment`, `feat/slice-query-sets`, `feat/synonyms`; remote `docs/m3-checkpoint`, `feat/synonyms`
+- Local checkout: ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
   interim demo script `docs/report/notes/M3-demo.md` stays local and untracked (never committed unless asked;
   listed in `.git/info/exclude`, local only)
 - Repository: https://github.com/akramnemri/odoo-search-lost-demand (public, default branch `develop`)
@@ -92,7 +98,8 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
   v2 14 s, v3 21 s (CLI), v4 28 s (Settings button), v5 17 s (CLI). Synonyms set `shop-synonyms`: created empty
   by the first rebuild. The probe runs and the manual test left 64 inventory moves in `shop` on 2026-11-20
   (each stock change undone by a second adjustment); every price and quantity is back to its value
-- Events stored: 0
+- Event stream `shop-events` (Task 4.1, 2026-12-01): definition 1, ILM `shop-events-policy`, pipeline
+  `shop-events-ingest`; 2 sample events (`traffic = probe`); Kibana data view "Shop events" imported
 
 ## Last completed tasks
 - 0.1 — Machine inventory (read-only) — confirmed 2026-10-28 (no PR: before the repository existed)
@@ -447,6 +454,26 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
   ambiguous (CPR trainers). Agent note: scratch checks on throwaway indices used the `odoo_app` account of `.env`;
   local branches already squash-merged were deleted (`git branch -D`) when starting 3.4, 3.5 and 3.6
 
+- 3.7 — merged 2026-11-28 (PR #40, squash fc7da99); M3 released the same day (PR #41, 6535414, tag `m3-search`):
+  demo script `docs/report/notes/M3-checkpoint.md`, regression gate and note `docs/report/notes/M3.md`, NDCG table
+  headers read from the run. Module 19.0.0.6.0; 652 tools tests, 85 module tests. Dev NDCG@10 (shop page,
+  `results/summary/ndcg-dev-both.md`, run `ndcg-dev-both-20261128T225048Z`): `es_tuned` 0.5320. The test set has never
+  been used
+
+- 4.1 — built 2026-12-01 (branch `feat/event-stream`): `elastic/events/` (ILM policy, ingest pipeline, index template),
+  applied by `es-setup`, which creates the stream when missing; roles tightened (read and add only on `shop-events`;
+  `shop_tools` may create and delete `shop-events-test-*`); pipeline refuses missing required fields, unknown values
+  and `_id` ≠ `event.id` (ADR-009); `uv run shop test events` (also a step of the CI `module` job), `shop events
+  sample`, `shop kibana import` (brought forward from 4.5), doctor checks. Found by the live tests: the `fail`
+  processor answers 500 (scripts now: 400). Checks: 681 tools tests, 52 event tests, 85 module tests, doctor 57 OK,
+  1 WARN, 0 FAIL. Observations, not recorded runs: pipeline 4–13 µs per event (4 × 5,000 events); the Windows and
+  Docker clocks differ by about 0.4 s (matters for 4.6). **Manual test passed
+  2026-12-01, run by the agent** on the supervisor's request (the supervisor signed in to Kibana): sample sent; both
+  sample events shown in Discover, data view "Shop events", no test event; 52 event tests; doctor 57 OK, 1 WARN (free
+  disk 21.9 GB, FAIL below 20), 0 FAIL. The second sample was received 0.10 s after its own time (the first 0.44 s
+  before): the clock gap is not constant. Not tested: a rollover (needs `elastic`), a clean start
+  from empty volumes on this laptop (CI does it)
+
 ## Latest results
 - **Starting synonym list with tiers** (runs `ndcg-dev-direct-20261128T204514Z`, `ndcg-dev-typo-direct-20261128T204555Z`
   against the empty-set runs of 2026-11-27; `results/summary/ndcg-dev-direct.md`, `ndcg-dev-typo-direct.md`): `es_tuned`
@@ -581,6 +608,20 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
   `pyproject.toml`); ruff ignores F401 in addon `__init__.py` and B018 in manifests (Odoo conventions)
 
 ## Open issues / risks
+- **Slow return after an Elasticsearch restart (known limit, supervisor's decision: not fixed now).** Demo test of
+  2026-11-29: every step the agent ran worked once warm (the backend synonyms step was not part of it). After an
+  Elasticsearch restart the shop stayed on fallback for over 180 s once (about 30 s and 70 s in two later runs); the
+  first searches after a cold start fell back too. Log: retries missed the 0.5 s deadline while Elasticsearch was
+  cold, and each miss reopened the circuit breaker; other containers (`mlops-lab-*`) were running, their effect was
+  not tested. No error page
+- Snapshot restore took 78 s at the M3 gate (target 60 s): open
+- Known search limits (decided): sold-out exact matches come after weaker in-stock ones (stock rule (a)); weak matches
+  surface when sorting by price; "trainers" also matches CPR/AED trainers
+- Rebuild the index and let the outbox empty before measuring
+- Only `ODOO_DB_NAME` may write to the shop's Elasticsearch from scheduled jobs (`serves_the_shop`): Odoo runs the jobs
+  of every database it owns. The event sender (4.2/4.3) must keep this guard
+- Free disk 21 GiB (about 22.5 GB) on 2026-12-01: enough for M4, not for REES46 in M7 (13.7 GB plus the events). Docker has 12.5 GB of memory
+  (8.3 GB before); `odoo:19.0-20261015` is on the machine again (our image was built from nothing at the M3 gate)
 - PyCharm Pro trial ends 2026-11-14. Supervisor decision (2026-11-13): apply for the free JetBrains educational (student)
   license, which keeps the Docker Compose interpreter; free, verified by university email, ISIC/ITIC card or GitHub
   Student Pack, valid one year and renewable while a student (JetBrains sales FAQ). Applying is human-only. Until it is
@@ -609,13 +650,13 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
+- Screenshots S3.1–S3.14 not done
 - Calendar of milestone dates in `docs/ai/05_ROADMAP.md` (optional, helps warn about delays)
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** (1) run `docs/report/notes/M3-checkpoint.md`; (2) done: the generators' stale header text is fixed and the tables regenerated (652 tool tests); (3) "merge" of the 3.7
-  PR after CI, then the release PR `develop → main` (merge commit) and the tag `m3-search`. Regression gate of
-  2026-11-28 passed (items 1–5 and 10): `docs/report/notes/M3.md`
+- **Supervisor:** "merge" of the 4.1 PR after CI. Then Task 4.2 [SPIKE], in a session of its own. 4.2/4.3 sender: treat 400 and 409 as
+  final, never log Elasticsearch's error text as it is, keep `serves_the_shop`
 - Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,
   Kibana not needed); (2) open `results/summary/ndcg-dev-both.md`; (3) run it again and compare the table rows
   (`git diff results/summary/ndcg-dev-both.md` shows only the run line); optional: `--mode direct` alone

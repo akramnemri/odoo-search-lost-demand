@@ -54,4 +54,6 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM"]
 testpaths = ["tools/tests"]
 # The module's pure services/ are imported as `services` (they never import odoo): docs/ai/01 §6.1.
 pythonpath = ["addons/website_sale_lost_demand"]
-addopts = "-ra"
+# Tests marked `es` need the running Elasticsearch: `uv run shop test events` selects them.
+addopts = "-ra --strict-markers -m 'not es'"
+markers = ["es: needs the running Elasticsearch (uv run shop test events)"]
