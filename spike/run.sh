@@ -21,7 +21,16 @@ start() { # $1 workers, $2 dev
   b delay --label warmup --variants A2,C --rates 2 --count 6 > /dev/null # the first requests load Odoo
 }
 keep() { docker logs ldspike-spike-odoo-1 > "$LOG-$1.log" 2>&1; }
-phase() { echo "== $(date +%T) $*"; }
+phase() {
+  echo "== $(date +%T) $*"
+  local free=$(($(df -k /c | tail -1 | awk '{print $4}') * 1024))
+  if ((free < 20300000000)); then # the disk limit of the plan: stop, and leave the proxy working
+    echo "== STOP: free disk $free"
+    b mode --how ok
+    docker start ldspike-spike-proxy-1 > /dev/null
+    exit 3
+  fi
+}
 
 b mode --how ok
 start "$W" ""

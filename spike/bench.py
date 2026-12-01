@@ -417,7 +417,8 @@ def busy(variants):
         cron_ids = [
             r[0]
             for r in sql(
-                "SELECT res_id FROM ir_model_data WHERE module='lost_demand_spike' AND name LIKE 'cron_block%%'"
+                "SELECT res_id FROM ir_model_data WHERE module='lost_demand_spike'"
+                " AND model='ir.cron' AND name LIKE 'cron_block%%'"
             )
         ]
         sql(
