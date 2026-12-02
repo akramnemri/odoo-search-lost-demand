@@ -40,6 +40,15 @@ Round 1 (daad730, 9f0a376) ended with no option passing. This round was designed
 - Not a gate, reported: D loses its event on a read-only route, as A2 (option A2's RO result stands for it).
 - Wiring check before the rules' first measured run: one page answers and its event arrives.
 
+## Round 2, repeat of the 4-worker latency (supervisor: "1, repeat latency", 2026-12-02)
+Written AFTER seeing round 2: with 4 workers D failed the median limit (search, upper end 24.3 ms) while the A/A
+control's own upper end was 15.1 ms, above the 10 ms limit, so that run could not separate 0 from 10 ms.
+- The same latency test is run once more, same options (0, 0b, A2, M, D), seed, rounds and statistics, 4 workers.
+- The repeat replaces the earlier 4-worker latency result for D; both are reported.
+- If the repeat's A/A median upper end is again above 10 ms, the median part is "not decidable" and D is NOT chosen.
+- Otherwise D passes the added-time gate with 4 workers only if the repeat meets the round 1 limits (p95 part as
+  before, including its "not decidable" rule). No further repeat.
+
 ## Design of the runs
 - Delay: `/spike/event`, a light route (rate 10/s of full pages would measure the pages); both times come from
   containers of one machine (one kernel clock); polled every 100 ms
