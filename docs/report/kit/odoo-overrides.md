@@ -236,3 +236,20 @@ every database it owns (`odoo/service/server.py`, `cron_database_list`).
 ## Task 4.1 — event data stream
 
 No Odoo code: no method or view inherited, module version unchanged (19.0.0.6.0).
+
+## Task 4.2 — event pipeline spike (decision only)
+
+No module code: the spike ran on branch `spike/event-pipeline` (never merged). What Task 4.3 will use, read in
+Odoo 19.0 (details and line numbers in `docs/report/notes/spike-4.2-event-pipeline.md`):
+
+- **`cr.precommit`** (`odoo/sql_db.py`, `BaseCursor.flush`): the event row is written just before the request's
+  commit, inside a **savepoint** (`sql_db.py` `Savepoint`), so a failing write is undone alone and the page goes on.
+- **`cr.postcommit`** (`Cursor.commit`): after the commit, a background thread is woken; it opens its own cursor
+  (`orm/registry.py` `Registry.cursor`) and calls **`ir.cron._trigger()`** (`base/models/ir_cron.py:735`) only if no
+  trigger waits. Odoo's `retrying` (`service/model.py:160`) runs the post-commit callbacks before the response.
+- **Odoo's job runner**: a woken job runs within about a second (`_process_jobs_loop`, `_acquire_one_job` with `FOR
+  NO KEY UPDATE SKIP LOCKED`); without a wake-up it waits for the next minute (`service/server.py`,
+  `SLEEP_INTERVAL = 60`). Two job workers by default: long jobs hold events back.
+- **Read-only routes** (`http.py` `Request._serve_db`): with a read-only cursor the row cannot be written; Odoo uses
+  one only with a replica database or in tests (`orm/registry.py:258`). The shop's `shop` (`website_sale/controllers/
+  main.py:285`) and `product` (559) routes are read/write.

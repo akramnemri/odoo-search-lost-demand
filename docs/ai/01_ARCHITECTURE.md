@@ -92,7 +92,7 @@ Each decision gets an ADR in `docs/decisions/ADR-XXX-short-title.md` during Mile
 | 005 | Elasticsearch decides the **order**; Odoo decides the **truth** (visibility, price, stock). Search returns ranked IDs that Odoo re-filters | The index can be stale; Odoo access rules must always apply | — |
 | 006 | Fallback: short timeouts + a per-process circuit breaker; on failure the shop uses Odoo's native search | Spec reliability requirement | — |
 | 007 | Product index sync: transactional outbox in Odoo + near-real-time flush by cron trigger + bulk API; full rebuild into a versioned index with alias swap | FR1 (< 1 min), no lost updates, zero-downtime rebuild | If the spike in Task 3.2 shows trigger latency is too high |
-| 008 | Event pipeline: same outbox pattern, flushed within seconds; final choice confirmed by the spike in Task 4.2 | FR6 + freshness < 10 s, never block the shopper | After the spike |
+| 008 | Event pipeline: outbox row in the request's transaction; after the commit a background thread per process wakes the flush job (decided after the Task 4.2 spike) | FR6 + freshness < 10 s, never block the shopper, nothing lost | Added time to prove < 10 ms with several workers; read-only routes |
 | 009 | One canonical event schema for every source (shop traffic, virtual shoppers, REES46 replay) in one data stream with a strict mapping; `source` and `traffic` fields separate them | Spec: same dashboards for both sources; clean analysis | — |
 | 010 | The lost-demand job is an Odoo scheduled action that reads Elasticsearch aggregations and stores results as Odoo records; purchase documents are only created as drafts and need buyer approval | FR8/FR9; the buyer stays in control | — |
 | 011 | Python tools form one `uv` project (`shoptools`, CLI `shop`); host Python pinned to the Odoo image's Python minor version | Reproducible versions on Windows, macOS and Linux; one entry point | — |
@@ -348,15 +348,19 @@ searches use their own worker pool (8 threads), separate from background jobs. D
 
 Rules:
 
-- Events are built by `services/` and written to `lost_demand.event.outbox`; the flush job sends them with
-  `op_type=create` and a fixed `_id` (event UUID) so a retry is refused as a duplicate. Final mechanism confirmed in Task 4.2.
+- Events are built by `services/` and written to `lost_demand.event.outbox` in the request's own transaction
+  (pre-commit, in a savepoint; an error is caught, logged and counted, never raised). After the commit, a background
+  thread (one per Odoo process) wakes the flush job with `ir.cron._trigger()` in a short separate cursor, at most once
+  per second; the job's every-minute run is the safety net. The job sends with `op_type=create` and a fixed `_id`
+  (event UUID) so a retry is refused as a duplicate (ADR-008, decided after the Task 4.2 spike).
   Limit: Elasticsearch checks `_id` inside one backing index, so a retry right after a rollover (10 GB or 90 days)
   could store an event twice; count `event.id` distinct where it matters.
 - A refused event (HTTP 400: bad field, type or value; 409: already stored) is final: the sender must not retry it.
   Elasticsearch's own error text can repeat a value of the event, so the sender never logs it as it is.
 - Only the database `ODOO_DB_NAME` sends events (`serves_the_shop`): Odoo runs the jobs of every database it owns
-- If a route is read-only in 19.0, do not write to its cursor: use a short-lived separate cursor or another mechanism
-  validated by the spike. Purchase events stay transactional (no order, no event).
+- Events are logged only on read/write routes: a read-only cursor cannot hold the row (the spike's separate-cursor
+  option lost events). Odoo's shop and product routes are read/write. Purchase events stay transactional (no order,
+  no event).
 - A shopper request never waits for Elasticsearch and never fails because event logging failed.
 - `session.id` = HMAC-SHA256 of the Odoo session identifier with `EVENT_HASH_SECRET`; raw session IDs are never stored.
 - Queries are capped (200 characters) and patterns that look like emails or phone numbers are masked before storage.

@@ -1,14 +1,17 @@
 # STATUS
 
-Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual test passed, waiting for "merge"
+Updated: 2026-12-02 by agent session 12 — Task 4.1 merged (PR #42, 733ff0a); Task 4.2 [SPIKE] done, decision D, docs PR open
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.1 — event data stream as code** — state: **manual test passed, waiting for "merge" after CI** (plan accepted 2026-12-01, "Go, A and B")
-- Branch / PR: `feat/event-stream` (from `develop` fc7da99), PR to `develop` opened 2026-12-01
+- Task: **4.2 — [SPIKE] event pipeline design** — state: **done, waiting for the supervisor's review and "merge" of
+  the docs PR** (plan accepted 2026-12-01, "Go + D5"; decision D by the supervisor 2026-12-02)
+- Branches: `spike/event-pipeline` (spike code, pushed, never merged); `chore/event-pipeline-decision` (docs, PR to
+  `develop`)
+- Task 4.1 merged 2026-12-01: PR #42, squash commit 733ff0a on `develop`, 6 checks green
 - The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
   2026-12-01)
 - Merged branches still present (never deleted without the supervisor): local `develop`, `docs/m3-checkpoint`,
@@ -80,7 +83,8 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual 
   above — **the baseline every campaign restores**, protocol §8); `before-2-4a` (2026-11-14, 19.8 MB: module
   19.0.0.1.0, no catalog); `baseline-empty` (2026-11-06, 6.9 MB: 1 product, module not installed);
   `after-1-2a-manual-test` (2026-11-06, older: its integration user cannot create products)
-- Module `website_sale_lost_demand` **19.0.0.5.0** in `shop` (Task 3.3 branch, upgraded 2026-11-20 after
+- Module `website_sale_lost_demand` **19.0.0.6.0** in `shop` (checked in the database 2026-12-02). Before it,
+  19.0.0.5.0 (Task 3.3 branch, upgraded 2026-11-20 after
   `uv run shop env init` added `LOAD_TEST_KEY` to `.env` and `docker compose up -d odoo` recreated the container
   so it reads `LOST_DEMAND_LOAD_TEST_KEY`; then `docker compose restart odoo`). 19.0.0.4.0 (upgraded 2026-11-20 with `odoo module upgrade`, 10 s,
   then `docker compose restart odoo`; 19.0.0.3.0 earlier that day, 19.0.0.2.0 since 2026-11-14). The upgrade logs
@@ -99,7 +103,9 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual 
   by the first rebuild. The probe runs and the manual test left 64 inventory moves in `shop` on 2026-11-20
   (each stock change undone by a second adjustment); every price and quantity is back to its value
 - Event stream `shop-events` (Task 4.1, 2026-12-01): definition 1, ILM `shop-events-policy`, pipeline
-  `shop-events-ingest`; 2 sample events (`traffic = probe`); Kibana data view "Shop events" imported
+  `shop-events-ingest`; 2 sample events (`traffic = probe`); Kibana data view "Shop events" imported. Still 2 events
+  after the Task 4.2 spike (checked 2026-12-02); its test stream `shop-events-test-spike42-main` was deleted, its
+  throwaway containers and volumes (`ldspike`) removed
 
 ## Last completed tasks
 - 0.1 — Machine inventory (read-only) — confirmed 2026-10-28 (no PR: before the repository existed)
@@ -460,7 +466,7 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual 
   `results/summary/ndcg-dev-both.md`, run `ndcg-dev-both-20261128T225048Z`): `es_tuned` 0.5320. The test set has never
   been used
 
-- 4.1 — built 2026-12-01 (branch `feat/event-stream`): `elastic/events/` (ILM policy, ingest pipeline, index template),
+- 4.1 — merged 2026-12-01 (PR #42, squash 733ff0a; branch `feat/event-stream`): `elastic/events/` (ILM policy, ingest pipeline, index template),
   applied by `es-setup`, which creates the stream when missing; roles tightened (read and add only on `shop-events`;
   `shop_tools` may create and delete `shop-events-test-*`); pipeline refuses missing required fields, unknown values
   and `_id` ≠ `event.id` (ADR-009); `uv run shop test events` (also a step of the CI `module` job), `shop events
@@ -473,6 +479,14 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual 
   disk 21.9 GB, FAIL below 20), 0 FAIL. The second sample was received 0.10 s after its own time (the first 0.44 s
   before): the clock gap is not constant. Not tested: a rollover (needs `elastic`), a clean start
   from empty volumes on this laptop (CI does it)
+- 4.2 — [SPIKE] done 2026-12-02 (no module code): options A1, A2, B, C, then D in a second round, measured on a
+  copy of `shop` with 0 and 4 workers (delay, added page time, faults, outages, kills, read-only route), and the
+  real Elasticsearch stopped for 2 minutes (D5). No option met every limit fixed before measuring; D missed one
+  (4 workers, added search time, upper end 10.19 ms against 10 ms). **The supervisor chose D** ("1, choose D"):
+  ADR-008 Accepted, `01` §9 updated. Conclusion: `docs/report/notes/spike-4.2-event-pipeline.md` (observations, not
+  report figures); spike code `spike/event-pipeline`; raw lines `local/spike42/` (not in git). Checks 2026-12-02 on
+  the docs branch: lint passed, 681 tools tests, 52 event tests, 85 module tests (`--es`), compose config, doctor
+  58 OK, 0 WARN, 0 FAIL, 1 SKIP
 
 ## Latest results
 - **Starting synonym list with tiers** (runs `ndcg-dev-direct-20261128T204514Z`, `ndcg-dev-typo-direct-20261128T204555Z`
@@ -655,8 +669,12 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual 
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** "merge" of the 4.1 PR after CI. Then Task 4.2 [SPIKE], in a session of its own. 4.2/4.3 sender: treat 400 and 409 as
-  final, never log Elasticsearch's error text as it is, keep `serves_the_shop`
+- **Supervisor:** review the Task 4.2 conclusion and the docs PR; say "merge" (or what to change). Then Task 4.3, in a
+  session of its own, builds option D (ADR-008): outbox row in the request (savepoint, never raises), a background
+  thread per process wakes the flush job, events only on read/write routes. Sender: treat 400 and 409 as final,
+  never log Elasticsearch's error text as it is, keep `serves_the_shop`; jobs short so events are not held back
+- Known from 4.2: with both job workers busy, events wait up to about 40 s; the added page time with 4 workers is
+  not proven under 10 ms (ADR-008, revisit)
 - Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,
   Kibana not needed); (2) open `results/summary/ndcg-dev-both.md`; (3) run it again and compare the table rows
   (`git diff results/summary/ndcg-dev-both.md` shows only the run line); optional: `--mode direct` alone
