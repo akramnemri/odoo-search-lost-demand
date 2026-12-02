@@ -126,11 +126,24 @@ def test_real_example_matches_the_standard_profile_and_has_only_safe_values() ->
         assert values[key] == value
     assert set(PROFILES["lowmem"]) == set(PROFILES["standard"])
     for key, value in values.items():
-        if any(word in key for word in ("PASSWORD", "PASSWD", "_KEY")):
+        if any(word in key for word in ("PASSWORD", "PASSWD", "_KEY", "SECRET")):
             # Empty = filled later by a tool (ODOO_API_KEY by `shop db create`).
             assert value in (GENERATED, ""), (
                 f"{key} must be generated or empty, never written in .env.example"
             )
+
+
+def test_an_existing_env_gets_the_event_hash_secret_and_keeps_the_rest(tmp_path: Path) -> None:
+    # Task 4.3: a .env made before EVENT_HASH_SECRET existed gains it on the next `shop env init`.
+    env = tmp_path / ".env"
+    _write_env(env, POSTGRES_PASSWORD="kept-value")  # pragma: allowlist secret
+
+    result = init_env(REPO_ROOT / ".env.example", env, make_secret=_counter_secrets())
+
+    values = parse_env(env.read_text(encoding="utf-8"))
+    assert values["POSTGRES_PASSWORD"] == "kept-value"  # pragma: allowlist secret
+    assert "EVENT_HASH_SECRET" in result.added and "EVENT_HASH_SECRET" in result.generated
+    assert values["EVENT_HASH_SECRET"].startswith("random-")
 
 
 def test_cli_env_init_never_prints_secret_values(

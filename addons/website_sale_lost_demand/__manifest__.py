@@ -16,8 +16,11 @@ Task 3.3: shop search through Elasticsearch (engines es_plain, es_tuned, es_tune
 Odoo filters with its own rules and keeps the order; any Elasticsearch problem falls back to Odoo's search.
 Task 3.6: search synonyms managed in Odoo (Website > Configuration > Search synonyms), sent to
 Elasticsearch's synonyms set by the sync job; typed words rank before synonym-only matches.
+Task 4.3: search, click and product_view events (anonymous session hash, masked queries) written to an
+outbox in the request's transaction and sent in bulk to the shop-events data stream by a job woken after
+the commit (ADR-008).
 """,
-    "version": "19.0.0.6.0",
+    "version": "19.0.0.7.0",
     "category": "Website/Website",
     "author": "Lost Demand Project",
     "license": "LGPL-3",
@@ -32,6 +35,7 @@ Elasticsearch's synonyms set by the sync job; typed words rank before synonym-on
         "views/synonym_views.xml",
         "views/res_config_settings_views.xml",
         "views/product_template_views.xml",
+        "views/website_templates.xml",
         "data/lost_demand_synonym_data.xml",
     ],
     "installable": True,

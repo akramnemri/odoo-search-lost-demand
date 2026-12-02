@@ -23,15 +23,31 @@ What we change, only when there is a search text and the engine is an Elasticsea
 On any Elasticsearch problem (error, timeout, open circuit, missing settings, odd answer) `super()` runs:
 the shopper gets Odoo's native results and never an error page. `EsClient.guarded()` logs a warning once
 per breaker opening; single fallbacks are logged at debug level, without the query text.
+
+Events (Task 4.3, docs/ai/01_ARCHITECTURE.md §9), after Odoo built the page (its response is lazy: the
+template is rendered after the controller returns, so the values can still be changed):
+
+- `WebsiteSale.shop()` (l.285) with a search text and the products page rendered: one `search` event (the
+  search as typed, the count and page shown, category and price filters, the engine and `took_ms` of this
+  request's SearchOutcome), and `lost_demand_link_params` in the page values, which adds `sid` and `pos` to
+  each result link (views/website_templates.xml). A redirect or an error page logs nothing.
+- `WebsiteSale.product()` (l.559) with the product page rendered: `click` when `sid` is a UUID and `pos` an
+  integer 1-10,000, else `product_view`. The 301 redirects of that method log nothing (the page they lead to
+  does).
+
+Any error while building an event is caught and counted (models/event_outbox.py `LOST`): the page is served.
 """
 
 import logging
 import os
 
+from odoo import http
 from odoo.addons.website_sale.controllers.main import WebsiteSale
 from odoo.fields import Domain
-from odoo.http import request
+from odoo.http import STORED_SESSION_BYTES, request
 
+from ..models.event_outbox import LOST
+from ..services import events as shop_events
 from ..services.config import ConfigError, load_test_key
 from ..services.es_client import EsService, EsUnavailable, shared_service
 from ..services.product_index import PRODUCTS
@@ -47,6 +63,11 @@ from ..services.shop_search import (
 _logger = logging.getLogger(__name__)
 # Attribute of the current `odoo.http.request` holding this request's SearchOutcome (one request, one search).
 OUTCOME_ATTRIBUTE = "lost_demand_search"
+# Value of the products page: (product, query parameters) -> the parameters of that product's link.
+LINK_PARAMS = "lost_demand_link_params"
+PRODUCTS_TEMPLATE = "website_sale.products"
+PRODUCT_TEMPLATE = "website_sale.product"
+_no_secret_logged = False
 
 
 def es_service() -> EsService:
@@ -59,12 +80,72 @@ def search_alias() -> str:
     return PRODUCTS.alias
 
 
+def event_secret() -> str:
+    """The session hashing secret ("" = no events); tests patch this function."""
+    return shop_events.hash_secret(os.environ)
+
+
+def event_origin() -> shop_events.Origin | None:
+    """Who sent this request, for its events; None when events are off (logged once per process)."""
+    global _no_secret_logged
+    secret = event_secret()
+    if not secret:
+        if not _no_secret_logged:
+            _no_secret_logged = True
+            _logger.warning(
+                "Shop events are off: %s is not set (run `uv run shop env init`, then "
+                "`docker compose up -d odoo`)",
+                shop_events.HASH_SECRET,
+            )
+        return None
+    # The first 42 characters identify the session and survive Odoo's periodic soft rotation
+    # (odoo/http.py, `SessionStore.rotate`); a login or logout changes them (accepted, Task 4.3).
+    session_key = (getattr(request.session, "sid", "") or "")[:STORED_SESSION_BYTES]
+    return shop_events.request_origin(
+        request.httprequest.headers, load_test_key(os.environ), secret, session_key
+    )
+
+
+def _rendered(response, template: str) -> bool:
+    return bool(getattr(response, "is_qweb", False)) and response.template == template
+
+
+def _positive_float(value) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
+
 def search_outcome() -> SearchOutcome | None:
     """This request's search outcome, if the shop lookup ran."""
     return getattr(request, OUTCOME_ATTRIBUTE, None)
 
 
 class WebsiteSaleLostDemand(WebsiteSale):
+    @http.route()
+    def shop(self, page=0, category=None, search="", min_price=0.0, max_price=0.0, tags="", **post):
+        response = super().shop(
+            page=page,
+            category=category,
+            search=search,
+            min_price=min_price,
+            max_price=max_price,
+            tags=tags,
+            **post,
+        )
+        if search and _rendered(response, PRODUCTS_TEMPLATE):
+            self._lost_demand_search_event(response.qcontext, search, min_price, max_price)
+        return response
+
+    @http.route()
+    def product(self, product, category=None, pricelist=None, **kwargs):
+        response = super().product(product, category=category, pricelist=pricelist, **kwargs)
+        if _rendered(response, PRODUCT_TEMPLATE):
+            self._lost_demand_product_event(response.qcontext, kwargs.get("sid"), kwargs.get("pos"))
+        return response
+
     def _shop_lookup_products(self, options, post, search, website):
         choice = choose_engine(request.httprequest.headers, load_test_key(os.environ))
         text = clean_query(search)
@@ -110,6 +191,82 @@ class WebsiteSaleLostDemand(WebsiteSale):
         return without_words & Domain("id", "in", list(outcome.hit_ids))
 
     # --- helpers (prefixed: never collide with an Odoo method) ---
+
+    def _lost_demand_search_event(self, values, search, min_price, max_price):
+        """One `search` event for the page shown, and the click parameters of its links. Never raises."""
+        try:
+            origin = event_origin()
+            if origin is None:
+                return
+            outcome = search_outcome()
+            pager = values.get("pager") or {}
+            category = values.get("category")
+            search_id = shop_events.new_id()
+            event = shop_events.search_event(
+                origin,
+                search_id=search_id,
+                query=search,
+                result_count=int(values.get("search_count") or 0),
+                page=int((pager.get("page") or {}).get("num") or 1),
+                engine=outcome.engine if outcome else ODOO,
+                took_ms=outcome.took_ms if outcome else None,
+                filters=shop_events.SearchFilters(
+                    category_id=category.id if category else None,
+                    price_min=_positive_float(min_price),
+                    price_max=_positive_float(max_price),
+                ),
+            )
+            if event is None:
+                return
+            request.env["lost_demand.event.outbox"]._log_event(event)
+            offset = int(pager.get("offset") or 0)
+            positions = {
+                product.id: offset + index
+                for index, product in enumerate(values.get("products") or (), start=1)
+            }
+
+            def link_params(product, params):
+                position = positions.get(product.id)
+                if position is None:
+                    return params
+                return {**(params or {}), "sid": search_id, "pos": position}
+
+            values[LINK_PARAMS] = link_params
+        except Exception as error:  # an event never breaks the shop page
+            LOST.record("search", error)
+
+    def _lost_demand_product_event(self, values, sid, pos):
+        """`click` (valid `sid` and `pos`) or `product_view` for the product page shown. Never raises."""
+        try:
+            origin = event_origin()
+            product = values.get("product")
+            if origin is None or not product:
+                return
+            facts = self._lost_demand_product_facts(product, values.get("category"))
+            click = shop_events.parse_click(sid, pos)
+            if click:
+                event = shop_events.click_event(origin, search_id=click[0], position=click[1], product=facts)
+            else:
+                event = shop_events.product_view_event(origin, product=facts)
+            request.env["lost_demand.event.outbox"]._log_event(event)
+        except Exception as error:  # an event never breaks the product page
+            LOST.record("product", error)
+
+    def _lost_demand_product_facts(self, product, category):
+        """sudo: the event describes the product as the shop knows it (stock, brand), not what the visitor may
+        read; the visitor has already been allowed to see this product page."""
+        [facts] = request.env["lost_demand.product.index"].sudo()._product_values(product.sudo())
+        # The category of the page's URL, else the product's first public category.
+        first = facts.categories[0][1] if facts.categories else None
+        category_name = category.name if category else first
+        return shop_events.ProductFacts(
+            template_id=facts.template_id,
+            ref=facts.ref,
+            category=category_name,
+            brand=facts.brand,
+            price=facts.price,
+            in_stock=facts.free_qty > 0 or not facts.is_storable,
+        )
 
     def _lost_demand_native(self, choice, search, engine, reason, options, post, website):
         self._lost_demand_record(choice, SearchOutcome(search, engine, reason=reason))

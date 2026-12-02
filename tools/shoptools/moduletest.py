@@ -28,7 +28,8 @@ from shoptools import odoodb, stack
 MODULE = "website_sale_lost_demand"
 TEST_DB = "shop_test"
 TEST_HTTP_PORT = 8079  # inside the container only; 8069 is the development server
-EVENT_TESTS = ("-m", "es", "tools/tests/test_events_es.py")  # `shop test events` (Task 4.1)
+# `shop test events`: the stream rules (Task 4.1) and the module's events and sender (Task 4.3)
+EVENT_TESTS = ("-m", "es", "tools/tests/test_events_es.py", "tools/tests/test_module_events_es.py")
 LOG_FILE = Path("local") / "logs" / "test-module.log"
 _SUMMARY = re.compile(r"(\d+) failed, (\d+) error\(s\) of (\d+) tests")
 

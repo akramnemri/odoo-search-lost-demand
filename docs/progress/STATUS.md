@@ -1,13 +1,14 @@
 # STATUS
 
-Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); Task 4.3 started (branch `feat/search-events`)
+Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); Task 4.3 implemented, PR open, waiting for the manual test
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.3 — Search and click events** — state: **in progress** (plan approved 2026-12-02: "Go, fresh session")
+- Task: **4.3 — Search and click events** — state: **done, PR open to `develop`, waiting for the supervisor's
+  manual test** (plan approved 2026-12-02: "Go, fresh session")
 - Branches: `feat/search-events` (Task 4.3, from `develop` 573210c). Still present, never deleted without the
   supervisor: `chore/event-pipeline-decision` (Task 4.2 docs, merged as PR #43) and `spike/event-pipeline` (spike
   code, never merged), local and remote
@@ -103,6 +104,9 @@ Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); T
   v2 14 s, v3 21 s (CLI), v4 28 s (Settings button), v5 17 s (CLI). Synonyms set `shop-synonyms`: created empty
   by the first rebuild. The probe runs and the manual test left 64 inventory moves in `shop` on 2026-11-20
   (each stock change undone by a second adjustment); every price and quantity is back to its value
+- `.env` has `EVENT_HASH_SECRET` since 2026-12-02 (`shop env init`, Task 4.3); the running `odoo` container does
+  not read it yet (`docker compose up -d odoo` recreates it) and `shop` still holds module 19.0.0.6.0 (the
+  branch has 19.0.0.7.0): both are manual-test steps
 - Event stream `shop-events` (Task 4.1, 2026-12-01): definition 1, ILM `shop-events-policy`, pipeline
   `shop-events-ingest`; 2 sample events (`traffic = probe`); Kibana data view "Shop events" imported. Still 2 events
   after the Task 4.2 spike (checked 2026-12-02); its test stream `shop-events-test-spike42-main` was deleted, its
@@ -598,6 +602,20 @@ Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); T
 - `.odoo-src/` layout `.odoo-src/odoo/...` and translations (`*.po`) excluded by default, `--with-translations` to
   include them (supervisor, 2026-10-29). Copy method: `tar` stream from `docker run --rm --network none`, not
   `docker create` + `docker cp` (no leftover container, exclusion at the source, symlinks skipped on Windows)
+- 4.3 — implemented 2026-12-02 on `feat/search-events`, PR to `develop`, waiting for the manual test. Module
+  19.0.0.7.0: `services/events.py` (search/click/product_view builders, 04 §8.1 normalization copied from the
+  tools with a test that both agree, email/phone masks before the 200-character cap, HMAC session hash of the
+  first 42 characters of Odoo's session ID, traffic/run headers only with the load-test key: keyed without a
+  traffic header = `eval`), `services/event_sender.py` (bulk `create`, 201/409/400 final, other statuses
+  retried, only the error type logged), `models/event_outbox.py` (`lost_demand.event.outbox`, pre-commit write
+  in a savepoint with a 200 ms lock timeout, `Waker` thread per process, job every minute + woken, 24 h
+  retention as `ir.config_parameter`, `serves_the_shop`), `shop`/`product` overrides and the `product_href`
+  template (`sid`, `pos`). Fixed during the task: the job compared PostgreSQL's time with Python's (seconds only)
+  and skipped rows of the same second (found by the first module run, 5 failures). Not as planned: the "down,
+  then delivered" check against the real cluster runs from the host (`shop test events`, `shop_tools`, test
+  stream): `odoo_app` cannot write to test streams; the Odoo tests use a fake stream. Checks: lint passed,
+  760 tools tests, 55 event tests, 109 module tests (`--es`), compose config, doctor 56 OK, 2 WARN (free disk
+  49.8 GB; module 19.0.0.6.0 in `shop`), 0 FAIL
 - Odoo image: client set pinned and hash-locked (`--require-hashes`, wheels only, `--no-deps`) after two SonarCloud
   findings on PR #8 (docker:S8541, docker:S8544); `typing-extensions` 4.16.0 shadows Ubuntu's 4.10.0 in `/usr/local`
 - SonarCloud runs on PRs (added outside the agent, first seen on PR #8); not a required check. CI `uv` calls use
@@ -670,10 +688,10 @@ Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); T
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** review the Task 4.2 conclusion and the docs PR; say "merge" (or what to change). Then Task 4.3, in a
-  session of its own, builds option D (ADR-008): outbox row in the request (savepoint, never raises), a background
-  thread per process wakes the flush job, events only on read/write routes. Sender: treat 400 and 409 as final,
-  never log Elasticsearch's error text as it is, keep `serves_the_shop`; jobs short so events are not held back
+- **Supervisor:** manual test of Task 4.3 (steps in the task report and the PR), then "merge" (or what to
+  change). Do not start 4.4 before. Accepted risks to confirm: a forged `sid` makes a fake click; `session.id`
+  changes at login/logout; each search page viewed is its own `search` event. Follow-ups noted: no "events
+  waiting" line yet on the settings page or in the doctor; bots and crawlers count as `human`
 - Known from 4.2: with both job workers busy, events wait up to about 40 s; the added page time with 4 workers is
   not proven under 10 ms (ADR-008, revisit)
 - Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,

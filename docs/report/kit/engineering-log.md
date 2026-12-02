@@ -151,3 +151,15 @@ Found while building and testing:
 | The disk fell below the agreed stop limit during a campaign | the stop of the background task did not stop the script; the free space was taken elsewhere on Windows | the campaign script checks the disk at every phase and stops itself | a limit is only real if the script enforces it |
 | A test of the busy job workers crashed | it read ids of the wrong model from `ir_model_data` | filter on `model = 'ir.cron'`, rerun | look up records by model and name, never by name alone |
 | A long nested heredoc hung the shell | the known Git Bash problem | scripts written to files | follow the known working method (again) |
+
+## M4 — Task 4.3 (search and click events)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Odoo would log a failed outbox insert with its query | `cr.execute` logs the SQL of a failing statement, and the values hold what the shopper typed | `log_exceptions=False`; only the error's class name is logged | privacy covers error paths too |
+| The evaluation harness's searches would count as shoppers' | it sends the load-test key without a traffic header | a keyed request without a valid traffic header is `eval` | a request carrying the key is never a shopper |
+| A session hash that changed every 3 hours | Odoo soft-rotates the session ID (`SessionStore.rotate`) but keeps its first 42 characters | hash only those 42 characters | read how the framework rotates an identifier before hashing it |
+| Masking after the 200-character cut could leave half an email | cut first, mask second | mask, then cut | order of privacy steps matters |
+| Real-stream tests could not run as the module's user | `odoo_app` may only add to `shop-events`, not to test streams | the module's events and sender are tested from the host as `shop_tools` on a throwaway stream; the Odoo tests use a fake stream | never widen a role for a test |
+| The first module run: 5 job tests found no event to send | rows are stamped by PostgreSQL (with microseconds), the job compared with Python's `fields.Datetime.now()` (seconds only): a row written earlier in the same second was not yet "due" | the job compares with PostgreSQL's own clock | compare times from one clock |
+| A long nested heredoc failed in Git Bash (again) | the known Git Bash problem | scripts written to files | follow the known working method |

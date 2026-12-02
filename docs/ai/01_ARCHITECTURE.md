@@ -363,10 +363,19 @@ Rules:
   no event).
 - A shopper request never waits for Elasticsearch and never fails because event logging failed.
 - `session.id` = HMAC-SHA256 of the Odoo session identifier with `EVENT_HASH_SECRET`; raw session IDs are never stored.
+  Task 4.3: the first 42 characters of the identifier are hashed (they survive Odoo's 3-hourly soft rotation; a
+  login or logout changes them). Without the secret the shop logs no events (a warning once per process).
 - Queries are capped (200 characters) and patterns that look like emails or phone numbers are masked before storage.
 - `traffic` = `human` by default; `virtual` (Locust), `eval` (harness) or `probe` (freshness probes) only when the
   load-test key header is present. Lost-demand detection and default dashboards exclude `eval` and `probe`.
-- If Elasticsearch is down, events wait in the outbox; rows older than a configurable retention (default 24 h) are dropped
+  Task 4.3: `X-Lost-Demand-Traffic` (`virtual`, `eval`, `probe`) and `X-Lost-Demand-Run` (`labels.run_id`,
+  `[A-Za-z0-9._:-]`, at most 64) count only with the right `X-Lost-Demand-Key`; a keyed request without a valid
+  traffic header is `eval` (a request with the key is never a shopper).
+- Click links (Task 4.3): `sid` must be a lowercase UUID as the shop writes it and `pos` an integer 1–10,000;
+  anything else makes the page a `product_view`. `sid` is not checked against a stored search (a forged link
+  makes a fake click: accepted). Each search page viewed is its own `search` event with its own `search.id`.
+- If Elasticsearch is down, events wait in the outbox; rows older than a configurable retention (default 24 h,
+  `ir.config_parameter` `website_sale_lost_demand.event_retention_hours`) are dropped
   with a logged counter so the database cannot grow without limit.
 
 ---

@@ -1,3 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_lost_demand_index_queue_admin,lost_demand.index.queue administrators,model_lost_demand_index_queue,base.group_system,1,0,0,0
 access_lost_demand_synonym_admin,lost_demand.synonym administrators,model_lost_demand_synonym,base.group_system,1,1,1,1
+access_lost_demand_event_outbox_admin,lost_demand.event.outbox administrators,model_lost_demand_event_outbox,base.group_system,1,0,0,0

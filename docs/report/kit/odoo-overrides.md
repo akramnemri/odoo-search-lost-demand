@@ -253,3 +253,21 @@ Odoo 19.0 (details and line numbers in `docs/report/notes/spike-4.2-event-pipeli
 - **Read-only routes** (`http.py` `Request._serve_db`): with a read-only cursor the row cannot be written; Odoo uses
   one only with a replica database or in tests (`orm/registry.py:258`). The shop's `shop` (`website_sale/controllers/
   main.py:285`) and `product` (559) routes are read/write.
+
+## Task 4.3 — search and click events (FR6)
+
+Module 19.0.0.7.0. Read in Odoo 19.0 (`.odoo-src/odoo/addons`) before overriding:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `website_sale/controllers/main.py:285`, `WebsiteSale.shop()` | builds the products page and returns `request.render("website_sale.products", values)`: a **lazy** response, rendered after the controller returns | after `super()`, only with a search text and that template: one `search` event (query as typed, masked and capped; normalized query; `search_count` shown; pager page; category and price filters; engine and `took_ms` of our Task 3.3 `SearchOutcome`), and `lost_demand_link_params` in the page values. A redirect (deprecated `?category=`, 301) or an error page logs nothing |
+| `website_sale/controllers/main.py:559`, `WebsiteSale.product()` | renders `website_sale.product`, or answers 301 when the category of the URL does not match | after `super()`, only when that template is rendered: `click` (valid `sid` + `pos`) or `product_view` |
+| `website_sale/views/templates.xml:827`, template `website_sale.products` | sets `product_href = product._get_product_url(category, product_query_params, grouped_attributes_values)` per tile (`models/product_template.py:1117` builds the query string) | `views/website_templates.xml` replaces the `t-value`: a copy of the parameters with `sid` and `pos` (1-based across pages) when our function is in the values; Odoo's expression otherwise |
+| `odoo/http.py:1035`, `SessionStore.rotate` | soft rotation every 3 h keeps the first 42 characters (`STORED_SESSION_BYTES`), a login or logout changes the whole identifier | `session.id` = HMAC-SHA256 of those 42 characters with `EVENT_HASH_SECRET` |
+| `odoo/tests/test_cursor.py`, `TestCursor.commit` | runs pre-commit callbacks, drops post-commit ones | why HttpCase tests see outbox rows and never start the wake-up thread |
+
+New model `lost_demand.event.outbox` (read-only for administrators) and job "Lost-demand search: send shop events
+to Elasticsearch" (`data/ir_cron_data.xml`, every minute + woken). The write path uses `cr.precommit`, a savepoint
+(`cr.savepoint(flush=False)`), `SET LOCAL lock_timeout`, and `cr.execute(..., log_exceptions=False)` so a failed
+insert is never logged with its payload; the wake-up uses `cr.postcommit`, `Registry(db).cursor()` and
+`ir.cron._trigger()` (`base/models/ir_cron.py:735`), as decided in Task 4.2.

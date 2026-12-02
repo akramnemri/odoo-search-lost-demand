@@ -20,6 +20,7 @@ uncommitted code is marked `-dirty` and is not citable.
 | Search page p95, ES `took` p95 | 04 §11.3 | Locust (M5) | — | — | planned |
 | Event rules on the running Elasticsearch (accepted, refused, append-only) | 04 §7, ADR-009 | `uv run shop test events` | — (tests) | — | 52 passed 2026-12-01 (Task 4.1); a check, not a protocol result |
 | Event pipeline spike: delay, added page time, faults, outages (observations, not citable as results) | ADR-008, `01` §9 | `bash spike/run.sh 0` and `4`, `spike/run2.sh`, `spike/run3.sh`, `spike/d5.sh` on branch `spike/event-pipeline` | `docs/report/notes/spike-4.2-event-pipeline.md` | `local/spike42/` (runs at daad730, 9f0a376, 15d576d, 59864f0, 15a5020) | done 2026-12-02 (Task 4.2); decision D by the supervisor |
+| Module events accepted by the real stream rules; down → delivered once after recovery; 400 final | 04 §7, ADR-008 | `uv run shop test events` | — (tests) | — | 55 passed 2026-12-02 (Task 4.3: +3 in `tools/tests/test_module_events_es.py`); a check, not a protocol result |
 | Event → Kibana delay | 04 §11.4 | probe events (M4) | — | — | planned |
 | Events stored, dashboard load | 04 §11.5 | REES46 replay (M7) | — | — | planned |
 | M3 regression gate (clean start, snapshot, import, fallback, freshness, NDCG on a fresh index) | 03 §9 items 1–5, 10 | `docs/report/notes/M3.md` | `docs/report/notes/M3.md` | `results/ndcg-dev-both-20261128T213930Z`, `results/probe-products-20261128T213906Z` (isolated stack) | done 2026-11-28 (Task 3.7) |
