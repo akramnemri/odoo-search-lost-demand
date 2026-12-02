@@ -1,16 +1,17 @@
 # STATUS
 
-Updated: 2026-12-02 by agent session 12 — Task 4.1 merged (PR #42, 733ff0a); Task 4.2 [SPIKE] done, decision D, docs PR open
+Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); Task 4.3 started (branch `feat/search-events`)
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.2 — [SPIKE] event pipeline design** — state: **done, waiting for the supervisor's review and "merge" of
-  the docs PR** (plan accepted 2026-12-01, "Go + D5"; decision D by the supervisor 2026-12-02)
-- Branches: `spike/event-pipeline` (spike code, pushed, never merged); `chore/event-pipeline-decision` (docs, PR to
-  `develop`)
+- Task: **4.3 — Search and click events** — state: **in progress** (plan approved 2026-12-02: "Go, fresh session")
+- Branches: `feat/search-events` (Task 4.3, from `develop` 573210c). Still present, never deleted without the
+  supervisor: `chore/event-pipeline-decision` (Task 4.2 docs, merged as PR #43) and `spike/event-pipeline` (spike
+  code, never merged), local and remote
+- Task 4.2 merged 2026-12-02: PR #43, squash commit 573210c on `develop`, 6 checks green
 - Task 4.1 merged 2026-12-01: PR #42, squash commit 733ff0a on `develop`, 6 checks green
 - The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
   2026-12-01)
