@@ -137,3 +137,17 @@ Found while building and testing:
 | A retry can still be stored twice after a rollover | `_id` is checked inside one backing index (expected from the design of data streams; not tested here, a rollover needs `elastic`) | large rollover limits, documented | "idempotent" has a scope: say which |
 | The sample event was received 0.44 s before its own time | the Windows clock and the Docker clock differ | noted for the freshness probe (4.6): both times from one clock | look at the first real value before trusting a time difference |
 | A pasted shell script failed on a quote | a long heredoc in one command | scripts written to files (the supervisor had said so) | follow the known working method |
+
+## M4 — Task 4.2 (event pipeline spike)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The spike's copy of the shop could not share the real Odoo | Odoo runs the scheduled jobs of every database it owns: the real Odoo would have taken the copy's triggers | a second PostgreSQL and Odoo for the copy | isolation means a separate job runner, not only a separate database |
+| Waking the job inside the request cost 12–19 ms per page | the trigger and its notification run in the request (A1, A2, B) | the row stays in the request, a background thread wakes the job (D) | measure what each step costs: the row alone was cheap |
+| A separate short cursor lost events | it commits after the request: a process that ends in between, or a transaction conflict with 4 workers, loses the event | not chosen | "after the commit" is a window where nothing protects the event |
+| A memory buffer lost every waiting event when Odoo was killed | nothing durable holds the event | not chosen | fast is not enough: test the kill |
+| A noisy 4-worker run could not decide anything | the A/A control's own interval exceeded the limit (other containers on the laptop) | one repeat, under a rule written before it | measure the noise in the same run, and decide before looking what happens when it is too high |
+| No option met every pre-registered limit | the 10 ms limit at 4 workers is near what a durable write costs on this laptop | the supervisor chose D, recorded as outside the rules | report the miss, do not move the limit after the fact |
+| The disk fell below the agreed stop limit during a campaign | the stop of the background task did not stop the script; the free space was taken elsewhere on Windows | the campaign script checks the disk at every phase and stops itself | a limit is only real if the script enforces it |
+| A test of the busy job workers crashed | it read ids of the wrong model from `ir_model_data` | filter on `model = 'ir.cron'`, rerun | look up records by model and name, never by name alone |
+| A long nested heredoc hung the shell | the known Git Bash problem | scripts written to files | follow the known working method (again) |

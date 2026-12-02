@@ -112,6 +112,26 @@ flowchart LR
     D --> K[Kibana data view Shop events]
 ```
 
+## D6 — Event pipeline chosen in Task 4.2 (ADR-008)
+
+```mermaid
+sequenceDiagram
+    participant R as Shopper request
+    participant DB as PostgreSQL (outbox)
+    participant T as Background thread (one per process)
+    participant J as Flush job (ir.cron)
+    participant ES as Elasticsearch shop-events
+    R->>DB: pre-commit: insert event row (savepoint, never raises)
+    R->>DB: commit (page, order and event together)
+    R-->>T: post-commit: wake (at most once per second)
+    R->>R: response sent
+    T->>DB: short cursor: ir.cron._trigger() unless a trigger waits
+    J->>DB: read rows (SKIP LOCKED)
+    J->>ES: bulk create, _id = event.id
+    ES-->>J: 201 / 409 / 400 final, 429 / 5xx retry
+    J->>DB: delete settled rows (every minute if no wake-up)
+```
+
 ## Screenshots to capture — M4
 
 | # | Screen | What it must show | State |
