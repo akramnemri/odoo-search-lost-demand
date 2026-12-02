@@ -118,8 +118,8 @@ def test_click_parameters_are_checked(sid: Any, pos: Any, expected: tuple[str, i
 
 def test_no_secret_or_no_session_means_no_events() -> None:
     assert events.hash_secret({}) == ""
-    assert events.hash_secret({events.HASH_SECRET: "short"}) == ""
-    assert events.hash_secret({events.HASH_SECRET: f" {SECRET} "}) == SECRET
+    assert events.hash_secret({events.HASH_SECRET: "short"}) == ""  # pragma: allowlist secret
+    assert events.hash_secret({events.HASH_SECRET: f" {SECRET} "}) == SECRET  # pragma: allowlist secret
     assert request_origin({}, KEY, "", "session") is None
     assert request_origin({}, KEY, SECRET, "") is None
 
