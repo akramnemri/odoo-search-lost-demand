@@ -484,7 +484,9 @@ Updated: 2026-12-02 by agent session 12 — Task 4.1 merged (PR #42, 733ff0a); T
   real Elasticsearch stopped for 2 minutes (D5). No option met every limit fixed before measuring; D missed one
   (4 workers, added search time, upper end 10.19 ms against 10 ms). **The supervisor chose D** ("1, choose D"):
   ADR-008 Accepted, `01` §9 updated. Conclusion: `docs/report/notes/spike-4.2-event-pipeline.md` (observations, not
-  report figures); spike code `spike/event-pipeline`; raw lines `local/spike42/` (not in git)
+  report figures); spike code `spike/event-pipeline`; raw lines `local/spike42/` (not in git). Checks 2026-12-02 on
+  the docs branch: lint passed, 681 tools tests, 52 event tests, 85 module tests (`--es`), compose config, doctor
+  58 OK, 0 WARN, 0 FAIL, 1 SKIP
 
 ## Latest results
 - **Starting synonym list with tiers** (runs `ndcg-dev-direct-20261128T204514Z`, `ndcg-dev-typo-direct-20261128T204555Z`
