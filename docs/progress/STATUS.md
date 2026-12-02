@@ -1,14 +1,14 @@
 # STATUS
 
-Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual test passed, waiting for "merge"
+Updated: 2026-12-02 by agent session 12 — Task 4.1 merged (PR #42, 733ff0a); Task 4.2 [SPIKE] in progress
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.1 — event data stream as code** — state: **manual test passed, waiting for "merge" after CI** (plan accepted 2026-12-01, "Go, A and B")
-- Branch / PR: `feat/event-stream` (from `develop` fc7da99), PR to `develop` opened 2026-12-01
+- Task: **4.2 — [SPIKE] event pipeline design** — state: in progress (plan accepted 2026-12-01, "Go + D5")
+- Task 4.1 merged 2026-12-01: PR #42, squash commit 733ff0a on `develop`, 6 checks green
 - The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
   2026-12-01)
 - Merged branches still present (never deleted without the supervisor): local `develop`, `docs/m3-checkpoint`,
@@ -80,7 +80,8 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual 
   above — **the baseline every campaign restores**, protocol §8); `before-2-4a` (2026-11-14, 19.8 MB: module
   19.0.0.1.0, no catalog); `baseline-empty` (2026-11-06, 6.9 MB: 1 product, module not installed);
   `after-1-2a-manual-test` (2026-11-06, older: its integration user cannot create products)
-- Module `website_sale_lost_demand` **19.0.0.5.0** in `shop` (Task 3.3 branch, upgraded 2026-11-20 after
+- Module `website_sale_lost_demand` **19.0.0.6.0** in `shop` (checked in the database 2026-12-02). Before it,
+  19.0.0.5.0 (Task 3.3 branch, upgraded 2026-11-20 after
   `uv run shop env init` added `LOAD_TEST_KEY` to `.env` and `docker compose up -d odoo` recreated the container
   so it reads `LOST_DEMAND_LOAD_TEST_KEY`; then `docker compose restart odoo`). 19.0.0.4.0 (upgraded 2026-11-20 with `odoo module upgrade`, 10 s,
   then `docker compose restart odoo`; 19.0.0.3.0 earlier that day, 19.0.0.2.0 since 2026-11-14). The upgrade logs
@@ -460,7 +461,7 @@ Updated: 2026-12-01 by agent session 11 — M3 released; Task 4.1 built, manual 
   `results/summary/ndcg-dev-both.md`, run `ndcg-dev-both-20261128T225048Z`): `es_tuned` 0.5320. The test set has never
   been used
 
-- 4.1 — built 2026-12-01 (branch `feat/event-stream`): `elastic/events/` (ILM policy, ingest pipeline, index template),
+- 4.1 — merged 2026-12-01 (PR #42, squash 733ff0a; branch `feat/event-stream`): `elastic/events/` (ILM policy, ingest pipeline, index template),
   applied by `es-setup`, which creates the stream when missing; roles tightened (read and add only on `shop-events`;
   `shop_tools` may create and delete `shop-events-test-*`); pipeline refuses missing required fields, unknown values
   and `_id` ≠ `event.id` (ADR-009); `uv run shop test events` (also a step of the CI `module` job), `shop events
