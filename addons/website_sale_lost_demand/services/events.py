@@ -1,7 +1,9 @@
-"""Shop events: build `search`, `click` and `product_view` events (Task 4.3, FR6).
+"""Shop events: build `search`, `click` and `product_view` events (Task 4.3, FR6), `add_to_cart`,
+`remove_from_cart` and `purchase` events (Task 4.4).
 
-Pure Python, no `odoo` import: the controllers (controllers/main.py) gather the values of a shop page and call
-these builders; models/event_outbox.py stores the result. Schema: docs/ai/04_DATA_SEARCH_EVALUATION.md §7,
+Pure Python, no `odoo` import: the controllers (controllers/main.py, controllers/cart.py) and the order
+confirmation (models/sale_order.py) gather the values and call these builders; models/event_outbox.py stores
+the result. Schema: docs/ai/04_DATA_SEARCH_EVALUATION.md §7,
 checked again by Elasticsearch (strict mapping, pipeline `shop-events-ingest`, ADR-009). Fields required for
 one event type only are checked here, where the event is built.
 
@@ -18,10 +20,11 @@ import re
 import unicodedata
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
+from .product_index import ProductValues
 from .shop_search import KEY_HEADER, _same_secret
 
 HASH_SECRET = "LOST_DEMAND_EVENT_HASH_SECRET"  # pragma: allowlist secret (a variable name)
@@ -43,6 +46,10 @@ _RUN_ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")
 
 # Click parameters on result links: `sid` = the search's UUID, `pos` = 1-based position across pages.
 MAX_POSITION = 10_000
+
+# Cart events: the direction is the event type, `cart.quantity` the size of the change (always > 0).
+ADD_TO_CART = "add_to_cart"
+REMOVE_FROM_CART = "remove_from_cart"
 
 # Email: something@domain.tld. Phone: 7 to 15 digits, maybe a leading +, with spaces, dots, dashes or
 # brackets between them. Long plain numbers (13-digit barcodes) are masked too: privacy before detail.
@@ -174,6 +181,25 @@ class ProductFacts:
     in_stock: bool | None = None
 
 
+def product_facts(values: ProductValues, category: str | None = None) -> ProductFacts:
+    """What an event says about a product, from the values the product index reads (one source for both).
+    `category`: the category of the page's URL when there is one, else the product's first public category.
+    A product that does not track stock is never sold out in the shop."""
+    first = values.categories[0][1] if values.categories else None
+    return ProductFacts(
+        template_id=values.template_id,
+        ref=values.ref,
+        category=category or first,
+        brand=values.brand,
+        price=values.price,
+        in_stock=values.free_qty > 0 or not values.is_storable,
+    )
+
+
+def with_category(facts: ProductFacts, category: str | None) -> ProductFacts:
+    return replace(facts, category=category) if category else facts
+
+
 def new_id() -> str:
     return str(uuid.uuid4())
 
@@ -265,4 +291,60 @@ def product_view_event(
     """A product page opened without search context."""
     event = _base(origin, "product_view", moment)
     event["product"] = _product(product)
+    return event
+
+
+# --- cart and purchase ---
+
+
+def cart_changes(before: Mapping[int, float], after: Mapping[int, float]) -> list[tuple[int, str, int]]:
+    """(product ID, event type, quantity) for each product whose quantity in the cart changed, by product ID.
+
+    `before` and `after` map a product (variant) ID to its quantity in the cart. A rise is an `add_to_cart`,
+    a fall a `remove_from_cart`; the quantity is the size of the change, rounded to a whole unit (the shop
+    sells whole units). A change that rounds to 0 is no event."""
+    changes = []
+    for product_id in sorted(set(before) | set(after)):
+        change = round(float(after.get(product_id, 0.0)) - float(before.get(product_id, 0.0)))
+        if change > 0:
+            changes.append((product_id, ADD_TO_CART, change))
+        elif change < 0:
+            changes.append((product_id, REMOVE_FROM_CART, -change))
+    return changes
+
+
+def cart_event(
+    origin: Origin,
+    *,
+    event_type: str,
+    quantity: int,
+    product: ProductFacts,
+    moment: datetime | None = None,
+) -> dict[str, Any]:
+    """A product added to or removed from the cart; `quantity` is the size of the change."""
+    if event_type not in (ADD_TO_CART, REMOVE_FROM_CART):
+        raise ValueError(f"not a cart event type: {event_type!r}")
+    if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
+        raise ValueError("a cart event needs a whole quantity above 0")
+    event = _base(origin, event_type, moment)
+    event["product"] = _product(product)
+    event["cart"] = {"quantity": quantity}
+    return event
+
+
+def purchase_event(
+    origin: Origin,
+    *,
+    order_ref: str,
+    line_amount: float,
+    product: ProductFacts,
+    moment: datetime | None = None,
+) -> dict[str, Any]:
+    """One line of a confirmed order. `order_ref` is the order reference only (no customer data);
+    `line_amount` the line total, rounded to the cent."""
+    if not isinstance(order_ref, str) or not order_ref.strip():
+        raise ValueError("a purchase event needs the order reference")
+    event = _base(origin, "purchase", moment)
+    event["product"] = _product(product)
+    event["order"] = {"id": order_ref.strip(), "line_amount": round(float(line_amount), 2)}
     return event

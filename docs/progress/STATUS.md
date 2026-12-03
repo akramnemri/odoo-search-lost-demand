@@ -1,18 +1,20 @@
 # STATUS
 
-Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); Task 4.3 PR #44 open, manual test passed, all 6 checks green
+Updated: 2026-12-03 by agent session 14 — Task 4.3 merged (PR #44, 943fa5d); Task 4.4 PR #45 open, manual test passed (agent, at the supervisor's request)
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.3 — Search and click events** — state: **done, PR #44 open to `develop`, manual test passed (run by
-  the agent at the supervisor's request), all 6 checks green: waiting for the supervisor's "merge"** (plan
-  approved 2026-12-02: "Go, fresh session"; accepted risks and the `eval` default confirmed the same day)
-- Branches: `feat/search-events` (Task 4.3, from `develop` 573210c). Still present, never deleted without the
-  supervisor: `chore/event-pipeline-decision` (Task 4.2 docs, merged as PR #43) and `spike/event-pipeline` (spike
+- Task: **4.4 — Cart and purchase events** — state: **done, PR #45 open to `develop`, manual test passed (run
+  by the agent at the supervisor's request, 2026-12-03): waiting for the 6 checks and the supervisor's "merge"** on `feat/cart-events` (from `develop` 943fa5d; plan approved 2026-12-03: "Go, fresh
+  session")
+- Branches still present, never deleted without the supervisor: `feat/search-events` (Task 4.3, merged as
+  PR #44), `chore/event-pipeline-decision` (Task 4.2 docs, merged as PR #43) and `spike/event-pipeline` (spike
   code, never merged), local and remote
+- Task 4.3 merged 2026-12-02: PR #44, squash commit 943fa5d on `develop`, 6 checks green, manual test passed
+  2026-12-02
 - Task 4.2 merged 2026-12-02: PR #43, squash commit 573210c on `develop`, 6 checks green
 - Task 4.1 merged 2026-12-01: PR #42, squash commit 733ff0a on `develop`, 6 checks green
 - The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
@@ -106,7 +108,8 @@ Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); T
   by the first rebuild. The probe runs and the manual test left 64 inventory moves in `shop` on 2026-11-20
   (each stock change undone by a second adjustment); every price and quantity is back to its value
 - `.env` has `EVENT_HASH_SECRET` since 2026-12-02 (`shop env init`, Task 4.3); the `odoo` container reads it
-  (recreated with `docker compose up -d odoo`); module **19.0.0.7.0** in `shop` (upgraded 2026-12-02, no warning)
+  (recreated with `docker compose up -d odoo`); module **19.0.0.8.0** in `shop` (upgraded 2026-12-03 from `feat/cart-events`, no warning: three columns
+  `lost_demand_*` on `sale_order`; 19.0.0.7.0 on 2026-12-02)
 - `shop-events` holds 11 events after the 4.3 manual test: the 2 samples (`probe`) and 9 `human` events of the
   agent's test browsing (6 searches, 2 clicks, 1 product view; 11 distinct IDs). Real events from now on
 - Event stream `shop-events` (Task 4.1, 2026-12-01): definition 1, ILM `shop-events-policy`, pipeline
@@ -604,7 +607,7 @@ Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); T
 - `.odoo-src/` layout `.odoo-src/odoo/...` and translations (`*.po`) excluded by default, `--with-translations` to
   include them (supervisor, 2026-10-29). Copy method: `tar` stream from `docker run --rm --network none`, not
   `docker create` + `docker cp` (no leftover container, exclusion at the source, symlinks skipped on Windows)
-- 4.3 — implemented 2026-12-02 on `feat/search-events`, PR to `develop`, waiting for the manual test. Module
+- 4.3 — implemented 2026-12-02 on `feat/search-events`, merged 2026-12-02 (PR #44, squash 943fa5d, 6 checks green). Module
   19.0.0.7.0: `services/events.py` (search/click/product_view builders, 04 §8.1 normalization copied from the
   tools with a test that both agree, email/phone masks before the 200-character cap, HMAC session hash of the
   first 42 characters of Odoo's session ID, traffic/run headers only with the load-test key: keyed without a
@@ -630,6 +633,25 @@ Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); T
   Observed: right after Odoo's restart every shop search fell back (`odoo_fallback`): Elasticsearch was cold
   (the shop query took 1,816 ms once, then 66–90 ms); once warm, `es_tuned_stock`, `took_ms` 61 — the known
   "slow return after a restart" issue, not this task. Doctor 57 OK, 1 WARN (free disk 48.4 GB), 0 FAIL
+- 4.4 — implemented 2026-12-03 on `feat/cart-events`, PR to `develop`, waiting for the manual test. Module
+  19.0.0.8.0: `controllers/cart.py` wraps `add_to_cart` (and so `quick_add`), `update_cart`, `clear_cart` and
+  `my_orders_reorder` (its own `Cart()` instance bypasses a subclass override): cart quantity per product
+  before and after `super()`, rise = `add_to_cart`, fall = `remove_from_cart`, `cart.quantity` = size of the
+  change; the session hash, traffic and run ID stored on the order (`sale.order.lost_demand_*`, administrators
+  only). `models/sale_order.py`: after `action_confirm()`'s `super()`, shop orders (`website_id`) log one
+  `purchase` per product line (no section, note, delivery or down-payment line), `order.id` = `name`,
+  `order.line_amount` = `price_total`; an order without a stored session hash logs none. Product facts shared
+  by click, cart and purchase events (`product_facts`, `_event_product_facts`). Checks: lint passed, 775 tools
+  tests, 55 event tests (`shop test events`), 130 module tests (`--es`, secret loaded; 21 new), compose
+  config, doctor 57 OK, 1 WARN (free disk 45.3 GB), 0 FAIL. Two earlier module runs each failed one *other*
+  timing test (index sync retry, a search timeout, the 2 s cluster status) while other suites or Docker
+  start-up loaded the laptop; the third run, alone, passed 130/130. **Manual test passed 2026-12-03** (agent,
+  built-in browser, guest; read-only queries as `shop_tools`): add 2 → `add_to_cart` 2; a second product →
+  `add_to_cart` 1; cart line 2 → 1 → `remove_from_cart` 1; no purchase event at the payment step; Demo payment
+  "Successful" → order S00005 (3 lines incl. a free delivery line) → exactly 2 `purchase` events, `order.id`
+  S00005, `line_amount` 36.99 and 40.99; all 5 events share `session.id` = the order's stored hash, `human`,
+  `_id` = `event.id`; delays 0.06–0.11 s (cart) and 1.2 s (purchase); outbox empty. Synthetic guest data
+  (example.com). Not captured: screenshots S4.5–S4.6 (checked by queries instead of Discover)
 - Odoo image: client set pinned and hash-locked (`--require-hashes`, wheels only, `--no-deps`) after two SonarCloud
   findings on PR #8 (docker:S8541, docker:S8544); `typing-extensions` 4.16.0 shadows Ubuntu's 4.10.0 in `/usr/local`
 - SonarCloud runs on PRs (added outside the agent, first seen on PR #8); not a required check. CI `uv` calls use
@@ -702,8 +724,10 @@ Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); T
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** say "merge" for PR #44 (Task 4.3; manual test passed, 6 checks green). Then Task 4.4 in its own
-  session. Accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
+- **Supervisor:** say "merge" for PR #45 (Task 4.4; manual test passed 2026-12-03) when the 6 checks are green. Not covered by tests
+  or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
+  changes by itself (cart page clean-up, abandoned-cart revival, login merge) are no events; purchase events
+  carry no quantity (the schema has none for them). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
   login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
   `eval`. Follow-ups noted: no "events waiting" line yet on the settings page or in the doctor; bots and
   crawlers count as `human`; screenshots S4.3–S4.4 not captured (checked by queries instead of Discover)

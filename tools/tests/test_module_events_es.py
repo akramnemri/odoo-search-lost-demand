@@ -1,4 +1,4 @@
-"""The module's events and sender on the running Elasticsearch (Task 4.3): `uv run shop test events`.
+"""The module's events and sender on the running Elasticsearch (Tasks 4.3-4.4): `uv run shop test events`.
 
 Marked `es`. The events are built by the module's own services (services/events.py) and sent by its own sender
 (services/event_sender.py), through a small adapter that speaks HTTP like the real client, as `shop_tools`, to
@@ -82,6 +82,10 @@ def module_events() -> list[dict[str, Any]]:
         fallback,
         shop_events.click_event(ORIGIN, search_id=search_id, position=3, product=FACTS),
         shop_events.product_view_event(ORIGIN, product=shop_events.ProductFacts(template_id=8)),
+        # Task 4.4
+        shop_events.cart_event(ORIGIN, event_type="add_to_cart", quantity=2, product=FACTS),
+        shop_events.cart_event(ORIGIN, event_type="remove_from_cart", quantity=1, product=FACTS),
+        shop_events.purchase_event(ORIGIN, order_ref="S00042", line_amount=39.98, product=FACTS),
     ]
 
 
@@ -95,7 +99,7 @@ def test_every_event_the_module_builds_is_accepted(tools: EsCall, stream: str) -
 
     outcome = send_events(HttpBulkClient(tools), built, stream)
 
-    assert (outcome.delivered, outcome.error_types) == ([0, 1, 2, 3], {})
+    assert (outcome.delivered, outcome.error_types) == (list(range(len(built))), {})
     hits = tools("POST", f"/{stream}/_search", {"size": 100}).body["hits"]["hits"]
     by_id = {hit["_id"]: hit["_source"] for hit in hits}
     for event in built:
@@ -116,8 +120,9 @@ def test_events_wait_while_elasticsearch_is_down_then_arrive_once(tools: EsCall,
     # A retry after a lost answer: the same events again are settled as duplicates, never stored twice.
     again = send_events(HttpBulkClient(tools), built, stream)
 
-    assert first.delivered == [0, 1, 2, 3]
-    assert (again.delivered, again.duplicates, again.settled) == ([], [0, 1, 2, 3], [0, 1, 2, 3])
+    every = list(range(len(built)))
+    assert first.delivered == every
+    assert (again.delivered, again.duplicates, again.settled) == ([], every, every)
     ids = [event["event"]["id"] for event in built]
     assert [i for i in stored_ids(tools, stream) if i in ids] == sorted(ids)
 

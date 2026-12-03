@@ -343,8 +343,8 @@ searches use their own worker pool (8 threads), separate from background jobs. D
 | `search` | Search override | `search.id`, raw query (masked, capped), normalized query, result count, page, filters, `took_ms`, engine |
 | `click` | Product page request carrying `sid` (search ID) and `pos` (position) parameters added to result links | `search.id`, product, position |
 | `product_view` | Product page without search context | product |
-| `add_to_cart` | Cart update override | product, quantity |
-| `purchase` | Order confirmation, inside the same transaction | order reference, product lines, amounts |
+| `add_to_cart`, `remove_from_cart` | Cart route overrides (add, quick add, update, clear, reorder): the cart's quantity per product before and after Odoo's change | product, size of the change (`cart.quantity` > 0) |
+| `purchase` | Order confirmation (`sale.order.action_confirm`), shop orders only, inside the same transaction | order reference, product, line total; one event per product line (no delivery, section or note line) |
 
 Rules:
 
@@ -374,6 +374,13 @@ Rules:
 - Click links (Task 4.3): `sid` must be a lowercase UUID as the shop writes it and `pos` an integer 1–10,000;
   anything else makes the page a `product_view`. `sid` is not checked against a stored search (a forged link
   makes a fake click: accepted). Each search page viewed is its own `search` event with its own `search.id`.
+- Cart and purchase (Task 4.4): a shop order can be confirmed without a shopper's request (the payment
+  post-processing job), so each cart route stores the request's session hash, traffic and run ID on the order
+  (`sale.order.lost_demand_*`, administrators only) and the purchase events take them from there: a purchase
+  has the session of the cart's last change. An order without them (events off, or a cart older than 4.4)
+  logs no purchase. Lines Odoo changes by itself (inactive products removed on the cart page, abandoned cart
+  revival, carts merged at login) are no cart events. `product.in_stock` of a purchase is read after the
+  confirmation (its stock may already be reserved).
 - If Elasticsearch is down, events wait in the outbox; rows older than a configurable retention (default 24 h,
   `ir.config_parameter` `website_sale_lost_demand.event_retention_hours`) are dropped
   with a logged counter so the database cannot grow without limit.

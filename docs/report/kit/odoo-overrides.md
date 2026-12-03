@@ -271,3 +271,23 @@ to Elasticsearch" (`data/ir_cron_data.xml`, every minute + woken). The write pat
 (`cr.savepoint(flush=False)`), `SET LOCAL lock_timeout`, and `cr.execute(..., log_exceptions=False)` so a failed
 insert is never logged with its payload; the wake-up uses `cr.postcommit`, `Registry(db).cursor()` and
 `ir.cron._trigger()` (`base/models/ir_cron.py:735`), as decided in Task 4.2.
+
+## Task 4.4 — cart and purchase events (FR6)
+
+Module 19.0.0.8.0. Read in Odoo 19.0 (`.odoo-src/odoo/addons`) before overriding:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `website_sale/controllers/cart.py:75`, `Cart.add_to_cart()` (`/shop/cart/add`) | creates the cart if needed (`website._create_cart()`), adds the product and its linked products (optional products, combo items) with `sale.order._cart_add()` (`website_sale/models/sale_order.py:347`), which updates an existing line or lowers the quantity (stock) | cart quantity per product read before and after `super()`; each rise → `add_to_cart`, each fall → `remove_from_cart`, `cart.quantity` = size of the change; the request's session hash, traffic and run ID written on the order |
+| `website_sale/controllers/cart.py:277`, `Cart.quick_add()` | calls `self.add_to_cart()` | not overridden: goes through our `add_to_cart` |
+| `website_sale/controllers/cart.py:336`, `Cart.update_cart()` (`/shop/cart/update`) | sets one line's quantity (`_cart_update_line_quantity()`, `sale_order.py:455`); 0 or less deletes the line | same before/after comparison |
+| `website_sale/controllers/cart.py:487`, `Cart.clear_cart()` (`/shop/cart/clear`) | deletes every line | same: one `remove_from_cart` per product |
+| `website_sale/controllers/reorder.py:18`, `CustomerPortal.my_orders_reorder()` | adds a past order's lines through its own `Cart()` instance (l.39): the **base** class, so our `add_to_cart` does not run | wrapped the same way, so re-order adds are counted once |
+| `sale/models/sale_order.py:1168`, `SaleOrder.action_confirm()` (via `website_sale/models/sale_order.py:249`, which assigns the salesperson of website orders) | checks, `state = 'sale'`, `_action_confirm()` (stock pickings), lock, email | after `super()` returned, for orders with `website_id`: one `purchase` event per line with a product, not `display_type`, not `is_delivery` (`delivery/models/sale_order_line.py:9`), not `is_downpayment`; `order.id` = `name`, `order.line_amount` = `price_total` rounded to the currency |
+| `sale/models/payment_transaction.py:108`, `_check_amount_and_confirm_order()` | confirms the order when the paid amount is reached, from `_post_process()`: in `/payment/status/poll` or in the post-processing job | read only: why the session is stored on the order (no shopper request at confirmation time) |
+| `odoo/sql_db.py:137`, `_FlushingSavepoint.rollback` → `BaseCursor.clear()` (l.189) | a rolled-back savepoint or transaction also clears the pre-commit callbacks | read only: a failed confirmation leaves no event queued; ours are queued only after `super()` returned anyway |
+
+New fields on `sale.order` (`lost_demand_session_id`, `lost_demand_traffic`, `lost_demand_run_id`; `copy=False`,
+group `base.group_system`): a module upgrade only adds three columns. New method on `sale.order.line`:
+`_lost_demand_sells_product()`. `lost_demand.product.index._event_product_facts()` gives the same product facts to
+click, cart and purchase events (services/events.py `product_facts`).

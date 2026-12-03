@@ -270,9 +270,9 @@ converted (`coerce: false`). Fields required for one event type only are checked
 | `product.brand` | keyword | no | |
 | `product.price` | scaled_float | no | |
 | `product.in_stock` | boolean | no | Stock state at event time |
-| `cart.quantity` | integer | cart events | |
+| `cart.quantity` | integer | cart events | Size of the change, always > 0; the direction is `event.type` (Task 4.4) |
 | `order.id` | keyword | purchase | Order reference only (no customer data); **one purchase event per order line** |
-| `order.line_amount` | scaled_float | purchase | |
+| `order.line_amount` | scaled_float | purchase | Line total (`price_total`), rounded to the cent (Task 4.4) |
 
 **REES46 → canonical mapping**
 

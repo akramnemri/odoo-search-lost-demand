@@ -25,6 +25,7 @@ from services.events import (
     request_origin,
     stored_query,
 )
+from services.product_index import ProductValues
 from shoptools.data import normalize as tools_normalize
 
 KEY = "load-test-key-0123456789"  # pragma: allowlist secret
@@ -221,6 +222,111 @@ def test_click_and_product_view_events() -> None:
     assert view["product"] == {"id": "8"}
     assert "search" not in view
     assert click["event"]["id"] != view["event"]["id"]
+
+
+# --- cart and purchase (Task 4.4) ---
+
+
+def test_cart_changes_compare_quantities_per_product() -> None:
+    before = {1: 2.0, 2: 1.0, 3: 4.0, 4: 1.0}
+    after = {1: 5.0, 3: 1.0, 4: 1.0, 5: 1.0}
+    assert events.cart_changes(before, after) == [
+        (1, "add_to_cart", 3),
+        (2, "remove_from_cart", 1),
+        (3, "remove_from_cart", 3),
+        (5, "add_to_cart", 1),
+    ]
+
+
+def test_cart_changes_of_nothing_or_less_than_a_unit_are_none() -> None:
+    assert events.cart_changes({}, {}) == []
+    assert events.cart_changes({1: 2.0}, {1: 2.0}) == []
+    assert events.cart_changes({1: 2.0}, {1: 2.4}) == []  # rounds to 0
+    assert events.cart_changes({}, {1: 0.6}) == [(1, "add_to_cart", 1)]
+
+
+def test_cart_events() -> None:
+    added = events.cart_event(
+        ORIGIN, event_type="add_to_cart", quantity=2, product=ProductFacts(7), moment=MOMENT
+    )
+    removed = events.cart_event(
+        Origin("b" * 64, traffic="virtual", run_id="run-1"),
+        event_type="remove_from_cart",
+        quantity=1,
+        product=ProductFacts(8),
+    )
+    assert added == {
+        "@timestamp": "2026-12-02T10:30:00.123Z",
+        "event": {"id": added["event"]["id"], "type": "add_to_cart"},
+        "source": "shop",
+        "traffic": "human",
+        "session": {"id": "a" * 64},
+        "product": {"id": "7"},
+        "cart": {"quantity": 2},
+    }
+    assert removed["event"]["type"] == "remove_from_cart"
+    assert (removed["traffic"], removed["labels"]) == ("virtual", {"run_id": "run-1"})
+    assert removed["cart"] == {"quantity": 1}
+
+
+@pytest.mark.parametrize(
+    ("event_type", "quantity"),
+    [
+        ("purchase", 1),
+        ("click", 1),
+        ("add_to_cart", 0),
+        ("add_to_cart", -1),
+        ("add_to_cart", 1.5),
+        ("add_to_cart", True),
+    ],
+)
+def test_a_cart_event_needs_a_cart_type_and_a_positive_whole_quantity(event_type: str, quantity: Any) -> None:
+    with pytest.raises(ValueError):
+        events.cart_event(ORIGIN, event_type=event_type, quantity=quantity, product=ProductFacts(7))
+
+
+def test_purchase_event() -> None:
+    facts = ProductFacts(template_id=7, ref="B00X", category="Shoes", price=19.99, in_stock=True)
+    event = events.purchase_event(
+        ORIGIN, order_ref="S00012", line_amount=39.98000001, product=facts, moment=MOMENT
+    )
+    assert event["event"]["type"] == "purchase"
+    assert event["order"] == {"id": "S00012", "line_amount": 39.98}
+    assert event["product"] == {
+        "id": "7",
+        "ref": "B00X",
+        "category": "Shoes",
+        "price": 19.99,
+        "in_stock": True,
+    }
+    assert "cart" not in event and "search" not in event
+
+
+@pytest.mark.parametrize("order_ref", ["", "   ", None])
+def test_a_purchase_event_needs_the_order_reference(order_ref: Any) -> None:
+    with pytest.raises(ValueError):
+        events.purchase_event(ORIGIN, order_ref=order_ref, line_amount=1.0, product=ProductFacts(7))
+
+
+def test_product_facts_come_from_the_index_values() -> None:
+    values = ProductValues(
+        template_id=7,
+        name="Teapot",
+        ref="B00X",
+        brand="Acme",
+        categories=[(3, "Kitchen"), (9, "Gifts")],
+        price=12.5,
+        free_qty=0.0,
+        is_storable=True,
+    )
+    facts = events.product_facts(values)
+    assert facts == ProductFacts(7, ref="B00X", category="Kitchen", brand="Acme", price=12.5, in_stock=False)
+    assert events.product_facts(values, "Gifts").category == "Gifts"
+    assert events.with_category(facts, "Gifts").category == "Gifts"
+    assert events.with_category(facts, None) == facts
+    # A product that does not track stock is never sold out; no category: none.
+    loose = events.product_facts(ProductValues(template_id=8, name="Gift card", is_storable=False))
+    assert (loose.in_stock, loose.category) == (True, None)
 
 
 # --- the sender ---

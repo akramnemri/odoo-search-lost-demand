@@ -28,6 +28,7 @@ from odoo.tools import SQL, split_every
 
 from ..services.config import ConfigError
 from ..services.es_client import describe_error
+from ..services.events import product_facts
 from ..services.product_index import (
     PRODUCTS,
     IndexNames,
@@ -105,6 +106,13 @@ class LostDemandProductIndex(models.AbstractModel):
             )
             for template in templates
         ]
+
+    @api.model
+    def _event_product_facts(self, templates):
+        """{template ID: ProductFacts} for shop events (Tasks 4.3-4.4): the facts the index sends, so an event
+        and the index describe a product alike. Callers pass templates read with sudo: an event describes the
+        product as the shop knows it (stock, brand), not what the visitor may read."""
+        return {values.template_id: product_facts(values) for values in self._product_values(templates)}
 
     @api.model
     def _batches(self, template_ids):
