@@ -173,3 +173,13 @@ Found while building and testing:
 | Re-ordering a past order would add products without our cart override | `my_orders_reorder` builds its own `Cart()` (the base class), so a subclass override never runs there | the reorder route is wrapped with the same before/after comparison | an override covers only the calls that go through the class hierarchy: look for direct instantiations |
 | The confirmation of a paid order may run with no shopper request | the payment post-processing job confirms it (`_check_amount_and_confirm_order`) | the cart routes store the session hash, traffic and run ID on the order | find every caller of the method you hook before deciding where a value comes from |
 | Counting what the shopper asked for would be wrong | Odoo lowers quantities for stock, adds combo items and linked products, merges lines | compare the cart before and after Odoo's change | log what happened, not what was asked |
+
+## M4 — Task 4.5 (Kibana dashboards)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| A clean Kibana would refuse the dashboards (`missing_references`) | files were imported by name, `dashboards.ndjson` before `data-views.ndjson` | `shop kibana import` sends the data views first (test) | a saved-objects import checks references per file against what Kibana already has |
+| Rate lines showed 0 % where nothing happened | empty date buckets and counts "0 instead of empty" made 0/0 draw as 0 | ratio panels skip empty intervals; helper counts are empty-as-null | a missing value and a zero are different facts: do not draw one as the other |
+| Driving Lens by clicks in the narrow browser pane was very slow (drag and drop did not work) | the pane is small; Lens relies on drag and drop | one panel built by hand to learn Kibana 9.5's saved format, the rest written as saved objects, imported, checked in the UI, then exported by Kibana | the committed file is Kibana's own export; check every dashboard in the UI, not only the import result |
+| The browser kept showing the old dashboard after a re-import | Kibana keeps unsaved dashboard edits in the browser session | cleared that session state | when checking a re-import, reload without cached edits |
+| Ordered funnel not possible in Lens | Lens counts unique sessions per filter, with no sequence | funnel = unique sessions that did each step in the time range, order not checked (supervisor approved the plan) | say what a number means on the panel itself |

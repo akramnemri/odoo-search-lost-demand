@@ -347,6 +347,10 @@ Default filter on dashboards 1–6: `source: shop and not traffic: (eval or prob
 | 6 | Search performance | `took_ms` p50/p95 over time; engine split (fallback rate) |
 | 7 | Volume (REES46) | Events per hour by type; top categories; total stored events (filter `source: rees46`) |
 
+Dashboards 1–6 are in `kibana/dashboards.ndjson` (Task 4.5). The funnel (2) counts, per step, the unique sessions that
+did that step in the time range; the order of the steps is not checked (Lens has no ordered funnel). Rates over time
+(zero-result share, fallback rate) skip intervals without searches.
+
 ## 11. Evaluation protocol (spec section 11)
 
 The approved, binding protocol is `docs/evaluation/protocol.md` (v1, 2026-11-14, tag `protocol-v1`); this section is

@@ -52,7 +52,7 @@ PLANNED_COMMANDS: dict[str, tuple[str, str]] = {
     "probe": ("measure freshness of product changes (events in M4)", "3.2"),
     "eval": ("run evaluation campaigns (baseline search, NDCG; later detection, speed)", "2.5"),
     "events": ("send a sample event to the event stream", "4.1"),
-    "kibana": ("import Kibana data views (dashboards in Task 4.5)", "4.1"),
+    "kibana": ("import Kibana data views and dashboards", "4.1"),
     "shoppers": ("run Locust virtual shoppers", "5.3"),
     "scenario": ("run scripted end-to-end scenarios", "6.4"),
     "replay": ("replay REES46 events into Elasticsearch", "7.3"),
@@ -486,8 +486,11 @@ def _run_events(namespace: argparse.Namespace) -> int:
 
 def _add_kibana_arguments(parser: argparse.ArgumentParser) -> None:
     actions = parser.add_subparsers(dest="kibana_action", metavar=ACTION_METAVAR, required=True)
-    actions.add_parser(
+    action = actions.add_parser(
         "import", help="import every kibana/*.ndjson; objects with the same id in Kibana are replaced"
+    )
+    action.add_argument(
+        "--space", help="existing Kibana space id to import into (default: the default space)"
     )
 
 
@@ -495,7 +498,7 @@ def _run_kibana(namespace: argparse.Namespace) -> int:
     repo_root = _repo_root("kibana")
     if repo_root is None:
         return 1
-    return kibana.run_import(repo_root)
+    return kibana.run_import(repo_root, space=namespace.space)
 
 
 # command -> (function adding its arguments, function running it)

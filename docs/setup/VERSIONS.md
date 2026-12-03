@@ -86,4 +86,6 @@ Every "Used" feature is checked again on the running cluster (`GET _license` = b
 | Learning to Rank, Query Rules, DiskBBQ, rank vectors | — | **Enterprise** | **Not used** |
 | ELSER, inference with Elastic models, ML anomaly detection | — | Paid (not in Basic) | **Not used** |
 | Kibana saved objects import API (`POST /api/saved_objects/_import`), data views API | FR7 | Kibana REST API, not listed in the PDF pages read | Used — answered on the basic cluster 2026-12-01 as the personal user (`editor`) (Task 4.1) |
-| Kibana dashboards, Lens, Discover | FR7 | Free (pack starting point; the PDF pages read did not cover the Kibana rows) | Used — confirm on the running Kibana (Task 4.5) |
+| Kibana dashboards, Lens, Discover | FR7 | Free (pack starting point; the PDF pages read did not cover the Kibana rows) | Used — dashboards 1–6 work on the basic cluster (`GET _license` = basic), 2026-12-03 (Task 4.5) |
+| Lens formulas, column filters (KQL), reduced time range, percentiles, unique count; saved Discover session as a dashboard panel | FR7 | Not marked as a subscription feature on the running Kibana (no upgrade prompt); the PDF pages read did not cover them | Used — worked on the basic cluster 2026-12-03 as the personal user (`editor`) (Task 4.5) |
+| Kibana Spaces (saved-objects import with `/s/<space>/`) | FR7 test | Not marked as a subscription feature on the running Kibana | Used for the clean import test only (space `import-check`, created by the supervisor, Task 4.5) |
