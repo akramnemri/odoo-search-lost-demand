@@ -1,18 +1,19 @@
 # STATUS
 
-Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); Task 4.3 PR #44 open, manual test passed, all 6 checks green
+Updated: 2026-12-03 by agent session 14 — Task 4.3 merged (PR #44, 943fa5d); Task 4.4 started on `feat/cart-events`
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.3 — Search and click events** — state: **done, PR #44 open to `develop`, manual test passed (run by
-  the agent at the supervisor's request), all 6 checks green: waiting for the supervisor's "merge"** (plan
-  approved 2026-12-02: "Go, fresh session"; accepted risks and the `eval` default confirmed the same day)
-- Branches: `feat/search-events` (Task 4.3, from `develop` 573210c). Still present, never deleted without the
-  supervisor: `chore/event-pipeline-decision` (Task 4.2 docs, merged as PR #43) and `spike/event-pipeline` (spike
+- Task: **4.4 — Cart and purchase events** — state: **in progress** on `feat/cart-events` (from `develop`
+  943fa5d; plan approved 2026-12-03: "Go, fresh session")
+- Branches still present, never deleted without the supervisor: `feat/search-events` (Task 4.3, merged as
+  PR #44), `chore/event-pipeline-decision` (Task 4.2 docs, merged as PR #43) and `spike/event-pipeline` (spike
   code, never merged), local and remote
+- Task 4.3 merged 2026-12-02: PR #44, squash commit 943fa5d on `develop`, 6 checks green, manual test passed
+  2026-12-02
 - Task 4.2 merged 2026-12-02: PR #43, squash commit 573210c on `develop`, 6 checks green
 - Task 4.1 merged 2026-12-01: PR #42, squash commit 733ff0a on `develop`, 6 checks green
 - The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
@@ -604,7 +605,7 @@ Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); T
 - `.odoo-src/` layout `.odoo-src/odoo/...` and translations (`*.po`) excluded by default, `--with-translations` to
   include them (supervisor, 2026-10-29). Copy method: `tar` stream from `docker run --rm --network none`, not
   `docker create` + `docker cp` (no leftover container, exclusion at the source, symlinks skipped on Windows)
-- 4.3 — implemented 2026-12-02 on `feat/search-events`, PR to `develop`, waiting for the manual test. Module
+- 4.3 — implemented 2026-12-02 on `feat/search-events`, merged 2026-12-02 (PR #44, squash 943fa5d, 6 checks green). Module
   19.0.0.7.0: `services/events.py` (search/click/product_view builders, 04 §8.1 normalization copied from the
   tools with a test that both agree, email/phone masks before the 200-character cap, HMAC session hash of the
   first 42 characters of Odoo's session ID, traffic/run headers only with the load-test key: keyed without a
@@ -702,8 +703,7 @@ Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); T
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** say "merge" for PR #44 (Task 4.3; manual test passed, 6 checks green). Then Task 4.4 in its own
-  session. Accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
+- Task 4.4 in progress (`feat/cart-events`). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
   login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
   `eval`. Follow-ups noted: no "events waiting" line yet on the settings page or in the doctor; bots and
   crawlers count as `human`; screenshots S4.3–S4.4 not captured (checked by queries instead of Discover)
