@@ -13,5 +13,17 @@
             <field name="interval_type">minutes</field>
             <field name="active" eval="True"/>
         </record>
+        <!-- Task 4.3: sends shop events (lost_demand.event.outbox) to the shop-events data stream. Woken by a
+             thread of each Odoo process after a request wrote events (models/event_outbox.py, ADR-008); this
+             interval is the safety net (retries, catch-up after an outage, the 24 h retention). -->
+        <record id="ir_cron_event_flush" model="ir.cron">
+            <field name="name">Lost-demand search: send shop events to Elasticsearch</field>
+            <field name="model_id" ref="model_lost_demand_event_outbox"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_send_events()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">minutes</field>
+            <field name="active" eval="True"/>
+        </record>
     </data>
 </odoo>

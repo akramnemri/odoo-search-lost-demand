@@ -20,9 +20,10 @@ from .fake_es import FakeEsError, FakeSearchClient
 KEY = "test-load-test-key-0123456789"  # pragma: allowlist secret
 WORD = "zqxlamp"  # a word no other product of the test database contains
 # A product link is /shop/<product>, or /shop/<category>/<product> on a category page
-# (website_sale/models/product_template.py:1117, `_get_product_url`).
+# (website_sale/models/product_template.py:1117, `_get_product_url`); since Task 4.3 a search result link ends
+# with `?sid=<uuid>&pos=<n>` when events are on.
 _PRODUCT = re.compile(
-    r'href="/shop/(?!category/|cart|checkout|wishlist|page/)(?:[a-z0-9-]+/)?[a-z0-9-]*?-(\d+)"'
+    r'href="/shop/(?!category/|cart|checkout|wishlist|page/)(?:[a-z0-9-]+/)?[a-z0-9-]*?-(\d+)(?:\?[^"#]*)?"'
 )
 _GRID = 'id="o_wsale_products_grid"'
 _COUNT = re.compile(

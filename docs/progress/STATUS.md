@@ -1,16 +1,19 @@
 # STATUS
 
-Updated: 2026-12-02 by agent session 12 — Task 4.1 merged (PR #42, 733ff0a); Task 4.2 [SPIKE] done, decision D, docs PR open
+Updated: 2026-12-02 by agent session 13 — Task 4.2 merged (PR #43, 573210c); Task 4.3 PR #44 open, manual test passed, all 6 checks green
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.2 — [SPIKE] event pipeline design** — state: **done, waiting for the supervisor's review and "merge" of
-  the docs PR** (plan accepted 2026-12-01, "Go + D5"; decision D by the supervisor 2026-12-02)
-- Branches: `spike/event-pipeline` (spike code, pushed, never merged); `chore/event-pipeline-decision` (docs, PR to
-  `develop`)
+- Task: **4.3 — Search and click events** — state: **done, PR #44 open to `develop`, manual test passed (run by
+  the agent at the supervisor's request), all 6 checks green: waiting for the supervisor's "merge"** (plan
+  approved 2026-12-02: "Go, fresh session"; accepted risks and the `eval` default confirmed the same day)
+- Branches: `feat/search-events` (Task 4.3, from `develop` 573210c). Still present, never deleted without the
+  supervisor: `chore/event-pipeline-decision` (Task 4.2 docs, merged as PR #43) and `spike/event-pipeline` (spike
+  code, never merged), local and remote
+- Task 4.2 merged 2026-12-02: PR #43, squash commit 573210c on `develop`, 6 checks green
 - Task 4.1 merged 2026-12-01: PR #42, squash commit 733ff0a on `develop`, 6 checks green
 - The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
   2026-12-01)
@@ -102,6 +105,10 @@ Updated: 2026-12-02 by agent session 12 — Task 4.1 merged (PR #42, 733ff0a); T
   v2 14 s, v3 21 s (CLI), v4 28 s (Settings button), v5 17 s (CLI). Synonyms set `shop-synonyms`: created empty
   by the first rebuild. The probe runs and the manual test left 64 inventory moves in `shop` on 2026-11-20
   (each stock change undone by a second adjustment); every price and quantity is back to its value
+- `.env` has `EVENT_HASH_SECRET` since 2026-12-02 (`shop env init`, Task 4.3); the `odoo` container reads it
+  (recreated with `docker compose up -d odoo`); module **19.0.0.7.0** in `shop` (upgraded 2026-12-02, no warning)
+- `shop-events` holds 11 events after the 4.3 manual test: the 2 samples (`probe`) and 9 `human` events of the
+  agent's test browsing (6 searches, 2 clicks, 1 product view; 11 distinct IDs). Real events from now on
 - Event stream `shop-events` (Task 4.1, 2026-12-01): definition 1, ILM `shop-events-policy`, pipeline
   `shop-events-ingest`; 2 sample events (`traffic = probe`); Kibana data view "Shop events" imported. Still 2 events
   after the Task 4.2 spike (checked 2026-12-02); its test stream `shop-events-test-spike42-main` was deleted, its
@@ -597,6 +604,32 @@ Updated: 2026-12-02 by agent session 12 — Task 4.1 merged (PR #42, 733ff0a); T
 - `.odoo-src/` layout `.odoo-src/odoo/...` and translations (`*.po`) excluded by default, `--with-translations` to
   include them (supervisor, 2026-10-29). Copy method: `tar` stream from `docker run --rm --network none`, not
   `docker create` + `docker cp` (no leftover container, exclusion at the source, symlinks skipped on Windows)
+- 4.3 — implemented 2026-12-02 on `feat/search-events`, PR to `develop`, waiting for the manual test. Module
+  19.0.0.7.0: `services/events.py` (search/click/product_view builders, 04 §8.1 normalization copied from the
+  tools with a test that both agree, email/phone masks before the 200-character cap, HMAC session hash of the
+  first 42 characters of Odoo's session ID, traffic/run headers only with the load-test key: keyed without a
+  traffic header = `eval`), `services/event_sender.py` (bulk `create`, 201/409/400 final, other statuses
+  retried, only the error type logged), `models/event_outbox.py` (`lost_demand.event.outbox`, pre-commit write
+  in a savepoint with a 200 ms lock timeout, `Waker` thread per process, job every minute + woken, 24 h
+  retention as `ir.config_parameter`, `serves_the_shop`), `shop`/`product` overrides and the `product_href`
+  template (`sid`, `pos`). Fixed during the task: the job compared PostgreSQL's time with Python's (seconds only)
+  and skipped rows of the same second (found by the first module run, 5 failures). Not as planned: the "down,
+  then delivered" check against the real cluster runs from the host (`shop test events`, `shop_tools`, test
+  stream): `odoo_app` cannot write to test streams; the Odoo tests use a fake stream. Checks: lint passed,
+  760 tools tests, 55 event tests, 109 module tests (`--es`), compose config, doctor 56 OK, 2 WARN (free disk
+  49.8 GB; module 19.0.0.6.0 in `shop`), 0 FAIL. **CI's first run failed** (lint: detect-secrets on a test
+  line; module: 13 shop-search tests): CI's container has the secret, so result links end in `?sid=&pos=`,
+  and the tests' link pattern (and the **evaluation page parser** of `baseline_search.py`, used by NDCG's
+  page mode) found no product. Locally the container had no secret yet. Both patterns fixed, parser test
+  added (e537638); then 6 checks green, 761 tools tests, 109 module tests with the secret loaded.
+  **Manual test passed 2026-12-02** (agent, built-in browser + read-only queries as `shop_tools`): result links
+  carry `sid` and `pos` (1–21 on page 1, 22–36 on page 2); `search` and `click` share `search.id` and
+  session; page 2 and position 24 recorded; an email and phone typed in a search stored as `<email>`,
+  `<phone>` (no event holds the raw text); invalid `sid`/`pos` gave a `product_view`; `_id` = `event.id`;
+  delays 0.1–0.7 s (one 26 s while the module tests created `shop_test` on the same Odoo); outbox empty.
+  Observed: right after Odoo's restart every shop search fell back (`odoo_fallback`): Elasticsearch was cold
+  (the shop query took 1,816 ms once, then 66–90 ms); once warm, `es_tuned_stock`, `took_ms` 61 — the known
+  "slow return after a restart" issue, not this task. Doctor 57 OK, 1 WARN (free disk 48.4 GB), 0 FAIL
 - Odoo image: client set pinned and hash-locked (`--require-hashes`, wheels only, `--no-deps`) after two SonarCloud
   findings on PR #8 (docker:S8541, docker:S8544); `typing-extensions` 4.16.0 shadows Ubuntu's 4.10.0 in `/usr/local`
 - SonarCloud runs on PRs (added outside the agent, first seen on PR #8); not a required check. CI `uv` calls use
@@ -669,10 +702,11 @@ Updated: 2026-12-02 by agent session 12 — Task 4.1 merged (PR #42, 733ff0a); T
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** review the Task 4.2 conclusion and the docs PR; say "merge" (or what to change). Then Task 4.3, in a
-  session of its own, builds option D (ADR-008): outbox row in the request (savepoint, never raises), a background
-  thread per process wakes the flush job, events only on read/write routes. Sender: treat 400 and 409 as final,
-  never log Elasticsearch's error text as it is, keep `serves_the_shop`; jobs short so events are not held back
+- **Supervisor:** say "merge" for PR #44 (Task 4.3; manual test passed, 6 checks green). Then Task 4.4 in its own
+  session. Accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
+  login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
+  `eval`. Follow-ups noted: no "events waiting" line yet on the settings page or in the doctor; bots and
+  crawlers count as `human`; screenshots S4.3–S4.4 not captured (checked by queries instead of Discover)
 - Known from 4.2: with both job workers busy, events wait up to about 40 s; the added page time with 4 workers is
   not proven under 10 ms (ADR-008, revisit)
 - Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,

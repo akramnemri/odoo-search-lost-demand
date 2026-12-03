@@ -179,3 +179,48 @@ class FakeSearchClient:
                 hit["fields"] = {"in_stock": [template_id not in self.sold_out]}
             hits.append(hit)
         return {"took": 3, "hits": {"hits": hits}}
+
+
+class FakeEventStream:
+    """The `shop-events` data stream for the event flush job (Task 4.3): stores events by `_id`, answers 409
+    for an `_id` already stored (op_type create), `refuse` (event ID -> status) for chosen events, and fails
+    every call when `down`. `admin_call` of FakeEsService hands it to the sender as the client."""
+
+    def __init__(self):
+        self.events = {}
+        self.refuse = {}
+        self.down = False
+        self.calls = []
+
+    def bulk(self, index, operations, require_data_stream=False):
+        if self.down:
+            raise FakeEsError("ConnectionError: connection refused")
+        assert require_data_stream, "events go to the data stream only"
+        self.calls.append(index)
+        items = []
+        pairs = iter(operations)
+        for action in pairs:
+            ((kind, meta),) = action.items()
+            assert kind == "create"
+            event = next(pairs)
+            event_id = meta["_id"]
+            assert event_id == event["event"]["id"]
+            status = self.refuse.get(event_id)
+            if status:
+                items.append(
+                    {
+                        "create": {
+                            "_id": event_id,
+                            "status": status,
+                            "error": {"type": "x", "reason": "secret"},
+                        }
+                    }
+                )
+            elif event_id in self.events:
+                items.append(
+                    {"create": {"_id": event_id, "status": 409, "error": {"type": "version_conflict"}}}
+                )
+            else:
+                self.events[event_id] = event
+                items.append({"create": {"_id": event_id, "status": 201}})
+        return {"errors": any(item["create"]["status"] != 201 for item in items), "items": items}

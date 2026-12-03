@@ -138,3 +138,5 @@ sequenceDiagram
 |---|---|---|---|
 | S4.1 | Kibana › Discover, data view "Shop events" | the sample event: `event.type: search`, `traffic: probe`, `@timestamp` and `event.ingested` | to capture (4.1 manual test) |
 | S4.2 | Terminal | `uv run shop test events`: 52 tests passed | to capture |
+| S4.3 | Shop search results, browser developer tools or the link's address | a result link ending in `?sid=<uuid>&pos=2` (Task 4.3) | to capture (4.3 manual test) |
+| S4.4 | Kibana › Discover, data view "Shop events" | a `search` and its `click` with the same `search.id`, `traffic: human`, the hashed `session.id` | to capture (4.3 manual test) |
