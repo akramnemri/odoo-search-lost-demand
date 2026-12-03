@@ -1,14 +1,14 @@
 # STATUS
 
-Updated: 2026-12-03 by agent session 14 — Task 4.3 merged (PR #44, 943fa5d); Task 4.4 implemented on `feat/cart-events`, PR open, waiting for the manual test
+Updated: 2026-12-03 by agent session 14 — Task 4.3 merged (PR #44, 943fa5d); Task 4.4 PR #45 open, manual test passed (agent, at the supervisor's request)
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.4 — Cart and purchase events** — state: **implemented, PR to `develop` open, waiting for the
-  supervisor's manual test** on `feat/cart-events` (from `develop` 943fa5d; plan approved 2026-12-03: "Go, fresh
+- Task: **4.4 — Cart and purchase events** — state: **done, PR #45 open to `develop`, manual test passed (run
+  by the agent at the supervisor's request, 2026-12-03): waiting for the 6 checks and the supervisor's "merge"** on `feat/cart-events` (from `develop` 943fa5d; plan approved 2026-12-03: "Go, fresh
   session")
 - Branches still present, never deleted without the supervisor: `feat/search-events` (Task 4.3, merged as
   PR #44), `chore/event-pipeline-decision` (Task 4.2 docs, merged as PR #43) and `spike/event-pipeline` (spike
@@ -645,7 +645,13 @@ Updated: 2026-12-03 by agent session 14 — Task 4.3 merged (PR #44, 943fa5d); T
   tests, 55 event tests (`shop test events`), 130 module tests (`--es`, secret loaded; 21 new), compose
   config, doctor 57 OK, 1 WARN (free disk 45.3 GB), 0 FAIL. Two earlier module runs each failed one *other*
   timing test (index sync retry, a search timeout, the 2 s cluster status) while other suites or Docker
-  start-up loaded the laptop; the third run, alone, passed 130/130. Nothing sent to the real `shop-events`
+  start-up loaded the laptop; the third run, alone, passed 130/130. **Manual test passed 2026-12-03** (agent,
+  built-in browser, guest; read-only queries as `shop_tools`): add 2 → `add_to_cart` 2; a second product →
+  `add_to_cart` 1; cart line 2 → 1 → `remove_from_cart` 1; no purchase event at the payment step; Demo payment
+  "Successful" → order S00005 (3 lines incl. a free delivery line) → exactly 2 `purchase` events, `order.id`
+  S00005, `line_amount` 36.99 and 40.99; all 5 events share `session.id` = the order's stored hash, `human`,
+  `_id` = `event.id`; delays 0.06–0.11 s (cart) and 1.2 s (purchase); outbox empty. Synthetic guest data
+  (example.com). Not captured: screenshots S4.5–S4.6 (checked by queries instead of Discover)
 - Odoo image: client set pinned and hash-locked (`--require-hashes`, wheels only, `--no-deps`) after two SonarCloud
   findings on PR #8 (docker:S8541, docker:S8544); `typing-extensions` 4.16.0 shadows Ubuntu's 4.10.0 in `/usr/local`
 - SonarCloud runs on PRs (added outside the agent, first seen on PR #8); not a required check. CI `uv` calls use
@@ -718,8 +724,7 @@ Updated: 2026-12-03 by agent session 14 — Task 4.3 merged (PR #44, 943fa5d); T
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** manual test of Task 4.4 (steps in the task report: guest add to cart, a cart change, checkout
-  with the Demo provider, events in Discover), then "merge" when the 6 checks are green. Not covered by tests
+- **Supervisor:** say "merge" for PR #45 (Task 4.4; manual test passed 2026-12-03) when the 6 checks are green. Not covered by tests
   or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
   changes by itself (cart page clean-up, abandoned-cart revival, login merge) are no events; purchase events
   carry no quantity (the schema has none for them). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
