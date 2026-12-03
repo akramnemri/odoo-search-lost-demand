@@ -19,8 +19,11 @@ Elasticsearch's synonyms set by the sync job; typed words rank before synonym-on
 Task 4.3: search, click and product_view events (anonymous session hash, masked queries) written to an
 outbox in the request's transaction and sent in bulk to the shop-events data stream by a job woken after
 the commit (ADR-008).
+Task 4.4: add_to_cart and remove_from_cart events from the cart routes (quantities before and after Odoo's
+change), the session stored on the order, and one purchase event per product line when a shop order is
+confirmed (same transaction as the confirmation).
 """,
-    "version": "19.0.0.7.0",
+    "version": "19.0.0.8.0",
     "category": "Website/Website",
     "author": "Lost Demand Project",
     "license": "LGPL-3",

@@ -165,3 +165,11 @@ Found while building and testing:
 | A long nested heredoc failed in Git Bash (again) | the known Git Bash problem | scripts written to files | follow the known working method |
 | CI failed on 13 shop-search tests that passed locally; the evaluation page parser would have found no product | CI's container had the new secret, so result links ended in `?sid=&pos=`; the local container did not have it yet. Both link patterns expected `"` right after the product ID | both accept a query string; a parser test with click parameters | run the tests in the configuration CI and the shop will have, and look for every parser of a page you change |
 | Every shop search fell back right after Odoo's restart | Elasticsearch's caches were cold: the shop query took 1.8 s once, then under 0.1 s | none in this task (known open issue) | test a feature on a warm cluster, and report the cold start separately |
+
+## M4 — Task 4.4 (cart and purchase events)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Re-ordering a past order would add products without our cart override | `my_orders_reorder` builds its own `Cart()` (the base class), so a subclass override never runs there | the reorder route is wrapped with the same before/after comparison | an override covers only the calls that go through the class hierarchy: look for direct instantiations |
+| The confirmation of a paid order may run with no shopper request | the payment post-processing job confirms it (`_check_amount_and_confirm_order`) | the cart routes store the session hash, traffic and run ID on the order | find every caller of the method you hook before deciding where a value comes from |
+| Counting what the shopper asked for would be wrong | Odoo lowers quantities for stock, adds combo items and linked products, merges lines | compare the cart before and after Odoo's change | log what happened, not what was asked |

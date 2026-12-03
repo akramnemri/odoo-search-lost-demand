@@ -255,18 +255,10 @@ class WebsiteSaleLostDemand(WebsiteSale):
     def _lost_demand_product_facts(self, product, category):
         """sudo: the event describes the product as the shop knows it (stock, brand), not what the visitor may
         read; the visitor has already been allowed to see this product page."""
-        [facts] = request.env["lost_demand.product.index"].sudo()._product_values(product.sudo())
+        template = product.sudo()
+        facts = request.env["lost_demand.product.index"].sudo()._event_product_facts(template)[template.id]
         # The category of the page's URL, else the product's first public category.
-        first = facts.categories[0][1] if facts.categories else None
-        category_name = category.name if category else first
-        return shop_events.ProductFacts(
-            template_id=facts.template_id,
-            ref=facts.ref,
-            category=category_name,
-            brand=facts.brand,
-            price=facts.price,
-            in_stock=facts.free_qty > 0 or not facts.is_storable,
-        )
+        return shop_events.with_category(facts, category.name if category else None)
 
     def _lost_demand_native(self, choice, search, engine, reason, options, post, website):
         self._lost_demand_record(choice, SearchOutcome(search, engine, reason=reason))

@@ -1,4 +1,5 @@
 from . import (
+    test_cart_events,
     test_es_integration,
     test_events,
     test_index_sync,

@@ -4,6 +4,7 @@ from . import (
     product_index,
     product_template,
     res_config_settings,
+    sale_order,
     stock_quant,
     synonym,
 )

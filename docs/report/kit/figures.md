@@ -140,3 +140,5 @@ sequenceDiagram
 | S4.2 | Terminal | `uv run shop test events`: 52 tests passed | to capture |
 | S4.3 | Shop search results, browser developer tools or the link's address | a result link ending in `?sid=<uuid>&pos=2` (Task 4.3) | to capture (4.3 manual test) |
 | S4.4 | Kibana › Discover, data view "Shop events" | a `search` and its `click` with the same `search.id`, `traffic: human`, the hashed `session.id` | to capture (4.3 manual test) |
+| S4.5 | Kibana › Discover, data view "Shop events", filter `event.type: add_to_cart or remove_from_cart or purchase` | a guest's `add_to_cart`, `remove_from_cart` and the `purchase` events of the order (same `session.id`, `order.id` = the order reference, `order.line_amount`) | to capture (4.4 manual test) |
+| S4.6 | Odoo › Sales › the order of the 4.4 manual test | the order reference that `order.id` repeats (no customer data in the event) | to capture (4.4 manual test) |
