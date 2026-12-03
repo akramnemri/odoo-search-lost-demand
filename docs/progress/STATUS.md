@@ -1,14 +1,14 @@
 # STATUS
 
-Updated: 2026-12-03 by agent session 15 — Task 4.4 merged (PR #45, 721dfb3); Task 4.5 done, PR open, waiting for the manual test
+Updated: 2026-12-03 by agent session 15 — Task 4.4 merged (PR #45, 721dfb3); Task 4.5 PR #46 open, manual test passed (agent, at the supervisor's request)
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.5 — Kibana dashboards (FR7)** — state: **done, PR open to `develop`, waiting for the supervisor's
-  manual test** on `feat/kibana-dashboards` (from `develop` 721dfb3; plan approved 2026-12-03: "go", which
+- Task: **4.5 — Kibana dashboards (FR7)** — state: **done, PR #46 open to `develop`, manual test passed (run
+  by the agent at the supervisor's request, 2026-12-03): waiting for the checks and the supervisor's "merge"** on `feat/kibana-dashboards` (from `develop` 721dfb3; plan approved 2026-12-03: "go", which
   also approved the funnel without step order)
 - Task 4.4 merged 2026-12-03: PR #45, squash commit 721dfb3 on `develop`, 6 checks green, manual test passed
   2026-12-03
@@ -648,7 +648,16 @@ Updated: 2026-12-03 by agent session 15 — Task 4.4 merged (PR #45, 721dfb3); T
   Clean import test: space `import-check` (created by the supervisor) — 1 + 7 objects imported, all 6 dashboards
   render; Kibana gave the objects new ids there (ids are unique across spaces), references followed. Checks:
   lint passed, 783 tools tests, compose config, doctor 58 OK, 1 WARN (free disk 43.6 GB), 0 FAIL; module tests
-  skipped (no Odoo change). The temporary format-probe dashboard was deleted (supervisor's OK)
+  skipped (no Odoo change). The temporary format-probe dashboard was deleted (supervisor's OK). **Manual test
+  passed 2026-12-03** (agent, built-in browser, guest shop tab next to dashboard 1): 5 searches (`running shoes`,
+  `zzqx` — still 1 fuzzy result, `trainers`, `yoga mat`, `qwxzvbnmkjhg` — 0 results), 1 click, add to cart,
+  remove from cart; dashboard 1 updated by its 5 s refresh alone (8 events by type, active sessions 1, the 5
+  searches with results and engine); 2: funnel 3/2/1/1 → 4/3/2/1 sessions; 3: the 5 queries; 4: zero-result share
+  2/13 = 15.4 %, `qwxzvbnmkjhg` listed; 5: new category "Sports & Outdoors" (3 events); 6: fallback 7/13 = 53.8 %.
+  Filter check: without the pill the rate became 7/15 = 46.7 % (the 2 probe searches), back to 53.8 % after
+  reload (nothing saved). No purchase made. Observed, not this task: `yoga mat` and `windex` record
+  `search.result_count` 1,000 (looks like a cap on the count shown); the first search after a while fell back
+  (`odoo_fallback`, known cold-start issue). Screenshots S4.7–S4.12 not captured
 - 4.4 — merged 2026-12-03 (PR #45, squash 721dfb3, 6 checks green); implemented on `feat/cart-events`. Module
   19.0.0.8.0: `controllers/cart.py` wraps `add_to_cart` (and so `quick_add`), `update_cart`, `clear_cart` and
   `my_orders_reorder` (its own `Cart()` instance bypasses a subclass override): cart quantity per product
@@ -740,8 +749,8 @@ Updated: 2026-12-03 by agent session 15 — Task 4.4 merged (PR #45, 721dfb3); T
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** manual test of Task 4.5 (PR on `feat/kibana-dashboards`); afterwards delete the Kibana space
-  `import-check` (as `elastic`). Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
+- **Supervisor:** say "merge" for PR #46 (Task 4.5; manual test passed 2026-12-03) when the checks are green;
+  delete the Kibana space `import-check` (as `elastic`). Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
   changes by itself (cart page clean-up, abandoned-cart revival, login merge) are no events; purchase events
   carry no quantity (the schema has none for them). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
   login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
