@@ -7,6 +7,8 @@ How an event travels (docs/ai/01_ARCHITECTURE.md §9):
    caught, logged with its class name and counted: the shopper's page never fails because of an event;
 2. after the commit, `WAKER` (one thread per Odoo process) asks for a run of the flush job with
    `ir.cron._trigger()` on a short cursor of its own, at most once per second and only if no trigger waits;
+   the trigger is dated a few seconds early and the job takes rows due a few seconds ahead, because the Docker
+   host's clock can step back (CLOCK_SLACK_SECONDS);
 3. the job (`_cron_send_events`) sends the rows in bulk (services/event_sender.py), deletes the settled ones
    and gives the others a later retry. Its every-minute run is the safety net: retries, and catch-up after an
    Elasticsearch outage or a missed wake-up.
@@ -45,6 +47,10 @@ LOCK_TIMEOUT = "200ms"  # the outbox write and the wake-up never wait longer for
 BATCH_SIZE = 500  # events per bulk request
 SEND_TIMEOUT_SECONDS = 30.0  # hard deadline of one bulk request of the job
 TIME_BUDGET_SECONDS = 50.0  # then the job stops and asks to run again
+# The clock of the Docker host can step back by up to ~0.9 s (seen 2026-12-04, about once a minute). Triggers
+# are dated this much earlier and rows count as due this much early, so a step back never leaves an event
+# waiting for the every-minute run (docs/report/kit/engineering-log.md, "missed wake-ups").
+CLOCK_SLACK_SECONDS = 5
 # The table the request writes to; a test points it at a missing table to check that the page survives.
 WRITE_TABLE = "lost_demand_event_outbox"
 
@@ -71,20 +77,27 @@ LOST = _Lost()
 def _nudge(env):
     """Trigger the flush job unless a trigger already waits. A trigger taken by a running job is locked (its
     DELETE is not committed yet): SKIP LOCKED ignores it, so an event written after that job's last read still
-    gets a run of its own (spike 4.2)."""
+    gets a run of its own (spike 4.2). The trigger is dated CLOCK_SLACK_SECONDS early (clock steps)."""
     cron = env.ref(CRON_XMLID, raise_if_not_found=False)
     if not cron:
         return
     env.cr.execute(SQL("SET LOCAL lock_timeout = %s", LOCK_TIMEOUT))
     env.cr.execute(
         SQL(
-            "SELECT 1 FROM ir_cron_trigger WHERE cron_id = %s AND call_at <= now() at time zone 'UTC' "
+            "SELECT id, call_at FROM ir_cron_trigger WHERE cron_id = %s "
+            "AND call_at <= now() at time zone 'UTC' "
             "LIMIT 1 FOR KEY SHARE SKIP LOCKED",
             cron.id,
         )
     )
-    if not env.cr.fetchone():
-        cron.sudo()._trigger()
+    waiting = env.cr.fetchone()
+    if waiting:
+        _logger.debug("Event flush wake-up skipped: trigger %s (call_at %s) waits", *waiting)
+        return
+    # Dated a little earlier: with `now`, a clock step back right after would leave the trigger in the future
+    # for the cron thread, which then sleeps until its next 60 s poll (ir_cron.py `_get_ready_sql_condition`).
+    trigger = cron.sudo()._trigger(fields.Datetime.now() - timedelta(seconds=CLOCK_SLACK_SECONDS))
+    _logger.debug("Event flush wake-up: trigger %s (call_at %s)", trigger.id, trigger.call_at)
 
 
 class Waker:
@@ -302,10 +315,12 @@ class LostDemandEventOutbox(models.Model):
         self.env.cr.execute(
             SQL(
                 # The database's clock, as the writer's: Python's fields.Datetime.now() drops the
-                # microseconds and would skip a row written earlier in the same second.
+                # microseconds and would skip a row written earlier in the same second. With the slack, a
+                # row written just before a clock step back is not "in the future" for the run it woke.
                 "SELECT id, payload FROM lost_demand_event_outbox "
-                "WHERE next_attempt_at <= clock_timestamp() at time zone 'UTC' "
+                "WHERE next_attempt_at <= clock_timestamp() at time zone 'UTC' + make_interval(secs => %s) "
                 "ORDER BY id LIMIT %s FOR UPDATE SKIP LOCKED",
+                CLOCK_SLACK_SECONDS,
                 limit,
             )
         )

@@ -346,6 +346,21 @@ class TestEventFlush(TransactionCase):
         self.assertGreater(next_attempt, fields.Datetime.now() + timedelta(seconds=20))
         self.assertEqual(self.outbox._send_events()["retry"], 0)  # not due yet
 
+    def test_a_row_dated_just_ahead_of_the_clock_is_sent(self):
+        """The Docker host's clock can step back ~0.9 s: a row written just before is 'in the future'."""
+        [ahead, later] = self.log(2)
+        self.env.cr.execute(
+            "UPDATE lost_demand_event_outbox SET next_attempt_at = now() at time zone 'UTC' + "
+            "CASE WHEN event_id = %s THEN interval '1 second' ELSE interval '30 seconds' END",
+            [ahead],
+        )
+
+        result = self.outbox._send_events()
+
+        self.assertEqual(result["delivered"], 1)
+        self.assertEqual(sorted(self.stream.events), [ahead])
+        self.assertEqual([row[0] for row in self.waiting()], [later])  # a real retry still waits
+
     def test_rows_older_than_the_retention_are_dropped(self):
         old, new = self.log(2)
         self.env.cr.execute(
@@ -386,7 +401,12 @@ class TestEventFlush(TransactionCase):
         _nudge(self.env)
         _nudge(self.env)
 
-        self.assertEqual(self.env["ir.cron.trigger"].search_count([("cron_id", "=", cron.id)]), 1)
+        # Deterministic since the trigger is dated early: before, a trigger dated in the next second than the
+        # transaction's now() was not seen, and a second one was made (flaky in Task 4.6).
+        triggers = self.env["ir.cron.trigger"].search([("cron_id", "=", cron.id)])
+        self.assertEqual(len(triggers), 1)
+        slack = timedelta(seconds=event_outbox.CLOCK_SLACK_SECONDS)
+        self.assertLessEqual(triggers.call_at, fields.Datetime.now() - slack + timedelta(seconds=1))
 
     def test_the_waker_thread_nudges_each_database_once_per_round(self):
         waker = Waker()

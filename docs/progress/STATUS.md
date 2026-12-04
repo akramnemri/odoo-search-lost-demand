@@ -1,17 +1,27 @@
 # STATUS
 
-Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); Task 4.6 PR #47 open, manual test passed (agent, at the supervisor's request)
+Updated: 2026-12-04 by agent session 15 — Task 4.6 merged (PR #47, 31b62ad); wake-up fix PR #48 open, 6 checks green, manual test passed (agent, at the supervisor's request)
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.6 — Freshness probe (events)** — state: **done, PR #47 open to `develop`, manual test passed (run by
-  the agent at the supervisor's request, 2026-12-04): waiting for the checks and the supervisor's "merge"** on `feat/event-probe` (from `develop` a9cd356; plan approved 2026-12-04: "go", which also
-  approved ~205 `probe` events in the real `shop-events` stream and the delay measured on the Windows clock from
-  request sent to event found; option A chosen 2026-12-04 after the first run: record with `--timeout 90`, fix
-  the missed wake-up in a separate task)
+- Task: **fix — missed wake-ups of the event flush job** (between 4.6 and 4.7, supervisor 2026-12-04: "go",
+  restart of the Odoo container allowed for a debug log level) — state: **done, PR #48 open to `develop`, 6
+  checks green, manual test passed: waiting for the supervisor's "merge"** on `fix/event-wakeup` (from `develop` 31b62ad). Cause shown: the Docker
+  host's clock steps back 0.5–1.4 s about every 30 s; fix `CLOCK_SLACK_SECONDS = 5` in
+  `models/event_outbox.py` (triggers dated 5 s early, rows due up to 5 s ahead). Probe again
+  (`probe-events-20261204T165519Z`, git b0535dd): 200/200, p50 0.97 s, p95 1.14 s, max 2.06 s (before: max
+  58.11 s, 1 timeout). Deviation from the plan: no "always trigger" and no watchdog (the cause did not need
+  them). Checks: lint, tools tests 798 passed, module tests 114/114 and `--es` 131/131 (first `--es` run: 1
+  HTTP timeout in `test_a_missing_outbox_table_never_breaks_the_page`, rerun passed). **Manual test passed
+  2026-12-04** (agent, at the supervisor's request): `uv run shop probe events --count 50` (run
+  `probe-events-20261204T183217Z`): 50/50 found, 0 timeouts, p50 1.03 s, p95 1.17 s, max 1.96 s; 2 clock steps
+  back during the run (1.41 s and 0.72 s: larger than the 1.1 s seen before, still within the 5 s slack);
+  `git checkout results/summary/freshness-events.md` put back the recorded table
+- Task 4.6 merged 2026-12-04: PR #47, squash commit 31b62ad on `develop`, 6 checks green, manual test passed
+  2026-12-04 (run by the agent at the supervisor's request); recorded with `--timeout 90` (option A)
 - Task 4.5 merged 2026-12-03: PR #46, squash commit a9cd356 on `develop`, 6 checks green, manual test passed
   2026-12-03; the test space `import-check` was deleted by the supervisor (2026-12-04, only `default` left)
 - Task 4.4 merged 2026-12-03: PR #45, squash commit 721dfb3 on `develop`, 6 checks green, manual test passed
@@ -641,7 +651,7 @@ Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); T
   Observed: right after Odoo's restart every shop search fell back (`odoo_fallback`): Elasticsearch was cold
   (the shop query took 1,816 ms once, then 66–90 ms); once warm, `es_tuned_stock`, `took_ms` 61 — the known
   "slow return after a restart" issue, not this task. Doctor 57 OK, 1 WARN (free disk 48.4 GB), 0 FAIL
-- 4.6 — implemented 2026-12-04 on `feat/event-probe`, PR to `develop`, waiting for the manual test.
+- 4.6 — merged 2026-12-04 (PR #47, 31b62ad, squash, 6 checks green, after the manual test).
   `uv run shop probe events [--count 200] [--timeout 30]` (`tools/shoptools/probe_events.py`): real shop
   searches over HTTP, one at a time, load-test key + `X-Lost-Demand-Traffic: probe` + `X-Lost-Demand-Run`, one
   session (cookie), unique letters-only words (`probe` + 12 letters; a test runs them through the module's
@@ -726,11 +736,9 @@ Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); T
   `pyproject.toml`); ruff ignores F401 in addon `__init__.py` and B018 in manifests (Odoo conventions)
 
 ## Open issues / risks
-- **Missed wake-ups of the event flush job (Task 4.6, open).** About 2 % of probe events waited 30–89 s instead of
-  ~1 s: the job was not woken for them, and even its 1-minute run did not always take them. None lost. Cause not
-  proven (Odoo 19 `ir_cron.py` `_process_job`/`_clear_schedule`, our `_nudge`). Also the flaky module test
-  `test_a_wake_up_creates_one_trigger_only`. To investigate and fix in a task of its own (module, ADR-008), then
-  run the probe again
+- **Docker host clock steps back** (found 2026-12-04, wake-up fix): 0.5–1.4 s about every 30 s. The event
+  pipeline now tolerates 5 s; other time-based code (Odoo's own triggers, product sync freshness) may see it too,
+  not checked. Cause on the host (Docker Desktop / WSL time sync) not investigated (outside the project)
 - **Slow return after an Elasticsearch restart (known limit, supervisor's decision: not fixed now).** Demo test of
   2026-11-29: every step the agent ran worked once warm (the backend synonyms step was not part of it). After an
   Elasticsearch restart the shop stayed on fallback for over 180 s once (about 30 s and 70 s in two later runs); the
@@ -779,8 +787,8 @@ Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); T
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** say "merge" for PR #47 (Task 4.6; manual test passed 2026-12-04) when the checks are green;
-  decide when to fix the missed wake-ups (before or after Task 4.7). Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
+- **Supervisor:** say "merge" for PR #48 (wake-up fix; manual test passed 2026-12-04, 6 checks green); then plan Task 4.7 (milestone note, with the fixed freshness number).
+  Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
   changes by itself (cart page clean-up, abandoned-cart revival, login merge) are no events; purchase events
   carry no quantity (the schema has none for them). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
   login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
