@@ -1,14 +1,14 @@
 # STATUS
 
-Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); Task 4.6 done, PR open, waiting for the manual test
+Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); Task 4.6 PR #47 open, manual test passed (agent, at the supervisor's request)
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.6 — Freshness probe (events)** — state: **done, PR open to `develop`, waiting for the supervisor's
-  manual test** on `feat/event-probe` (from `develop` a9cd356; plan approved 2026-12-04: "go", which also
+- Task: **4.6 — Freshness probe (events)** — state: **done, PR #47 open to `develop`, manual test passed (run by
+  the agent at the supervisor's request, 2026-12-04): waiting for the checks and the supervisor's "merge"** on `feat/event-probe` (from `develop` a9cd356; plan approved 2026-12-04: "go", which also
   approved ~205 `probe` events in the real `shop-events` stream and the delay measured on the Windows clock from
   request sent to event found; option A chosen 2026-12-04 after the first run: record with `--timeout 90`, fix
   the missed wake-up in a separate task)
@@ -655,7 +655,11 @@ Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); T
   miss the flush job's wake-up and wait for a later one (ADR-008): **follow-up**. Checks: lint passed, 798 tools
   tests, compose config, doctor 58 OK, 1 WARN (free disk 49.1 GB), 0 FAIL; module tests 130: the first run had 1
   failure (`test_a_wake_up_creates_one_trigger_only`, 2 triggers instead of 1), the second run alone passed
-  130/130 (flaky; likely cause in the engineering log, not fixed). Probe events sent: 6 (smoke) + 205 + 205
+  130/130 (flaky; likely cause in the engineering log, not fixed). Probe events sent: 6 (smoke) + 205 + 205.
+  **Manual test passed 2026-12-04** (agent): `uv run shop probe events --count 20` (run
+  `probe-events-20261204T161453Z`, 25 events): 19 of 20 in 0.34–2.09 s (p50 0.98 s), event 4 a timeout at 30 s —
+  stored 28.7 s after it happened (the known missed wake-up), all 25 in the stream; `git checkout
+  results/summary/freshness-events.md` put back the recorded table, tree clean
 - 4.5 — merged 2026-12-03 (PR #46, squash a9cd356, 6 checks green); implemented on `feat/kibana-dashboards`.
   `kibana/dashboards.ndjson`: dashboards 1–6 of `04` §10 (ids `shop-dashboard-<n>-<name>`) and the saved Discover
   session `shop-latest-searches`; each dashboard: filter `source: shop and not traffic: (eval or probe)`,
@@ -775,8 +779,8 @@ Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); T
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** manual test of Task 4.6 (PR on `feat/event-probe`); then decide when to fix the missed
-  wake-ups (before or after Task 4.7). Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
+- **Supervisor:** say "merge" for PR #47 (Task 4.6; manual test passed 2026-12-04) when the checks are green;
+  decide when to fix the missed wake-ups (before or after Task 4.7). Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
   changes by itself (cart page clean-up, abandoned-cart revival, login merge) are no events; purchase events
   carry no quantity (the schema has none for them). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
   login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
