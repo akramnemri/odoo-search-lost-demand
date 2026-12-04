@@ -1,6 +1,9 @@
-"""`uv run shop test tools|module`: the two test suites of the project (Task 1.3).
+"""`uv run shop test tools|module|events`: the test suites of the project (Tasks 1.3 and 4.1).
 
 `test tools` runs pytest on the host: tools/tests, including the module's pure services/.
+
+`test events` runs the pytest tests marked `es` on the host, against the running Elasticsearch (event rules,
+throwaway streams `shop-events-test-*`). The normal pytest run leaves them out.
 
 `test module [--es]` runs the module's Odoo tests inside the running `odoo` container, in a second Odoo
 process next to the development server, on a throwaway database `shop_test` (never the shop database):
@@ -25,6 +28,8 @@ from shoptools import odoodb, stack
 MODULE = "website_sale_lost_demand"
 TEST_DB = "shop_test"
 TEST_HTTP_PORT = 8079  # inside the container only; 8069 is the development server
+# `shop test events`: the stream rules (Task 4.1) and the module's events and sender (Task 4.3)
+EVENT_TESTS = ("-m", "es", "tools/tests/test_events_es.py", "tools/tests/test_module_events_es.py")
 LOG_FILE = Path("local") / "logs" / "test-module.log"
 _SUMMARY = re.compile(r"(\d+) failed, (\d+) error\(s\) of (\d+) tests")
 

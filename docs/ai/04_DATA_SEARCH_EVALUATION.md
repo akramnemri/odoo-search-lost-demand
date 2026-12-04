@@ -238,7 +238,12 @@ or normalized linear combination, tuned on the dev set. The `rrf` and `linear` r
 
 Data stream `shop-events` (index template with `data_stream`, `"dynamic": "strict"`, 1 shard, 0 replicas),
 ingest pipeline `shop-events-ingest` (sets `event.ingested`), ILM policy `shop-events-policy` (rollover by size/age;
-deletion only after the evaluation campaign is archived). All in `elastic/events/`.
+deletion only after the evaluation campaign is archived). All in `elastic/events/`, applied by `es-setup`.
+
+A strict mapping refuses unknown fields but accepts missing ones, so the pipeline also refuses (HTTP 400, Task 4.1,
+ADR-009): an event without one of the fields marked "yes" below, an unknown `event.type`, `source` or `traffic`, and
+a document `_id` different from `event.id`. Events are sent as nested objects, never dotted names. Numbers are never
+converted (`coerce: false`). Fields required for one event type only are checked where the event is built (4.3, 4.4).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -265,9 +270,9 @@ deletion only after the evaluation campaign is archived). All in `elastic/events
 | `product.brand` | keyword | no | |
 | `product.price` | scaled_float | no | |
 | `product.in_stock` | boolean | no | Stock state at event time |
-| `cart.quantity` | integer | cart events | |
+| `cart.quantity` | integer | cart events | Size of the change, always > 0; the direction is `event.type` (Task 4.4) |
 | `order.id` | keyword | purchase | Order reference only (no customer data); **one purchase event per order line** |
-| `order.line_amount` | scaled_float | purchase | |
+| `order.line_amount` | scaled_float | purchase | Line total (`price_total`), rounded to the cent (Task 4.4) |
 
 **REES46 → canonical mapping**
 
@@ -342,6 +347,10 @@ Default filter on dashboards 1–6: `source: shop and not traffic: (eval or prob
 | 6 | Search performance | `took_ms` p50/p95 over time; engine split (fallback rate) |
 | 7 | Volume (REES46) | Events per hour by type; top categories; total stored events (filter `source: rees46`) |
 
+Dashboards 1–6 are in `kibana/dashboards.ndjson` (Task 4.5). The funnel (2) counts, per step, the unique sessions that
+did that step in the time range; the order of the steps is not checked (Lens has no ordered funnel). Rates over time
+(zero-result share, fallback rate) skip intervals without searches.
+
 ## 11. Evaluation protocol (spec section 11)
 
 The approved, binding protocol is `docs/evaluation/protocol.md` (v1, 2026-11-14, tag `protocol-v1`); this section is
@@ -395,8 +404,18 @@ spawn rate 5/s, 10 minutes, search-heavy mix; three repetitions. Metrics: search
 ### 11.4 Freshness (targets: event < 10 s; product change < 60 s)
 
 - Events: 200 probe searches with unique tokens (`traffic = probe`); poll Elasticsearch every 200 ms until each event is
-  searchable; delay = found time − `@timestamp` (same host clock). Report p50/p95/max. "Visible in Kibana" = searchable
-  delay + dashboard refresh interval (5 s): report both.
+  searchable. Report p50/p95/max. "Visible in Kibana" = searchable delay + dashboard refresh interval (5 s): report both.
+  As built (Task 4.6, `uv run shop probe events`, supervisor 2026-12-04): real shop searches over HTTP, one at a time,
+  with the load-test key and `X-Lost-Demand-Traffic: probe` (the whole path: page, outbox, woken job, Elasticsearch);
+  tokens are `probe` + 12 random letters (unchanged by masking and normalization); delay = from just before the
+  request is sent until the first search that finds the event, **both on the host clock** (`@timestamp` is set by the
+  Odoo container, whose clock may differ): an upper bound that includes the page. Also recorded: page time and
+  `@timestamp` → `event.ingested` (both on Docker's clock). 5 warm-up searches first (recorded, not counted); an event
+  not found within the timeout is a timeout, never dropped. The recorded run uses `--timeout 90` (supervisor,
+  2026-12-04): a first run with 30 s cut off 5 of 200 events that waited about 30 s (a missed wake-up of the flush
+  job, see the engineering log, Task 4.6); 90 s lets the probe measure them, beyond the job's 1-minute run.
+  The missed wake-up was then fixed (Docker's clock steps back; engineering log, "wake-up fix") and the
+  probe recorded again: `probe-events-20261204T165519Z` is the current result; `probe-events-20261204T160314Z` stays as the "before".
 - Products (FR1): 30 stock or price changes through the Odoo API; poll shop search until the change shows. Report p50/p95/max.
 
 ### 11.5 Volume (targets: ≥ 10 million events; dashboards load in < 5 s)

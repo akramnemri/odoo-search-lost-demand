@@ -47,6 +47,21 @@ in-stock products first: the default).
 Any Elasticsearch problem — error, no answer within 500 ms, open circuit — gives Odoo's own search results
 instead; shoppers never see an error. Searches without text (category pages) stay Odoo's.
 
+Version `19.0.0.7.0` (Task 4.3) logs **search, click and product_view events** (FR6). A search results page
+writes one `search` event and adds `sid` (the search's ID) and `pos` (position across pages) to each result
+link; a product page writes a `click` when it carries a valid `sid`/`pos`, else a `product_view`. Events are
+rows of `lost_demand.event.outbox`, written in the request's own transaction (never breaking the page), and
+sent in bulk to the `shop-events` data stream by a job woken right after the commit (ADR-008). The session is
+an HMAC of Odoo's session ID; emails and phone numbers in queries are masked.
+
+Version `19.0.0.8.0` (Task 4.4) adds **cart and purchase events**. The cart routes (`/shop/cart/add`,
+`/shop/cart/quick_add`, `/shop/cart/update`, `/shop/cart/clear`, `/my/orders/reorder`) compare the cart's
+quantity per product before and after Odoo's change: a rise is an `add_to_cart`, a fall a `remove_from_cart`,
+with the size of the change as `cart.quantity`. They also store the session hash, traffic and run ID on the
+order (fields `lost_demand_*` of `sale.order`, administrators only). Confirming a shop order (`website_id`
+set) writes one `purchase` event per product line (`order.id` = the order reference, `order.line_amount` =
+the line total; no delivery, section or note line) in the confirmation's own transaction.
+
 ## Layout
 
 | Path | Content |
@@ -57,7 +72,12 @@ instead; shoppers never see an error. Searches without text (category pages) sta
 | `services/product_index.py` | Index definition loader, documents, versioned names, rebuild with count check and alias swap |
 | `services/query_builder.py` | Shop search queries per engine (pure functions), query cleaning, response parsing |
 | `services/shop_search.py` | One shop search through `guarded()`; the evaluation's engine switch (load-test key) |
-| `controllers/main.py` | `/shop` search override: Elasticsearch ranks, Odoo filters and keeps the order, fallback to `super()` |
+| `controllers/main.py` | `/shop` search override: Elasticsearch ranks, Odoo filters and keeps the order, fallback to `super()`; search, click and product_view events |
+| `controllers/cart.py` | Cart routes: `add_to_cart` / `remove_from_cart` events, session stored on the order |
+| `models/sale_order.py` | `purchase` events on order confirmation (`action_confirm`), the order's event session fields |
+| `services/events.py` | Event builders, query normalization (04 §8.1) and masks, click parameter checks, session hash, traffic tagging |
+| `services/event_sender.py` | Bulk `create` to `shop-events`, per-item outcome (201/409/400 final, 429/5xx retried) |
+| `models/event_outbox.py`, `views/website_templates.xml` | `lost_demand.event.outbox`, the wake-up thread, the event job; `sid`/`pos` on result links |
 | `services/index_sync.py` | Incremental sync: bulk index/delete through the alias (`require_alias`), per-item errors, retry delays, "index ready?" check |
 | `elastic/products/` | Index settings and analyzers, mapping, synonyms seed (JSON; the index is built from these) |
 | `models/product_index.py` | `lost_demand.product.index`: reads products (free quantity per website warehouse) in batches of 500 and runs the rebuild under the sync lock |
@@ -85,7 +105,8 @@ stored in the Odoo database.
 | `LOST_DEMAND_ES_BREAKER_FAILURES` | 3 | consecutive failures that open the circuit |
 | `LOST_DEMAND_ES_BREAKER_RESET_SECONDS` | 30 | wait before one trial call |
 | `LOST_DEMAND_ES_SEARCH_MAX_HITS` | 1000 | ranked products asked per shop search (at most 10,000) |
-| `LOST_DEMAND_LOAD_TEST_KEY` | empty | `LOAD_TEST_KEY` of `.env`; with it, a request sending `X-Lost-Demand-Key` may choose the engine with `X-Lost-Demand-Engine` (`odoo`, `es_plain`, `es_tuned`, `es_tuned_stock`) and gets `X-Lost-Demand-Engine-Used` back (`odoo_fallback` when Elasticsearch failed). Empty or shorter than 16 characters: headers ignored |
+| `LOST_DEMAND_LOAD_TEST_KEY` | empty | `LOAD_TEST_KEY` of `.env`; with it, a request sending `X-Lost-Demand-Key` may choose the engine with `X-Lost-Demand-Engine` (`odoo`, `es_plain`, `es_tuned`, `es_tuned_stock`) and gets `X-Lost-Demand-Engine-Used` back (`odoo_fallback` when Elasticsearch failed). Empty or shorter than 16 characters: headers ignored. With the key, events take `traffic` from `X-Lost-Demand-Traffic` (`virtual`, `eval`, `probe`; default `eval`) and `labels.run_id` from `X-Lost-Demand-Run` |
+| `LOST_DEMAND_EVENT_HASH_SECRET` | empty | `EVENT_HASH_SECRET` of `.env`: secret of the session hash of events. Empty or shorter than 16 characters: no events (a warning once per process) |
 
 Timeouts are hard deadlines: each call runs in a small worker pool (4 threads; shopper searches have their own
 8) and the caller stops waiting when the deadline passes. The client's own `request_timeout` does not cover

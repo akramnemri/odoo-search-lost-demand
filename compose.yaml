@@ -127,6 +127,8 @@ services:
       LOST_DEMAND_ES_PASSWORD: ${ODOO_APP_ES_PASSWORD:?missing in .env - run uv run shop env init}
       # Optional (Task 3.3): unlocks the evaluation's engine switch on shop searches; empty = switch off.
       LOST_DEMAND_LOAD_TEST_KEY: ${LOAD_TEST_KEY:-}
+      # Task 4.3: secret of the anonymous session hash of shop events; empty = no events (logged once).
+      LOST_DEMAND_EVENT_HASH_SECRET: ${EVENT_HASH_SECRET:-}
     volumes:
       - odoo-data:/var/lib/odoo
       - ./addons:/mnt/extra-addons:ro

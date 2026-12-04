@@ -125,3 +125,88 @@ Found while building and testing:
 | Generated NDCG tables still said "version 0, not tuned yet" two tasks after the tuning | the sentence is fixed text in `ndcg.py`, not read from the run | the header names the configuration and the number of rules from the run (`tuned_label`, test); tables regenerated | text in a generated file should come from the run or be left out |
 | The gate's tests and snapshot were refused ("odoo is not running and healthy") after a restart | the script did not wait for Odoo to be healthy | redone after a wait | a gate script waits on health, not on a command's return |
 | On the fresh index `es_plain` had 293 of 300 identical top 10s in the two modes | likely the import's backlog was being sent to the index during the run (not checked) | none: the tuned engines had 300 of 300 | let the outbox empty before measuring a rebuilt index |
+| Demo test of 2026-11-29: after an Elasticsearch restart the shop stayed on fallback for over 180 s once (about 30 s and 70 s in two later runs); the first searches after a cold start fell back too; no error page | the log shows retries missing the 0.5 s deadline while Elasticsearch was cold, each miss reopening the circuit breaker; other containers were running, their effect was not tested | none (supervisor: known limit); the demo script states the measured range | a breaker that tests recovery with real searches under a short deadline recovers slowly on a cold engine |
+
+## M4 — Task 4.1 (event data stream)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| A strict mapping would accept an event without a session or a source | strict means "no unknown field", not "every field present" | the final pipeline refuses missing fields, unknown values and a wrong `_id` | check what a guarantee covers before relying on its name |
+| A refused event answered HTTP 500 | Elasticsearch's `fail` processor answers 500 (found by the live tests); a sender would retry a bad event forever | the checks are scripts that throw: 400 | test the status code of a refusal, not only that it is refused |
+| A write could have created a plain index called `shop-events` | the `auto_configure` privilege lets a first write create it, without our rules if the template is missing | the stream is created by `es-setup`; the privilege is gone; writes use `require_data_stream` | remove the privilege instead of hoping nobody uses it |
+| A retry can still be stored twice after a rollover | `_id` is checked inside one backing index (expected from the design of data streams; not tested here, a rollover needs `elastic`) | large rollover limits, documented | "idempotent" has a scope: say which |
+| The sample event was received 0.44 s before its own time | the Windows clock and the Docker clock differ | noted for the freshness probe (4.6): both times from one clock | look at the first real value before trusting a time difference |
+| A pasted shell script failed on a quote | a long heredoc in one command | scripts written to files (the supervisor had said so) | follow the known working method |
+
+## M4 — Task 4.2 (event pipeline spike)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The spike's copy of the shop could not share the real Odoo | Odoo runs the scheduled jobs of every database it owns: the real Odoo would have taken the copy's triggers | a second PostgreSQL and Odoo for the copy | isolation means a separate job runner, not only a separate database |
+| Waking the job inside the request cost 12–19 ms per page | the trigger and its notification run in the request (A1, A2, B) | the row stays in the request, a background thread wakes the job (D) | measure what each step costs: the row alone was cheap |
+| A separate short cursor lost events | it commits after the request: a process that ends in between, or a transaction conflict with 4 workers, loses the event | not chosen | "after the commit" is a window where nothing protects the event |
+| A memory buffer lost every waiting event when Odoo was killed | nothing durable holds the event | not chosen | fast is not enough: test the kill |
+| A noisy 4-worker run could not decide anything | the A/A control's own interval exceeded the limit (other containers on the laptop) | one repeat, under a rule written before it | measure the noise in the same run, and decide before looking what happens when it is too high |
+| No option met every pre-registered limit | the 10 ms limit at 4 workers is near what a durable write costs on this laptop | the supervisor chose D, recorded as outside the rules | report the miss, do not move the limit after the fact |
+| The disk fell below the agreed stop limit during a campaign | the stop of the background task did not stop the script; the free space was taken elsewhere on Windows | the campaign script checks the disk at every phase and stops itself | a limit is only real if the script enforces it |
+| A test of the busy job workers crashed | it read ids of the wrong model from `ir_model_data` | filter on `model = 'ir.cron'`, rerun | look up records by model and name, never by name alone |
+| A long nested heredoc hung the shell | the known Git Bash problem | scripts written to files | follow the known working method (again) |
+
+## M4 — Task 4.3 (search and click events)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Odoo would log a failed outbox insert with its query | `cr.execute` logs the SQL of a failing statement, and the values hold what the shopper typed | `log_exceptions=False`; only the error's class name is logged | privacy covers error paths too |
+| The evaluation harness's searches would count as shoppers' | it sends the load-test key without a traffic header | a keyed request without a valid traffic header is `eval` | a request carrying the key is never a shopper |
+| A session hash that changed every 3 hours | Odoo soft-rotates the session ID (`SessionStore.rotate`) but keeps its first 42 characters | hash only those 42 characters | read how the framework rotates an identifier before hashing it |
+| Masking after the 200-character cut could leave half an email | cut first, mask second | mask, then cut | order of privacy steps matters |
+| Real-stream tests could not run as the module's user | `odoo_app` may only add to `shop-events`, not to test streams | the module's events and sender are tested from the host as `shop_tools` on a throwaway stream; the Odoo tests use a fake stream | never widen a role for a test |
+| The first module run: 5 job tests found no event to send | rows are stamped by PostgreSQL (with microseconds), the job compared with Python's `fields.Datetime.now()` (seconds only): a row written earlier in the same second was not yet "due" | the job compares with PostgreSQL's own clock | compare times from one clock |
+| A long nested heredoc failed in Git Bash (again) | the known Git Bash problem | scripts written to files | follow the known working method |
+| CI failed on 13 shop-search tests that passed locally; the evaluation page parser would have found no product | CI's container had the new secret, so result links ended in `?sid=&pos=`; the local container did not have it yet. Both link patterns expected `"` right after the product ID | both accept a query string; a parser test with click parameters | run the tests in the configuration CI and the shop will have, and look for every parser of a page you change |
+| Every shop search fell back right after Odoo's restart | Elasticsearch's caches were cold: the shop query took 1.8 s once, then under 0.1 s | none in this task (known open issue) | test a feature on a warm cluster, and report the cold start separately |
+
+## M4 — Task 4.4 (cart and purchase events)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Re-ordering a past order would add products without our cart override | `my_orders_reorder` builds its own `Cart()` (the base class), so a subclass override never runs there | the reorder route is wrapped with the same before/after comparison | an override covers only the calls that go through the class hierarchy: look for direct instantiations |
+| The confirmation of a paid order may run with no shopper request | the payment post-processing job confirms it (`_check_amount_and_confirm_order`) | the cart routes store the session hash, traffic and run ID on the order | find every caller of the method you hook before deciding where a value comes from |
+| Counting what the shopper asked for would be wrong | Odoo lowers quantities for stock, adds combo items and linked products, merges lines | compare the cart before and after Odoo's change | log what happened, not what was asked |
+
+## M4 — Task 4.5 (Kibana dashboards)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| A clean Kibana would refuse the dashboards (`missing_references`) | files were imported by name, `dashboards.ndjson` before `data-views.ndjson` | `shop kibana import` sends the data views first (test) | a saved-objects import checks references per file against what Kibana already has |
+| Rate lines showed 0 % where nothing happened | empty date buckets and counts "0 instead of empty" made 0/0 draw as 0 | ratio panels skip empty intervals; helper counts are empty-as-null | a missing value and a zero are different facts: do not draw one as the other |
+| Driving Lens by clicks in the narrow browser pane was very slow (drag and drop did not work) | the pane is small; Lens relies on drag and drop | one panel built by hand to learn Kibana 9.5's saved format, the rest written as saved objects, imported, checked in the UI, then exported by Kibana | the committed file is Kibana's own export; check every dashboard in the UI, not only the import result |
+| The browser kept showing the old dashboard after a re-import | Kibana keeps unsaved dashboard edits in the browser session | cleared that session state | when checking a re-import, reload without cached edits |
+| Ordered funnel not possible in Lens | Lens counts unique sessions per filter, with no sequence | funnel = unique sessions that did each step in the time range, order not checked (supervisor approved the plan) | say what a number means on the panel itself |
+
+## M4 — Task 4.6 (event freshness probe)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| "found time − `@timestamp`" (protocol text) mixes two clocks | `@timestamp` is written in the Odoo container, the probe runs on Windows (0.4 s apart in 4.1) | delay = request sent → event found, both on the Windows clock (an upper bound: it includes the page); `@timestamp` → `event.ingested` kept as a second figure, both on Docker's clock | take both ends of a delay from one clock, and say which |
+| A probe event without the right tags would measure the wrong thing silently | a missing or wrong load-test key makes the event `human` | the probe stops if the page has no engine header or the event is not `traffic: probe` with this run's ID | check the tag of what you measure, not only that it arrived |
+| A unique query word could be changed before it is stored | the module masks emails and phone-like numbers and normalizes queries | words are letters only; a host test runs them through the module's own `stored_query` and `normalize_query` | test the key against the real transformation, not an assumption |
+| First probe run (200 events, 30 s timeout, uncommitted code, not citable): 5 events (2.5 %) not found in time | each was stored about 29.5 s after it happened (`@timestamp` → `event.ingested`), none lost: the flush job was not woken for them and they waited for the next wake-up (probably the next probe search, sent after the timeout). Exact cause not proven yet (Odoo 19 `ir_cron.py` `_process_job` clears triggers before the job runs, in the job's own transaction) | recorded run with `--timeout 90` so the wait is measured (`probe-events-20261204T160314Z`): 3 events took about 58 s and 1 about 89 s (found after the timeout, stored 89 s after it happened), so the job's 1-minute run did not always pick them up either; none lost. The missed wake-up was fixed after Task 4.6 (section "wake-up fix" below) | a timeout that cuts the tail hides the problem: look at what the timeouts became |
+| A module test failed once, then passed (`test_a_wake_up_creates_one_trigger_only`, 2 triggers instead of 1) | likely (reasoned from the code, not proven by a test): in a test, PostgreSQL's `now()` is the transaction's start; `_nudge` looks for a trigger with `call_at <= now()`, and Odoo rounds `call_at` to the second, so when the transaction started in an earlier second the first trigger is not seen | not fixed in Task 4.6 (outside the task): reported to the supervisor; made deterministic by the wake-up fix (triggers dated 5 s early) | `now()` in PostgreSQL is the transaction time, not the current time |
+
+## M4 — wake-up fix (missed wake-ups of the event flush job, between 4.6 and 4.7)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| About 2 % of probe events waited 56–89 s instead of about 1 s (Task 4.6 runs); none lost | **the clock of the Docker host steps back** by 0.5–1.1 s, about every 30 s (Odoo's own log times go backwards; 8 steps during the 200-event run `probe-events-20261204T165519Z`). Shown with debug logs of `_nudge` and `ir_cron` in a diagnostic run (`probe-events-20261204T163536Z`, uncommitted code, not citable; 3 slow events, each next to a step). Two ways: (1) the trigger got `call_at` = Python's `now` rounded to the second, a step back right after left it in the future, Odoo's cron thread found no ready job (`ir_cron.py` `_get_ready_sql_condition`) and slept until its 60 s poll (`service/server.py`, `SLEEP_INTERVAL`); (2) the row's `next_attempt_at` was written just before a step, so the run it woke found 0 due rows, and no new wake-up came | `CLOCK_SLACK_SECONDS = 5` in `models/event_outbox.py`: `_nudge` calls `ir.cron._trigger(now - 5 s)`, and `_due_rows` takes rows due up to 5 s ahead (retries wait 30 s or more, so they are unaffected). Module only, Odoo unchanged. Debug-level logs kept in `_nudge`. Run again (`probe-events-20261204T165519Z`, git b0535dd): 200 of 200 found, max 2.06 s (before: max 58.11 s, 1 timeout) | when a delay is a near-constant (about 56 s ≈ a 60 s poll), look for a missed signal; when log times go backwards, suspect the clock before the code |
+| The planned fix (always trigger, plus a watchdog in the wake-up thread) did not fit the cause | it was planned before the cause was known | the diagnosis came first (supervisor's "go" covered it); the skip in `_nudge` was kept and no watchdog was added; reported to the supervisor | diagnose before fixing a race |
+| One module test run (with `--es`) had an error in `test_a_missing_outbox_table_never_breaks_the_page` (HTTP read timed out), the rerun passed 131/131 | not investigated; the test does not use the changed code paths (no outbox row, no wake-up) | none | flaky HTTP timing under load, as seen in Task 4.4 |
+
+## M4 — Task 4.7 (milestone gate)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Clean start 375 s (target 300 s; M3 234 s) and snapshot restore 184 s (target 60 s; M3 78 s) at the gate | not investigated; the real stack's restart afterwards took 385 s too, so likely the machine (cold Docker cache, memory) rather than the stack definition | none: recorded as known limits in `M4.md` and the changelog | a target missed twice in a row needs its own task, not a retry |
+| A module test hit an HTTP read timeout at the gate (`test_reordering_a_past_order_logs_its_adds`), as another one did earlier the same day; both passed when run again alone | not investigated; both under load (the gate, or right after other suites) | rerun recorded, nothing changed | flaky timing tests should be named and counted, so a real failure is not dismissed as "flaky" |
+| `git worktree remove` failed with "Permission denied" after the gate | a process still held the folder (likely the shell's working directory) | the worktree was deregistered; the empty folder was removed with `rmdir` | leave a folder before removing it |
+| The gate waited for Odoo after each restart (the M3 lesson) | — | `wait_healthy` after `up`, module tests and restore: no step ran too early | a lesson written down is a lesson applied |

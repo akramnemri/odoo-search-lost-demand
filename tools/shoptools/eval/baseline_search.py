@@ -81,7 +81,10 @@ _FUZZY = re.compile(
 # A product link: /shop/<slug>-<id>, or /shop/<category>/<slug>-<id> on a category page
 # (website_sale/models/product_template.py:1117). Odoo keeps non-ASCII letters in slugs (12 of the 19,869
 # catalog products have Chinese, Hindi or Cyrillic ones, found in Task 3.4): a slug is anything but / ? # ".
-_PRODUCT = re.compile(r'href="/shop/(?!category/|cart|checkout|wishlist|page/)(?:[^"/?#]+/)?[^"/?#]*?-(\d+)"')
+# Since Task 4.3 a search result link ends with a query string (`?sid=<uuid>&pos=<n>`, click tracking).
+_PRODUCT = re.compile(
+    r'href="/shop/(?!category/|cart|checkout|wishlist|page/)(?:[^"/?#]+/)?[^"/?#]*?-(\d+)(?:\?[^"#]*)?"'
+)
 _GRID = 'id="o_wsale_products_grid"'
 
 

@@ -347,11 +347,13 @@ importable from the repository.
 
 ### Task 4.5 — Kibana dashboards (FR7) [HUMAN if no browser access]
 - Dashboards 1–6 of `04` §10 (7 comes with M7). Build in the Kibana UI (human, following the agent's panel-by-panel spec, or the agent
-  with browser access), export with the saved-objects API into `kibana/`, `uv run shop kibana import` restores them on a clean Kibana.
+  with browser access), export with the saved-objects API into `kibana/`, `uv run shop kibana import` (built in 4.1 for the
+  data view) restores them on a clean Kibana.
 - Manual: import on a fresh Kibana; generate some traffic by hand; watch the panels update with 5 s auto-refresh.
 
 ### Task 4.6 — Freshness probe
 - `uv run shop probe events --count 200` per `04` §11.4; record a run.
+- Clocks: Windows and the Docker containers may differ (0.4 s seen in 4.1): take both times of a delay from one clock.
 - Manual: run it; read p50/p95/max.
 
 ### Task 4.7 — Milestone note and promotion

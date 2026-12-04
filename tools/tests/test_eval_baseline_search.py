@@ -264,6 +264,20 @@ def test_parse_links_with_non_ascii_slugs_and_category_paths() -> None:
     assert parsed.template_ids == [14601, 5129, 77, 12]
 
 
+def test_parse_links_with_click_tracking_parameters() -> None:
+    """Task 4.3: result links carry `?sid=<uuid>&pos=<n>`; the parser must still find every product (it found
+    none in the first CI run of PR #44, which would have measured empty rankings without an error)."""
+    sid = "0b7e7c0a-6a8e-4a6e-9a4f-3c3c1c0f5d11"
+    grid = (
+        f'<a href="/shop/blue-lamp-31?sid={sid}&amp;pos=1">a</a>'
+        f'<a href="/shop/lamps-4/desk-lamp-32?sid={sid}&amp;pos=2&amp;attribute_values=7">b</a>'
+        '<a href="/shop/plain-12">c</a>'
+    )
+    parsed = bs.parse_shop_page(page("x", 3, []).replace("</section>", grid + "</section>"))
+
+    assert parsed.template_ids == [31, 32, 12]
+
+
 class _Response:
     def __init__(self, used: str | None) -> None:
         self.headers = {bs.ENGINE_USED_HEADER: used} if used else {}

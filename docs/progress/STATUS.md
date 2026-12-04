@@ -1,14 +1,41 @@
 # STATUS
 
-Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the manual test and the release
+Updated: 2026-12-04 by agent session 15 — wake-up fix merged (PR #48, bb8a99c); Task 4.7 gate done, docs PR open (`docs/m4-checkpoint`)
 
 ## Current position
-- Milestone: M3 — Search engine (FR1–FR3, fallback, synonyms). M2 released 2026-11-19 (PR #32 4f62925, release PR
-  #33 merge commit 8c7558a, tag `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- M3 order: 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → **3.7**. Task 1.6 (interview) still open, in parallel
-- Task: **3.7 — checkpoint "search works" and promotion** — state: **prepared, stale table headers fixed; waiting for the manual test, "merge", then the release PR and the tag `m3-search`**
-- Branch / PR: `docs/m3-checkpoint` (from `develop` e880c7b) — PR to `develop` opened 2026-11-28
-- Local checkout: on `docs/m3-checkpoint`; ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
+- Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
+  `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
+  `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
+- M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
+- Task: **4.7 — Milestone note and promotion** — state: **in progress** on `docs/m4-checkpoint` (from `develop`
+  bb8a99c; plan approved 2026-12-04: "go", with stopping the real stack and the `upwilling-*` containers during the
+  gate and `down -v` on the regress project only): gate run, note and changelog written, **docs PR open to
+  `develop`, waiting for the checks and the supervisor's "merge"**; then the release PR `develop` → `main` and the tag
+  `m4-events`. Decision 2026-12-04 (agent's recommendation in the plan, not objected to): the open limits (slow return
+  after an Elasticsearch restart, slow restore) do not block the release; they are listed as known limits
+- Wake-up fix merged 2026-12-04: PR #48, squash commit bb8a99c on `develop`, 6 checks green, manual test passed
+  2026-12-04 (agent: 50/50 events, max 1.96 s)
+- Task 4.6 merged 2026-12-04: PR #47, squash commit 31b62ad on `develop`, 6 checks green, manual test passed
+  2026-12-04 (run by the agent at the supervisor's request); recorded with `--timeout 90` (option A)
+- Task 4.5 merged 2026-12-03: PR #46, squash commit a9cd356 on `develop`, 6 checks green, manual test passed
+  2026-12-03; the test space `import-check` was deleted by the supervisor (2026-12-04, only `default` left)
+- Task 4.4 merged 2026-12-03: PR #45, squash commit 721dfb3 on `develop`, 6 checks green, manual test passed
+  2026-12-03
+- Branches: GitHub deletes a PR's branch when it is merged (repository setting "Automatically delete head
+  branches" on; seen 2026-12-03 with PR #46). On GitHub only `develop`, `main` and `spike/event-pipeline` are
+  left (checked 2026-12-03); local copies of every merged branch are kept (`feat/kibana-dashboards`,
+  `feat/cart-events`, `feat/search-events`, `chore/event-pipeline-decision`, …). Supervisor (2026-12-03): leave
+  them as they are. `spike/event-pipeline` (spike code, never merged): local and remote
+- Task 4.3 merged 2026-12-02: PR #44, squash commit 943fa5d on `develop`, 6 checks green, manual test passed
+  2026-12-02
+- Task 4.2 merged 2026-12-02: PR #43, squash commit 573210c on `develop`, 6 checks green
+- Task 4.1 merged 2026-12-01: PR #42, squash commit 733ff0a on `develop`, 6 checks green
+- The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
+  2026-12-01)
+- Merged branches still present locally (never deleted without the supervisor): `docs/m3-checkpoint`,
+  `feat/baseline-search`, `feat/catalog-availability`, `feat/catalog-import`, `feat/catalog-stock`,
+  `feat/slice-enrichment`, `feat/slice-query-sets`, `feat/synonyms`, `feat/event-stream`
+- Local checkout: ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
   interim demo script `docs/report/notes/M3-demo.md` stays local and untracked (never committed unless asked;
   listed in `.git/info/exclude`, local only)
 - Repository: https://github.com/akramnemri/odoo-search-lost-demand (public, default branch `develop`)
@@ -74,7 +101,8 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
   above — **the baseline every campaign restores**, protocol §8); `before-2-4a` (2026-11-14, 19.8 MB: module
   19.0.0.1.0, no catalog); `baseline-empty` (2026-11-06, 6.9 MB: 1 product, module not installed);
   `after-1-2a-manual-test` (2026-11-06, older: its integration user cannot create products)
-- Module `website_sale_lost_demand` **19.0.0.5.0** in `shop` (Task 3.3 branch, upgraded 2026-11-20 after
+- Module `website_sale_lost_demand` **19.0.0.6.0** in `shop` (checked in the database 2026-12-02). Before it,
+  19.0.0.5.0 (Task 3.3 branch, upgraded 2026-11-20 after
   `uv run shop env init` added `LOAD_TEST_KEY` to `.env` and `docker compose up -d odoo` recreated the container
   so it reads `LOST_DEMAND_LOAD_TEST_KEY`; then `docker compose restart odoo`). 19.0.0.4.0 (upgraded 2026-11-20 with `odoo module upgrade`, 10 s,
   then `docker compose restart odoo`; 19.0.0.3.0 earlier that day, 19.0.0.2.0 since 2026-11-14). The upgrade logs
@@ -92,7 +120,15 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
   v2 14 s, v3 21 s (CLI), v4 28 s (Settings button), v5 17 s (CLI). Synonyms set `shop-synonyms`: created empty
   by the first rebuild. The probe runs and the manual test left 64 inventory moves in `shop` on 2026-11-20
   (each stock change undone by a second adjustment); every price and quantity is back to its value
-- Events stored: 0
+- `.env` has `EVENT_HASH_SECRET` since 2026-12-02 (`shop env init`, Task 4.3); the `odoo` container reads it
+  (recreated with `docker compose up -d odoo`); module **19.0.0.8.0** in `shop` (upgraded 2026-12-03 from `feat/cart-events`, no warning: three columns
+  `lost_demand_*` on `sale_order`; 19.0.0.7.0 on 2026-12-02)
+- `shop-events` holds 11 events after the 4.3 manual test: the 2 samples (`probe`) and 9 `human` events of the
+  agent's test browsing (6 searches, 2 clicks, 1 product view; 11 distinct IDs). Real events from now on
+- Event stream `shop-events` (Task 4.1, 2026-12-01): definition 1, ILM `shop-events-policy`, pipeline
+  `shop-events-ingest`; 2 sample events (`traffic = probe`); Kibana data view "Shop events" imported. Still 2 events
+  after the Task 4.2 spike (checked 2026-12-02); its test stream `shop-events-test-spike42-main` was deleted, its
+  throwaway containers and volumes (`ldspike`) removed
 
 ## Last completed tasks
 - 0.1 — Machine inventory (read-only) — confirmed 2026-10-28 (no PR: before the repository existed)
@@ -447,6 +483,34 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
   ambiguous (CPR trainers). Agent note: scratch checks on throwaway indices used the `odoo_app` account of `.env`;
   local branches already squash-merged were deleted (`git branch -D`) when starting 3.4, 3.5 and 3.6
 
+- 3.7 — merged 2026-11-28 (PR #40, squash fc7da99); M3 released the same day (PR #41, 6535414, tag `m3-search`):
+  demo script `docs/report/notes/M3-checkpoint.md`, regression gate and note `docs/report/notes/M3.md`, NDCG table
+  headers read from the run. Module 19.0.0.6.0; 652 tools tests, 85 module tests. Dev NDCG@10 (shop page,
+  `results/summary/ndcg-dev-both.md`, run `ndcg-dev-both-20261128T225048Z`): `es_tuned` 0.5320. The test set has never
+  been used
+
+- 4.1 — merged 2026-12-01 (PR #42, squash 733ff0a; branch `feat/event-stream`): `elastic/events/` (ILM policy, ingest pipeline, index template),
+  applied by `es-setup`, which creates the stream when missing; roles tightened (read and add only on `shop-events`;
+  `shop_tools` may create and delete `shop-events-test-*`); pipeline refuses missing required fields, unknown values
+  and `_id` ≠ `event.id` (ADR-009); `uv run shop test events` (also a step of the CI `module` job), `shop events
+  sample`, `shop kibana import` (brought forward from 4.5), doctor checks. Found by the live tests: the `fail`
+  processor answers 500 (scripts now: 400). Checks: 681 tools tests, 52 event tests, 85 module tests, doctor 57 OK,
+  1 WARN, 0 FAIL. Observations, not recorded runs: pipeline 4–13 µs per event (4 × 5,000 events); the Windows and
+  Docker clocks differ by about 0.4 s (matters for 4.6). **Manual test passed
+  2026-12-01, run by the agent** on the supervisor's request (the supervisor signed in to Kibana): sample sent; both
+  sample events shown in Discover, data view "Shop events", no test event; 52 event tests; doctor 57 OK, 1 WARN (free
+  disk 21.9 GB, FAIL below 20), 0 FAIL. The second sample was received 0.10 s after its own time (the first 0.44 s
+  before): the clock gap is not constant. Not tested: a rollover (needs `elastic`), a clean start
+  from empty volumes on this laptop (CI does it)
+- 4.2 — [SPIKE] done 2026-12-02 (no module code): options A1, A2, B, C, then D in a second round, measured on a
+  copy of `shop` with 0 and 4 workers (delay, added page time, faults, outages, kills, read-only route), and the
+  real Elasticsearch stopped for 2 minutes (D5). No option met every limit fixed before measuring; D missed one
+  (4 workers, added search time, upper end 10.19 ms against 10 ms). **The supervisor chose D** ("1, choose D"):
+  ADR-008 Accepted, `01` §9 updated. Conclusion: `docs/report/notes/spike-4.2-event-pipeline.md` (observations, not
+  report figures); spike code `spike/event-pipeline`; raw lines `local/spike42/` (not in git). Checks 2026-12-02 on
+  the docs branch: lint passed, 681 tools tests, 52 event tests, 85 module tests (`--es`), compose config, doctor
+  58 OK, 0 WARN, 0 FAIL, 1 SKIP
+
 ## Latest results
 - **Starting synonym list with tiers** (runs `ndcg-dev-direct-20261128T204514Z`, `ndcg-dev-typo-direct-20261128T204555Z`
   against the empty-set runs of 2026-11-27; `results/summary/ndcg-dev-direct.md`, `ndcg-dev-typo-direct.md`): `es_tuned`
@@ -556,6 +620,114 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
 - `.odoo-src/` layout `.odoo-src/odoo/...` and translations (`*.po`) excluded by default, `--with-translations` to
   include them (supervisor, 2026-10-29). Copy method: `tar` stream from `docker run --rm --network none`, not
   `docker create` + `docker cp` (no leftover container, exclusion at the source, symlinks skipped on Windows)
+- 4.3 — implemented 2026-12-02 on `feat/search-events`, merged 2026-12-02 (PR #44, squash 943fa5d, 6 checks green). Module
+  19.0.0.7.0: `services/events.py` (search/click/product_view builders, 04 §8.1 normalization copied from the
+  tools with a test that both agree, email/phone masks before the 200-character cap, HMAC session hash of the
+  first 42 characters of Odoo's session ID, traffic/run headers only with the load-test key: keyed without a
+  traffic header = `eval`), `services/event_sender.py` (bulk `create`, 201/409/400 final, other statuses
+  retried, only the error type logged), `models/event_outbox.py` (`lost_demand.event.outbox`, pre-commit write
+  in a savepoint with a 200 ms lock timeout, `Waker` thread per process, job every minute + woken, 24 h
+  retention as `ir.config_parameter`, `serves_the_shop`), `shop`/`product` overrides and the `product_href`
+  template (`sid`, `pos`). Fixed during the task: the job compared PostgreSQL's time with Python's (seconds only)
+  and skipped rows of the same second (found by the first module run, 5 failures). Not as planned: the "down,
+  then delivered" check against the real cluster runs from the host (`shop test events`, `shop_tools`, test
+  stream): `odoo_app` cannot write to test streams; the Odoo tests use a fake stream. Checks: lint passed,
+  760 tools tests, 55 event tests, 109 module tests (`--es`), compose config, doctor 56 OK, 2 WARN (free disk
+  49.8 GB; module 19.0.0.6.0 in `shop`), 0 FAIL. **CI's first run failed** (lint: detect-secrets on a test
+  line; module: 13 shop-search tests): CI's container has the secret, so result links end in `?sid=&pos=`,
+  and the tests' link pattern (and the **evaluation page parser** of `baseline_search.py`, used by NDCG's
+  page mode) found no product. Locally the container had no secret yet. Both patterns fixed, parser test
+  added (e537638); then 6 checks green, 761 tools tests, 109 module tests with the secret loaded.
+  **Manual test passed 2026-12-02** (agent, built-in browser + read-only queries as `shop_tools`): result links
+  carry `sid` and `pos` (1–21 on page 1, 22–36 on page 2); `search` and `click` share `search.id` and
+  session; page 2 and position 24 recorded; an email and phone typed in a search stored as `<email>`,
+  `<phone>` (no event holds the raw text); invalid `sid`/`pos` gave a `product_view`; `_id` = `event.id`;
+  delays 0.1–0.7 s (one 26 s while the module tests created `shop_test` on the same Odoo); outbox empty.
+  Observed: right after Odoo's restart every shop search fell back (`odoo_fallback`): Elasticsearch was cold
+  (the shop query took 1,816 ms once, then 66–90 ms); once warm, `es_tuned_stock`, `took_ms` 61 — the known
+  "slow return after a restart" issue, not this task. Doctor 57 OK, 1 WARN (free disk 48.4 GB), 0 FAIL
+- 4.7 — regression gate 2026-12-04 (items 1–6 and 10, `develop` bb8a99c, isolated worktree and Compose project
+  `odoo-search-lost-demand-regress`, empty volumes, `down -v` afterwards; real stack and the 11 `upwilling-*`
+  containers stopped meanwhile and restarted after; real volumes untouched): table in `docs/report/notes/M4.md`.
+  Passed: license basic; database 191 s, module 19.0.0.8.0 in 17 s; import 500 twice (2nd unchanged), verify 10/10,
+  full import 758 s, verify 50/50; index 19,869 in 32 s; search `es_tuned_stock`, fallback with Elasticsearch
+  stopped; product freshness 10/10 p95 8.43 s; Kibana import into an empty Kibana, 6 dashboards; event freshness 20/20
+  p95 7.54 s; NDCG `es_tuned` 0.5324 vs 0.5320 recorded (others within 0.0002). **Not within target:** clean start
+  375 s (300 s), snapshot restore 184 s (60 s); shop back on Elasticsearch 128 s after its restart. Module tests
+  130/131 (HTTP read timeout in `test_reordering_a_past_order_logs_its_adds`), 131/131 run again alone. Doctor at the
+  end 54 OK, 5 WARN (worktree: no raw ESCI ×3, no `.odoo-src/`; disk 44 GB), 0 FAIL. Real stack after: healthy in
+  385 s, doctor 58 OK, 1 WARN (disk), 0 FAIL. Gate log `local/logs/m4-gate-20261204.log` (not in git)
+- Wake-up fix (between 4.6 and 4.7) — merged 2026-12-04 (PR #48, squash bb8a99c, 6 checks green), on
+  `fix/event-wakeup` (supervisor's "go" 2026-12-04, Odoo restart allowed for a debug log level). Cause shown with
+  debug logs: the Docker host's clock steps back 0.5–1.4 s about every 30 s; fix `CLOCK_SLACK_SECONDS = 5` in
+  `models/event_outbox.py` (triggers dated 5 s early, rows due up to 5 s ahead). Probe again
+  (`probe-events-20261204T165519Z`, git b0535dd): 200/200, p50 0.97 s, p95 1.14 s, max 2.06 s (before: max
+  58.11 s, 1 timeout). Deviation from the plan: no "always trigger" and no watchdog (the cause did not need
+  them). Checks: lint, tools tests 798 passed, module tests 114/114 and `--es` 131/131 (first `--es` run: 1
+  HTTP timeout in `test_a_missing_outbox_table_never_breaks_the_page`, rerun passed). **Manual test passed
+  2026-12-04** (agent, at the supervisor's request): `uv run shop probe events --count 50` (run
+  `probe-events-20261204T183217Z`): 50/50 found, 0 timeouts, p50 1.03 s, p95 1.17 s, max 1.96 s; 2 clock steps
+  back during the run (1.41 s and 0.72 s), within the 5 s slack
+- 4.6 — merged 2026-12-04 (PR #47, 31b62ad, squash, 6 checks green, after the manual test).
+  `uv run shop probe events [--count 200] [--timeout 30]` (`tools/shoptools/probe_events.py`): real shop
+  searches over HTTP, one at a time, load-test key + `X-Lost-Demand-Traffic: probe` + `X-Lost-Demand-Run`, one
+  session (cookie), unique letters-only words (`probe` + 12 letters; a test runs them through the module's
+  `stored_query`/`normalize_query`); delay = request sent → event found by `_search` on `shop-events` (as
+  `shop_tools`), both on the Windows clock; also page time and `@timestamp` → `event.ingested`; 5 warm-ups
+  recorded, not counted; stops if an event is not `probe` with this run's ID. **Recorded run**
+  `probe-events-20261204T160314Z` (git 19d213a, 200 events, timeout 90 s): `results/summary/freshness-events.md`
+  — p50 0.99 s, p95 1.17 s (target < 10 s met), 196 within 10 s, max 58.11 s and 1 timeout (stored 89 s after it
+  happened); all 205 events of the run are in the stream (none lost). First run `...T155405Z` (30 s timeout,
+  uncommitted code, not citable): 5 of 200 cut off, each stored ~29.5 s after it happened. About 2 % of events
+  miss the flush job's wake-up and wait for a later one (ADR-008): **follow-up**. Checks: lint passed, 798 tools
+  tests, compose config, doctor 58 OK, 1 WARN (free disk 49.1 GB), 0 FAIL; module tests 130: the first run had 1
+  failure (`test_a_wake_up_creates_one_trigger_only`, 2 triggers instead of 1), the second run alone passed
+  130/130 (flaky; likely cause in the engineering log, not fixed). Probe events sent: 6 (smoke) + 205 + 205.
+  **Manual test passed 2026-12-04** (agent): `uv run shop probe events --count 20` (run
+  `probe-events-20261204T161453Z`, 25 events): 19 of 20 in 0.34–2.09 s (p50 0.98 s), event 4 a timeout at 30 s —
+  stored 28.7 s after it happened (the known missed wake-up), all 25 in the stream; `git checkout
+  results/summary/freshness-events.md` put back the recorded table, tree clean
+- 4.5 — merged 2026-12-03 (PR #46, squash a9cd356, 6 checks green); implemented on `feat/kibana-dashboards`.
+  `kibana/dashboards.ndjson`: dashboards 1–6 of `04` §10 (ids `shop-dashboard-<n>-<name>`) and the saved Discover
+  session `shop-latest-searches`; each dashboard: filter `source: shop and not traffic: (eval or probe)`,
+  auto-refresh 5 s, time range 15 min (1) or 7 days (2–6); by-value Lens panels on the data view `shop-events`,
+  indexed fields only. Built by the agent in the built-in browser (Kibana 9.5.5, basic): one panel by hand to learn
+  the saved format, the others written as saved objects, imported, each dashboard checked in the UI against the
+  real events (funnel 3/2/1/1 sessions, zero-result share 12.5 %, fallback rate 75 %), then exported by Kibana.
+  Funnel = unique sessions per step in the time range, order not checked. `shop kibana import`: data views first
+  (a clean Kibana refused dashboards otherwise), new `--space`. Doctor check `dashboards` (all 6 in Kibana).
+  Clean import test: space `import-check` (created by the supervisor) — 1 + 7 objects imported, all 6 dashboards
+  render; Kibana gave the objects new ids there (ids are unique across spaces), references followed. Checks:
+  lint passed, 783 tools tests, compose config, doctor 58 OK, 1 WARN (free disk 43.6 GB), 0 FAIL; module tests
+  skipped (no Odoo change). The temporary format-probe dashboard was deleted (supervisor's OK). **Manual test
+  passed 2026-12-03** (agent, built-in browser, guest shop tab next to dashboard 1): 5 searches (`running shoes`,
+  `zzqx` — still 1 fuzzy result, `trainers`, `yoga mat`, `qwxzvbnmkjhg` — 0 results), 1 click, add to cart,
+  remove from cart; dashboard 1 updated by its 5 s refresh alone (8 events by type, active sessions 1, the 5
+  searches with results and engine); 2: funnel 3/2/1/1 → 4/3/2/1 sessions; 3: the 5 queries; 4: zero-result share
+  2/13 = 15.4 %, `qwxzvbnmkjhg` listed; 5: new category "Sports & Outdoors" (3 events); 6: fallback 7/13 = 53.8 %.
+  Filter check: without the pill the rate became 7/15 = 46.7 % (the 2 probe searches), back to 53.8 % after
+  reload (nothing saved). No purchase made. Observed, not this task: `yoga mat` and `windex` record
+  `search.result_count` 1,000 (looks like a cap on the count shown); the first search after a while fell back
+  (`odoo_fallback`, known cold-start issue). Screenshots S4.7–S4.12 not captured
+- 4.4 — merged 2026-12-03 (PR #45, squash 721dfb3, 6 checks green); implemented on `feat/cart-events`. Module
+  19.0.0.8.0: `controllers/cart.py` wraps `add_to_cart` (and so `quick_add`), `update_cart`, `clear_cart` and
+  `my_orders_reorder` (its own `Cart()` instance bypasses a subclass override): cart quantity per product
+  before and after `super()`, rise = `add_to_cart`, fall = `remove_from_cart`, `cart.quantity` = size of the
+  change; the session hash, traffic and run ID stored on the order (`sale.order.lost_demand_*`, administrators
+  only). `models/sale_order.py`: after `action_confirm()`'s `super()`, shop orders (`website_id`) log one
+  `purchase` per product line (no section, note, delivery or down-payment line), `order.id` = `name`,
+  `order.line_amount` = `price_total`; an order without a stored session hash logs none. Product facts shared
+  by click, cart and purchase events (`product_facts`, `_event_product_facts`). Checks: lint passed, 775 tools
+  tests, 55 event tests (`shop test events`), 130 module tests (`--es`, secret loaded; 21 new), compose
+  config, doctor 57 OK, 1 WARN (free disk 45.3 GB), 0 FAIL. Two earlier module runs each failed one *other*
+  timing test (index sync retry, a search timeout, the 2 s cluster status) while other suites or Docker
+  start-up loaded the laptop; the third run, alone, passed 130/130. **Manual test passed 2026-12-03** (agent,
+  built-in browser, guest; read-only queries as `shop_tools`): add 2 → `add_to_cart` 2; a second product →
+  `add_to_cart` 1; cart line 2 → 1 → `remove_from_cart` 1; no purchase event at the payment step; Demo payment
+  "Successful" → order S00005 (3 lines incl. a free delivery line) → exactly 2 `purchase` events, `order.id`
+  S00005, `line_amount` 36.99 and 40.99; all 5 events share `session.id` = the order's stored hash, `human`,
+  `_id` = `event.id`; delays 0.06–0.11 s (cart) and 1.2 s (purchase); outbox empty. Synthetic guest data
+  (example.com). Not captured: screenshots S4.5–S4.6 (checked by queries instead of Discover)
 - Odoo image: client set pinned and hash-locked (`--require-hashes`, wheels only, `--no-deps`) after two SonarCloud
   findings on PR #8 (docker:S8541, docker:S8544); `typing-extensions` 4.16.0 shadows Ubuntu's 4.10.0 in `/usr/local`
 - SonarCloud runs on PRs (added outside the agent, first seen on PR #8); not a required check. CI `uv` calls use
@@ -581,6 +753,26 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
   `pyproject.toml`); ruff ignores F401 in addon `__init__.py` and B018 in manifests (Odoo conventions)
 
 ## Open issues / risks
+- **Slow clean start and snapshot restore at the M4 gate** (2026-12-04): 375 s (target 300 s) and 184 s (target
+  60 s), both slower than at M3; the real stack's restart also took 385 s. Not investigated (likely the machine)
+- **Flaky HTTP read timeouts in module tests** (2026-12-04, two different tests, each passing on a rerun)
+- **Docker host clock steps back** (found 2026-12-04, wake-up fix): 0.5–1.4 s about every 30 s. The event
+  pipeline now tolerates 5 s; other time-based code (Odoo's own triggers, product sync freshness) may see it too,
+  not checked. Cause on the host (Docker Desktop / WSL time sync) not investigated (outside the project)
+- **Slow return after an Elasticsearch restart (known limit, supervisor's decision: not fixed now).** Demo test of
+  2026-11-29: every step the agent ran worked once warm (the backend synonyms step was not part of it). After an
+  Elasticsearch restart the shop stayed on fallback for over 180 s once (about 30 s and 70 s in two later runs); the
+  first searches after a cold start fell back too. Log: retries missed the 0.5 s deadline while Elasticsearch was
+  cold, and each miss reopened the circuit breaker; other containers (`mlops-lab-*`) were running, their effect was
+  not tested. No error page
+- Snapshot restore took 78 s at the M3 gate (target 60 s): open
+- Known search limits (decided): sold-out exact matches come after weaker in-stock ones (stock rule (a)); weak matches
+  surface when sorting by price; "trainers" also matches CPR/AED trainers
+- Rebuild the index and let the outbox empty before measuring
+- Only `ODOO_DB_NAME` may write to the shop's Elasticsearch from scheduled jobs (`serves_the_shop`): Odoo runs the jobs
+  of every database it owns. The event sender (4.2/4.3) must keep this guard
+- Free disk 21 GiB (about 22.5 GB) on 2026-12-01: enough for M4, not for REES46 in M7 (13.7 GB plus the events). Docker has 12.5 GB of memory
+  (8.3 GB before); `odoo:19.0-20261015` is on the machine again (our image was built from nothing at the M3 gate)
 - PyCharm Pro trial ends 2026-11-14. Supervisor decision (2026-11-13): apply for the free JetBrains educational (student)
   license, which keeps the Docker Compose interpreter; free, verified by university email, ISIC/ITIC card or GitHub
   Student Pack, valid one year and renewable while a student (JetBrains sales FAQ). Applying is human-only. Until it is
@@ -593,7 +785,8 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
   2026-11-06). Docker images 18.9 GB (14.7 GB unused, mostly other projects). Datasets (ESCI 1.1 GB, REES46 13.7 GB)
   come in M2/M7. Never prune without the supervisor
 - The supervisor's kind cluster (`mlops-lab-*`, `kind-registry`, another project) restarts with Docker Desktop; the agent
-  stopped it on request (2026-11-14), never removed
+  stopped it on request (2026-11-14, and again 2026-12-04 when the PC froze: about 2 GB, 50–60 % CPU), never
+  removed. Start again: `docker start kind-registry mlops-lab-control-plane mlops-lab-worker mlops-lab-worker2`
 - `shop test module` takes about 85–90 s (fresh `shop_test` with `website_sale` and its dependencies) and runs a second
   Odoo process in the `odoo` container next to the development server
 - Kibana and Elasticsearch memory under real dashboard and indexing load is not measured yet (M4, M7, M8)
@@ -609,13 +802,21 @@ Updated: 2026-11-28 by agent session 10 — Task 3.7 prepared: waiting for the m
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
+- Screenshots S3.1–S3.14 not done
 - Calendar of milestone dates in `docs/ai/05_ROADMAP.md` (optional, helps warn about delays)
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** (1) run `docs/report/notes/M3-checkpoint.md`; (2) done: the generators' stale header text is fixed and the tables regenerated (652 tool tests); (3) "merge" of the 3.7
-  PR after CI, then the release PR `develop → main` (merge commit) and the tag `m3-search`. Regression gate of
-  2026-11-28 passed (items 1–5 and 10): `docs/report/notes/M3.md`
+- **Supervisor:** say "merge" for the Task 4.7 docs PR when the checks are green; then "merge" for the release
+  PR `develop` → `main` (merge commit), after which the agent tags `m4-events`. Screenshots S4.1–S4.12 still to capture.
+  Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
+  changes by itself (cart page clean-up, abandoned-cart revival, login merge) are no events; purchase events
+  carry no quantity (the schema has none for them). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
+  login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
+  `eval`. Follow-ups noted: no "events waiting" line yet on the settings page or in the doctor; bots and
+  crawlers count as `human`; screenshots S4.3–S4.4 not captured (checked by queries instead of Discover)
+- Known from 4.2: with both job workers busy, events wait up to about 40 s; the added page time with 4 workers is
+  not proven under 10 ms (ADR-008, revisit)
 - Task 3.4's manual-test steps, for reference: (1) `uv run shop eval ndcg --engine all --mode both` (about 7 min; the stack up,
   Kibana not needed); (2) open `results/summary/ndcg-dev-both.md`; (3) run it again and compare the table rows
   (`git diff results/summary/ndcg-dev-both.md` shows only the run line); optional: `--mode direct` alone

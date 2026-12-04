@@ -98,3 +98,48 @@ sequenceDiagram
 | S3.12 | `results/summary/tuning-dev.md` (rendered) | the tuning table: one row per experiment, decision column | to capture |
 | S3.13 | Odoo › Website › Configuration › Search synonyms | the list of the 20 starting rules, and a rule's form with "Sent to search" | to capture |
 | S3.14 | Shop, a rule "laptop, pc" | `/shop?search=pc`: more results, PC products still first (typed words rank first) | to capture |
+
+## D5 — From an event to the event stream (Task 4.1, FR6)
+
+```mermaid
+flowchart LR
+    S[Sender: Odoo, probes, replay<br/>read and add only] -->|create, _id = event.id| P[Pipeline shop-events-ingest<br/>stamps event.ingested<br/>required fields, known values, id]
+    P -->|missing or unknown value: 400| X[Refused]
+    P --> M[Strict mapping, 04 section 7]
+    M -->|unknown field or wrong type: 400| X
+    M -->|same id again: 409| X
+    M --> D[Data stream shop-events<br/>new backing index at 10 GB or 90 days, nothing deleted]
+    D --> K[Kibana data view Shop events]
+```
+
+## D6 — Event pipeline chosen in Task 4.2 (ADR-008)
+
+```mermaid
+sequenceDiagram
+    participant R as Shopper request
+    participant DB as PostgreSQL (outbox)
+    participant T as Background thread (one per process)
+    participant J as Flush job (ir.cron)
+    participant ES as Elasticsearch shop-events
+    R->>DB: pre-commit: insert event row (savepoint, never raises)
+    R->>DB: commit (page, order and event together)
+    R-->>T: post-commit: wake (at most once per second)
+    R->>R: response sent
+    T->>DB: short cursor: ir.cron._trigger() unless a trigger waits
+    J->>DB: read rows (SKIP LOCKED)
+    J->>ES: bulk create, _id = event.id
+    ES-->>J: 201 / 409 / 400 final, 429 / 5xx retry
+    J->>DB: delete settled rows (every minute if no wake-up)
+```
+
+## Screenshots to capture — M4
+
+| # | Screen | What it must show | State |
+|---|---|---|---|
+| S4.1 | Kibana › Discover, data view "Shop events" | the sample event: `event.type: search`, `traffic: probe`, `@timestamp` and `event.ingested` | to capture (4.1 manual test) |
+| S4.2 | Terminal | `uv run shop test events`: 52 tests passed | to capture |
+| S4.3 | Shop search results, browser developer tools or the link's address | a result link ending in `?sid=<uuid>&pos=2` (Task 4.3) | to capture (4.3 manual test) |
+| S4.4 | Kibana › Discover, data view "Shop events" | a `search` and its `click` with the same `search.id`, `traffic: human`, the hashed `session.id` | to capture (4.3 manual test) |
+| S4.5 | Kibana › Discover, data view "Shop events", filter `event.type: add_to_cart or remove_from_cart or purchase` | a guest's `add_to_cart`, `remove_from_cart` and the `purchase` events of the order (same `session.id`, `order.id` = the order reference, `order.line_amount`) | to capture (4.4 manual test) |
+| S4.6 | Odoo › Sales › the order of the 4.4 manual test | the order reference that `order.id` repeats (no customer data in the event) | to capture (4.4 manual test) |
+| S4.7–S4.12 | Kibana › Dashboards › "1 · Live activity" … "6 · Search performance" | each dashboard with the default filter pill, 5 s refresh, panels filled by the manual-test traffic | to capture (4.5 manual test; the milestone note lists them) |

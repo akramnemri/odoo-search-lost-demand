@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Task 4.3: click tracking. On a search results page, every product link carries `sid` (the search
+         event's UUID) and `pos` (the 1-based position across pages), so the product page can log a `click`
+         linked to its search (docs/ai/01_ARCHITECTURE.md §9).
+
+         Odoo 19.0: website_sale/views/templates.xml l.827, template `website_sale.products`, sets
+         `product_href` = product._get_product_url(category, product_query_params, grouped_attributes_values)
+         for each tile (website_sale/models/product_template.py l.1117). We give it a copy of the query
+         parameters with `sid` and `pos` added (controllers/main.py, `lost_demand_link_params`), only when the
+         controller put that function in the page's values: other pages keep Odoo's links unchanged. -->
+    <template id="products_click_tracking" inherit_id="website_sale.products" name="Lost demand: click tracking">
+        <xpath expr="//t[@t-set='product_href']" position="attributes">
+            <attribute name="t-value">product._get_product_url(category, lost_demand_link_params(product, product_query_params) if lost_demand_link_params else product_query_params, grouped_attributes_values)</attribute>
+        </xpath>
+    </template>
+</odoo>

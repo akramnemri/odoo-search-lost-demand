@@ -56,8 +56,8 @@ outbox table **in the same transaction** (if Odoo rolls the change back, the out
 
 ```python
 def write(self, vals):
-    result = super().write(vals)                       # Odoo saves the product as usual
-    if INDEXED_TEMPLATE_FIELDS.intersection(vals):     # name, price, brand, categories, published, active, ...
+    result = super().write(vals)  # Odoo saves the product as usual
+    if INDEXED_TEMPLATE_FIELDS.intersection(vals):  # name, price, brand, categories, published, active, ...
         self.env["lost_demand.index.queue"]._enqueue(self.ids)
     return result
 ```
@@ -156,13 +156,13 @@ def _shop_lookup_products(self, options, post, search, website):
     choice = choose_engine(request.httprequest.headers, load_test_key(os.environ))
     text = clean_query(search)
     if not text or choice.engine == ODOO:
-        return self._lost_demand_native(...)            # super(): category browsing stays Odoo's
+        return self._lost_demand_native(...)  # super(): category browsing stays Odoo's
     try:
         hits = search_template_ids(es_service(), "shop-products", choice.engine, text, filters, 1000)
     except (EsUnavailable, ConfigError, MalformedResponse):
-        return self._lost_demand_native(...)            # super(): Odoo's native search
+        return self._lost_demand_native(...)  # super(): Odoo's native search
     products = self._lost_demand_products(hits.ids, options, post, website)
-    return False, len(products), products               # no "similar word": Elasticsearch's answer is final
+    return False, len(products), products  # no "similar word": Elasticsearch's answer is final
 ```
 
 `_lost_demand_products` re-filters Elasticsearch's IDs with **Odoo's own base domain**, taken from
@@ -232,3 +232,72 @@ The ranking side (typed words, then synonyms, then the rest) is in our query cod
 `lost_demand.synonym._active_rules()` (Odoo's registry cache, `tools.ormcache`, cleared by every change).
 The scheduled job acts only in the shop's own database (`serves_the_shop`): Odoo's server runs the jobs of
 every database it owns (`odoo/service/server.py`, `cron_database_list`).
+
+## Task 4.1 — event data stream
+
+No Odoo code: no method or view inherited, module version unchanged (19.0.0.6.0).
+
+## Task 4.2 — event pipeline spike (decision only)
+
+No module code: the spike ran on branch `spike/event-pipeline` (never merged). What Task 4.3 will use, read in
+Odoo 19.0 (details and line numbers in `docs/report/notes/spike-4.2-event-pipeline.md`):
+
+- **`cr.precommit`** (`odoo/sql_db.py`, `BaseCursor.flush`): the event row is written just before the request's
+  commit, inside a **savepoint** (`sql_db.py` `Savepoint`), so a failing write is undone alone and the page goes on.
+- **`cr.postcommit`** (`Cursor.commit`): after the commit, a background thread is woken; it opens its own cursor
+  (`orm/registry.py` `Registry.cursor`) and calls **`ir.cron._trigger()`** (`base/models/ir_cron.py:735`) only if no
+  trigger waits. Odoo's `retrying` (`service/model.py:160`) runs the post-commit callbacks before the response.
+- **Odoo's job runner**: a woken job runs within about a second (`_process_jobs_loop`, `_acquire_one_job` with `FOR
+  NO KEY UPDATE SKIP LOCKED`); without a wake-up it waits for the next minute (`service/server.py`,
+  `SLEEP_INTERVAL = 60`). Two job workers by default: long jobs hold events back.
+- **Read-only routes** (`http.py` `Request._serve_db`): with a read-only cursor the row cannot be written; Odoo uses
+  one only with a replica database or in tests (`orm/registry.py:258`). The shop's `shop` (`website_sale/controllers/
+  main.py:285`) and `product` (559) routes are read/write.
+
+## Task 4.3 — search and click events (FR6)
+
+Module 19.0.0.7.0. Read in Odoo 19.0 (`.odoo-src/odoo/addons`) before overriding:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `website_sale/controllers/main.py:285`, `WebsiteSale.shop()` | builds the products page and returns `request.render("website_sale.products", values)`: a **lazy** response, rendered after the controller returns | after `super()`, only with a search text and that template: one `search` event (query as typed, masked and capped; normalized query; `search_count` shown; pager page; category and price filters; engine and `took_ms` of our Task 3.3 `SearchOutcome`), and `lost_demand_link_params` in the page values. A redirect (deprecated `?category=`, 301) or an error page logs nothing |
+| `website_sale/controllers/main.py:559`, `WebsiteSale.product()` | renders `website_sale.product`, or answers 301 when the category of the URL does not match | after `super()`, only when that template is rendered: `click` (valid `sid` + `pos`) or `product_view` |
+| `website_sale/views/templates.xml:827`, template `website_sale.products` | sets `product_href = product._get_product_url(category, product_query_params, grouped_attributes_values)` per tile (`models/product_template.py:1117` builds the query string) | `views/website_templates.xml` replaces the `t-value`: a copy of the parameters with `sid` and `pos` (1-based across pages) when our function is in the values; Odoo's expression otherwise |
+| `odoo/http.py:1035`, `SessionStore.rotate` | soft rotation every 3 h keeps the first 42 characters (`STORED_SESSION_BYTES`), a login or logout changes the whole identifier | `session.id` = HMAC-SHA256 of those 42 characters with `EVENT_HASH_SECRET` |
+| `odoo/tests/test_cursor.py`, `TestCursor.commit` | runs pre-commit callbacks, drops post-commit ones | why HttpCase tests see outbox rows and never start the wake-up thread |
+
+New model `lost_demand.event.outbox` (read-only for administrators) and job "Lost-demand search: send shop events
+to Elasticsearch" (`data/ir_cron_data.xml`, every minute + woken). The write path uses `cr.precommit`, a savepoint
+(`cr.savepoint(flush=False)`), `SET LOCAL lock_timeout`, and `cr.execute(..., log_exceptions=False)` so a failed
+insert is never logged with its payload; the wake-up uses `cr.postcommit`, `Registry(db).cursor()` and
+`ir.cron._trigger()` (`base/models/ir_cron.py:735`), as decided in Task 4.2.
+
+## Task 4.4 — cart and purchase events (FR6)
+
+Module 19.0.0.8.0. Read in Odoo 19.0 (`.odoo-src/odoo/addons`) before overriding:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `website_sale/controllers/cart.py:75`, `Cart.add_to_cart()` (`/shop/cart/add`) | creates the cart if needed (`website._create_cart()`), adds the product and its linked products (optional products, combo items) with `sale.order._cart_add()` (`website_sale/models/sale_order.py:347`), which updates an existing line or lowers the quantity (stock) | cart quantity per product read before and after `super()`; each rise → `add_to_cart`, each fall → `remove_from_cart`, `cart.quantity` = size of the change; the request's session hash, traffic and run ID written on the order |
+| `website_sale/controllers/cart.py:277`, `Cart.quick_add()` | calls `self.add_to_cart()` | not overridden: goes through our `add_to_cart` |
+| `website_sale/controllers/cart.py:336`, `Cart.update_cart()` (`/shop/cart/update`) | sets one line's quantity (`_cart_update_line_quantity()`, `sale_order.py:455`); 0 or less deletes the line | same before/after comparison |
+| `website_sale/controllers/cart.py:487`, `Cart.clear_cart()` (`/shop/cart/clear`) | deletes every line | same: one `remove_from_cart` per product |
+| `website_sale/controllers/reorder.py:18`, `CustomerPortal.my_orders_reorder()` | adds a past order's lines through its own `Cart()` instance (l.39): the **base** class, so our `add_to_cart` does not run | wrapped the same way, so re-order adds are counted once |
+| `sale/models/sale_order.py:1168`, `SaleOrder.action_confirm()` (via `website_sale/models/sale_order.py:249`, which assigns the salesperson of website orders) | checks, `state = 'sale'`, `_action_confirm()` (stock pickings), lock, email | after `super()` returned, for orders with `website_id`: one `purchase` event per line with a product, not `display_type`, not `is_delivery` (`delivery/models/sale_order_line.py:9`), not `is_downpayment`; `order.id` = `name`, `order.line_amount` = `price_total` rounded to the currency |
+| `sale/models/payment_transaction.py:108`, `_check_amount_and_confirm_order()` | confirms the order when the paid amount is reached, from `_post_process()`: in `/payment/status/poll` or in the post-processing job | read only: why the session is stored on the order (no shopper request at confirmation time) |
+| `odoo/sql_db.py:137`, `_FlushingSavepoint.rollback` → `BaseCursor.clear()` (l.189) | a rolled-back savepoint or transaction also clears the pre-commit callbacks | read only: a failed confirmation leaves no event queued; ours are queued only after `super()` returned anyway |
+
+New fields on `sale.order` (`lost_demand_session_id`, `lost_demand_traffic`, `lost_demand_run_id`; `copy=False`,
+group `base.group_system`): a module upgrade only adds three columns. New method on `sale.order.line`:
+`_lost_demand_sells_product()`. `lost_demand.product.index._event_product_facts()` gives the same product facts to
+click, cart and purchase events (services/events.py `product_facts`).
+
+## Wake-up fix (between Task 4.6 and 4.7)
+
+No override. Calls and behaviour relied on, read in Odoo 19.0:
+
+| Odoo (file, method) | Odoo's behaviour | What we do |
+|---|---|---|
+| `base/models/ir_cron.py`, `_trigger` / `_trigger_list` | `at=None` dates the trigger `fields.Datetime.now()` (seconds); notifies the cron threads after the commit when `min(at) <= now` | `_nudge` passes `at = now - 5 s`, so a clock step back cannot leave the trigger in the future |
+| `base/models/ir_cron.py`, `_get_ready_sql_condition`, `_clear_schedule` | a job is ready when a trigger has `call_at <= cr.now()`; triggers with `call_at <=` the second of `cr.now()` are deleted before the job runs | read only: why a future-dated trigger is ignored, and why an early one is cleared normally |
+| `service/server.py`, `ThreadedServer.cron_thread` | the cron thread waits on `LISTEN cron_trigger` or at most `SLEEP_INTERVAL` (60 s) + its number | read only: a missed signal costs up to about a minute |
