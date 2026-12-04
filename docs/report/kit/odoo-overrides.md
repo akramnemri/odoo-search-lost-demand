@@ -291,3 +291,13 @@ New fields on `sale.order` (`lost_demand_session_id`, `lost_demand_traffic`, `lo
 group `base.group_system`): a module upgrade only adds three columns. New method on `sale.order.line`:
 `_lost_demand_sells_product()`. `lost_demand.product.index._event_product_facts()` gives the same product facts to
 click, cart and purchase events (services/events.py `product_facts`).
+
+## Wake-up fix (between Task 4.6 and 4.7)
+
+No override. Calls and behaviour relied on, read in Odoo 19.0:
+
+| Odoo (file, method) | Odoo's behaviour | What we do |
+|---|---|---|
+| `base/models/ir_cron.py`, `_trigger` / `_trigger_list` | `at=None` dates the trigger `fields.Datetime.now()` (seconds); notifies the cron threads after the commit when `min(at) <= now` | `_nudge` passes `at = now - 5 s`, so a clock step back cannot leave the trigger in the future |
+| `base/models/ir_cron.py`, `_get_ready_sql_condition`, `_clear_schedule` | a job is ready when a trigger has `call_at <= cr.now()`; triggers with `call_at <=` the second of `cr.now()` are deleted before the job runs | read only: why a future-dated trigger is ignored, and why an early one is cleared normally |
+| `service/server.py`, `ThreadedServer.cron_thread` | the cron thread waits on `LISTEN cron_trigger` or at most `SLEEP_INTERVAL` (60 s) + its number | read only: a missed signal costs up to about a minute |

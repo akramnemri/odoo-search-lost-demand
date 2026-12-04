@@ -40,6 +40,11 @@ process ended. The supervisor chose D on these results.
 - Read-only routes cannot write the row: events are logged only on read/write routes (Odoo's shop and product
   routes are; a read-only cursor exists only with a replica database or in tests).
 - A duplicate is still possible across a rollover of the event stream (ADR-009, not tested).
+- Note 2026-12-04 (wake-up fix, after Task 4.6; the decision is unchanged): the Docker host's clock steps
+  back by up to about 1 s, about every 30 s. A wake-up trigger dated `now` could then be in the future for
+  Odoo's cron thread (which then waits for its 60 s poll), and a row written just before a step was not due
+  for the run it woke: about 2 % of events waited about 56–89 s. Triggers are now dated 5 s early and the job
+  takes rows due up to 5 s ahead (`CLOCK_SLACK_SECONDS`, `models/event_outbox.py`).
 
 ## Revisit when
 The added time must be proven under 10 ms with several workers (more pairs, a quieter machine), or a read-only route

@@ -414,6 +414,8 @@ spawn rate 5/s, 10 minutes, search-heavy mix; three repetitions. Metrics: search
   not found within the timeout is a timeout, never dropped. The recorded run uses `--timeout 90` (supervisor,
   2026-12-04): a first run with 30 s cut off 5 of 200 events that waited about 30 s (a missed wake-up of the flush
   job, see the engineering log, Task 4.6); 90 s lets the probe measure them, beyond the job's 1-minute run.
+  The missed wake-up was then fixed (Docker's clock steps back; engineering log, "wake-up fix") and the
+  probe recorded again: `probe-events-20261204T165519Z` is the current result; `probe-events-20261204T160314Z` stays as the "before".
 - Products (FR1): 30 stock or price changes through the Odoo API; poll shop search until the change shows. Report p50/p95/max.
 
 ### 11.5 Volume (targets: ≥ 10 million events; dashboards load in < 5 s)
