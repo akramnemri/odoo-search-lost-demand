@@ -1,30 +1,35 @@
 # STATUS
 
-Updated: 2026-12-03 by agent session 15 — Task 4.4 merged (PR #45, 721dfb3); Task 4.5 PR #46 open, manual test passed (agent, at the supervisor's request)
+Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); Task 4.6 PR #47 open, manual test passed (agent, at the supervisor's request)
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.5 — Kibana dashboards (FR7)** — state: **done, PR #46 open to `develop`, manual test passed (run
-  by the agent at the supervisor's request, 2026-12-03): waiting for the checks and the supervisor's "merge"** on `feat/kibana-dashboards` (from `develop` 721dfb3; plan approved 2026-12-03: "go", which
-  also approved the funnel without step order)
+- Task: **4.6 — Freshness probe (events)** — state: **done, PR #47 open to `develop`, manual test passed (run by
+  the agent at the supervisor's request, 2026-12-04): waiting for the checks and the supervisor's "merge"** on `feat/event-probe` (from `develop` a9cd356; plan approved 2026-12-04: "go", which also
+  approved ~205 `probe` events in the real `shop-events` stream and the delay measured on the Windows clock from
+  request sent to event found; option A chosen 2026-12-04 after the first run: record with `--timeout 90`, fix
+  the missed wake-up in a separate task)
+- Task 4.5 merged 2026-12-03: PR #46, squash commit a9cd356 on `develop`, 6 checks green, manual test passed
+  2026-12-03; the test space `import-check` was deleted by the supervisor (2026-12-04, only `default` left)
 - Task 4.4 merged 2026-12-03: PR #45, squash commit 721dfb3 on `develop`, 6 checks green, manual test passed
   2026-12-03
-- Branches still present, never deleted without the supervisor: `feat/cart-events` (Task 4.4, merged as
-  PR #45), `feat/search-events` (Task 4.3, merged as
-  PR #44), `chore/event-pipeline-decision` (Task 4.2 docs, merged as PR #43) and `spike/event-pipeline` (spike
-  code, never merged), local and remote
+- Branches: GitHub deletes a PR's branch when it is merged (repository setting "Automatically delete head
+  branches" on; seen 2026-12-03 with PR #46). On GitHub only `develop`, `main` and `spike/event-pipeline` are
+  left (checked 2026-12-03); local copies of every merged branch are kept (`feat/kibana-dashboards`,
+  `feat/cart-events`, `feat/search-events`, `chore/event-pipeline-decision`, …). Supervisor (2026-12-03): leave
+  them as they are. `spike/event-pipeline` (spike code, never merged): local and remote
 - Task 4.3 merged 2026-12-02: PR #44, squash commit 943fa5d on `develop`, 6 checks green, manual test passed
   2026-12-02
 - Task 4.2 merged 2026-12-02: PR #43, squash commit 573210c on `develop`, 6 checks green
 - Task 4.1 merged 2026-12-01: PR #42, squash commit 733ff0a on `develop`, 6 checks green
 - The supervisor approved the M3 video (`local/m3-video.mp4`, not in git). The M3 demo is **accepted** (supervisor,
   2026-12-01)
-- Merged branches still present (never deleted without the supervisor): local `develop`, `docs/m3-checkpoint`,
+- Merged branches still present locally (never deleted without the supervisor): `docs/m3-checkpoint`,
   `feat/baseline-search`, `feat/catalog-availability`, `feat/catalog-import`, `feat/catalog-stock`,
-  `feat/slice-enrichment`, `feat/slice-query-sets`, `feat/synonyms`; remote `docs/m3-checkpoint`, `feat/synonyms`
+  `feat/slice-enrichment`, `feat/slice-query-sets`, `feat/synonyms`, `feat/event-stream`
 - Local checkout: ESCI in `data/raw/esci/` (3 files, verified); the supervisor's
   interim demo script `docs/report/notes/M3-demo.md` stays local and untracked (never committed unless asked;
   listed in `.git/info/exclude`, local only)
@@ -636,7 +641,26 @@ Updated: 2026-12-03 by agent session 15 — Task 4.4 merged (PR #45, 721dfb3); T
   Observed: right after Odoo's restart every shop search fell back (`odoo_fallback`): Elasticsearch was cold
   (the shop query took 1,816 ms once, then 66–90 ms); once warm, `es_tuned_stock`, `took_ms` 61 — the known
   "slow return after a restart" issue, not this task. Doctor 57 OK, 1 WARN (free disk 48.4 GB), 0 FAIL
-- 4.5 — implemented 2026-12-03 on `feat/kibana-dashboards`, PR to `develop`, waiting for the manual test.
+- 4.6 — implemented 2026-12-04 on `feat/event-probe`, PR to `develop`, waiting for the manual test.
+  `uv run shop probe events [--count 200] [--timeout 30]` (`tools/shoptools/probe_events.py`): real shop
+  searches over HTTP, one at a time, load-test key + `X-Lost-Demand-Traffic: probe` + `X-Lost-Demand-Run`, one
+  session (cookie), unique letters-only words (`probe` + 12 letters; a test runs them through the module's
+  `stored_query`/`normalize_query`); delay = request sent → event found by `_search` on `shop-events` (as
+  `shop_tools`), both on the Windows clock; also page time and `@timestamp` → `event.ingested`; 5 warm-ups
+  recorded, not counted; stops if an event is not `probe` with this run's ID. **Recorded run**
+  `probe-events-20261204T160314Z` (git 19d213a, 200 events, timeout 90 s): `results/summary/freshness-events.md`
+  — p50 0.99 s, p95 1.17 s (target < 10 s met), 196 within 10 s, max 58.11 s and 1 timeout (stored 89 s after it
+  happened); all 205 events of the run are in the stream (none lost). First run `...T155405Z` (30 s timeout,
+  uncommitted code, not citable): 5 of 200 cut off, each stored ~29.5 s after it happened. About 2 % of events
+  miss the flush job's wake-up and wait for a later one (ADR-008): **follow-up**. Checks: lint passed, 798 tools
+  tests, compose config, doctor 58 OK, 1 WARN (free disk 49.1 GB), 0 FAIL; module tests 130: the first run had 1
+  failure (`test_a_wake_up_creates_one_trigger_only`, 2 triggers instead of 1), the second run alone passed
+  130/130 (flaky; likely cause in the engineering log, not fixed). Probe events sent: 6 (smoke) + 205 + 205.
+  **Manual test passed 2026-12-04** (agent): `uv run shop probe events --count 20` (run
+  `probe-events-20261204T161453Z`, 25 events): 19 of 20 in 0.34–2.09 s (p50 0.98 s), event 4 a timeout at 30 s —
+  stored 28.7 s after it happened (the known missed wake-up), all 25 in the stream; `git checkout
+  results/summary/freshness-events.md` put back the recorded table, tree clean
+- 4.5 — merged 2026-12-03 (PR #46, squash a9cd356, 6 checks green); implemented on `feat/kibana-dashboards`.
   `kibana/dashboards.ndjson`: dashboards 1–6 of `04` §10 (ids `shop-dashboard-<n>-<name>`) and the saved Discover
   session `shop-latest-searches`; each dashboard: filter `source: shop and not traffic: (eval or probe)`,
   auto-refresh 5 s, time range 15 min (1) or 7 days (2–6); by-value Lens panels on the data view `shop-events`,
@@ -702,6 +726,11 @@ Updated: 2026-12-03 by agent session 15 — Task 4.4 merged (PR #45, 721dfb3); T
   `pyproject.toml`); ruff ignores F401 in addon `__init__.py` and B018 in manifests (Odoo conventions)
 
 ## Open issues / risks
+- **Missed wake-ups of the event flush job (Task 4.6, open).** About 2 % of probe events waited 30–89 s instead of
+  ~1 s: the job was not woken for them, and even its 1-minute run did not always take them. None lost. Cause not
+  proven (Odoo 19 `ir_cron.py` `_process_job`/`_clear_schedule`, our `_nudge`). Also the flaky module test
+  `test_a_wake_up_creates_one_trigger_only`. To investigate and fix in a task of its own (module, ADR-008), then
+  run the probe again
 - **Slow return after an Elasticsearch restart (known limit, supervisor's decision: not fixed now).** Demo test of
   2026-11-29: every step the agent ran worked once warm (the backend synonyms step was not part of it). After an
   Elasticsearch restart the shop stayed on fallback for over 180 s once (about 30 s and 70 s in two later runs); the
@@ -728,7 +757,8 @@ Updated: 2026-12-03 by agent session 15 — Task 4.4 merged (PR #45, 721dfb3); T
   2026-11-06). Docker images 18.9 GB (14.7 GB unused, mostly other projects). Datasets (ESCI 1.1 GB, REES46 13.7 GB)
   come in M2/M7. Never prune without the supervisor
 - The supervisor's kind cluster (`mlops-lab-*`, `kind-registry`, another project) restarts with Docker Desktop; the agent
-  stopped it on request (2026-11-14), never removed
+  stopped it on request (2026-11-14, and again 2026-12-04 when the PC froze: about 2 GB, 50–60 % CPU), never
+  removed. Start again: `docker start kind-registry mlops-lab-control-plane mlops-lab-worker mlops-lab-worker2`
 - `shop test module` takes about 85–90 s (fresh `shop_test` with `website_sale` and its dependencies) and runs a second
   Odoo process in the `odoo` container next to the development server
 - Kibana and Elasticsearch memory under real dashboard and indexing load is not measured yet (M4, M7, M8)
@@ -749,8 +779,8 @@ Updated: 2026-12-03 by agent session 15 — Task 4.4 merged (PR #45, 721dfb3); T
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Supervisor:** say "merge" for PR #46 (Task 4.5; manual test passed 2026-12-03) when the checks are green;
-  delete the Kibana space `import-check` (as `elastic`). Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
+- **Supervisor:** say "merge" for PR #47 (Task 4.6; manual test passed 2026-12-04) when the checks are green;
+  decide when to fix the missed wake-ups (before or after Task 4.7). Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
   changes by itself (cart page clean-up, abandoned-cart revival, login merge) are no events; purchase events
   carry no quantity (the schema has none for them). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
   login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
