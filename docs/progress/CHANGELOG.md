@@ -3,6 +3,29 @@
 Milestone releases promoted from `develop` to `main` (`docs/ai/03_GIT_TESTING_PIPELINE.md` §2, §13). Details in the
 milestone notes (`docs/report/notes/`).
 
+## m4-events — 2026-12-04
+
+### What works now
+- Every shop `search`, result `click`, `product_view`, `add_to_cart`, `remove_from_cart` and `purchase` (one per order
+  line) becomes an event in the Elasticsearch data stream `shop-events`, searchable in about a second (p95 1.14 s, max
+  2.06 s over 200 probe searches: `results/summary/freshness-events.md`). The page never calls Elasticsearch and never
+  fails because of an event; events wait in an outbox while Elasticsearch is down and arrive after (ADR-008).
+- The stream refuses incomplete or unknown events (strict mapping + ingest pipeline, ADR-009). Events are anonymous:
+  session hash, masked emails and phone numbers, no IP or user agent. Test traffic is tagged and hidden by default.
+- Six Kibana dashboards as code (`kibana/dashboards.ndjson`): live activity, purchase funnel, top searches, zero-result
+  searches, demand by category (synthetic categories), search performance; `uv run shop kibana import`.
+- `uv run shop probe events` measures event freshness; `uv run shop test events` checks the stream's rules.
+- Module 19.0.0.8.0; 798 tools tests, 55 event tests, 131 module tests including Elasticsearch. Milestone note:
+  `docs/report/notes/M4.md`.
+
+### Known limitations
+- The funnel counts sessions per step without checking their order; bots count as `human`; a forged `sid` makes a
+  fake click; `session.id` changes at login and logout.
+- The Docker host's clock steps back about every 30 s: the event pipeline tolerates 5 s, other code was not checked.
+- At the gate: clean start 375 s (target 300 s), snapshot restore 184 s (target 60 s), shop back on Elasticsearch
+  128 s after its restart; not investigated. Module tests had flaky HTTP read timeouts under load (pass on a rerun).
+- No lost-demand logic, virtual shoppers or REES46 replay yet (M5–M7). No shop-owner interview yet (Task 1.6).
+
 ## m3-search — 2026-11-28
 
 ### What works now
