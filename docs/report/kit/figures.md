@@ -142,3 +142,4 @@ sequenceDiagram
 | S4.4 | Kibana › Discover, data view "Shop events" | a `search` and its `click` with the same `search.id`, `traffic: human`, the hashed `session.id` | to capture (4.3 manual test) |
 | S4.5 | Kibana › Discover, data view "Shop events", filter `event.type: add_to_cart or remove_from_cart or purchase` | a guest's `add_to_cart`, `remove_from_cart` and the `purchase` events of the order (same `session.id`, `order.id` = the order reference, `order.line_amount`) | to capture (4.4 manual test) |
 | S4.6 | Odoo › Sales › the order of the 4.4 manual test | the order reference that `order.id` repeats (no customer data in the event) | to capture (4.4 manual test) |
+| S4.7–S4.12 | Kibana › Dashboards › "1 · Live activity" … "6 · Search performance" | each dashboard with the default filter pill, 5 s refresh, panels filled by the manual-test traffic | to capture (4.5 manual test; the milestone note lists them) |

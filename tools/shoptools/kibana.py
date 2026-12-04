@@ -1,15 +1,20 @@
-"""`uv run shop kibana import` (Task 4.1; dashboards arrive with Task 4.5).
+"""`uv run shop kibana import [--space ID]` (Task 4.1; dashboards since Task 4.5).
 
 Sends every kibana/*.ndjson to Kibana's saved-objects import API with the personal login of `.env` (role
 `editor`, as the doctor's login check). Objects with the same id are replaced, so running it again is safe and
 the repository wins over changes made in the browser. `es-setup` cannot do this: it ends before Kibana starts,
 and the stack also runs without Kibana.
+
+The data views go first: Kibana refuses a dashboard whose data view is neither in Kibana nor in the same file
+(`missing_references`), so on a clean Kibana the order matters. `--space` imports into another Kibana space
+(an existing one, for example an empty space to test the import as on a fresh Kibana).
 """
 
 from __future__ import annotations
 
 import base64
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -23,7 +28,9 @@ from shoptools import stack
 from shoptools.envfile import parse_env
 
 FOLDER = "kibana"
+DATA_VIEWS = "data-views.ndjson"
 IMPORT_PATH = "/api/saved_objects/_import?overwrite=true"
+SPACE_ID = re.compile(r"[a-z0-9_-]+")
 TIMEOUT_SECONDS = 60.0
 
 
@@ -53,16 +60,30 @@ def multipart(file_name: str, content: bytes, boundary: str | None = None) -> Up
     )
 
 
-def kibana_sender(repo_root: Path) -> Send:
+def import_url(space: str | None = None) -> str:
+    if space is None or space == "default":
+        return stack.KIBANA_URL + IMPORT_PATH
+    if not SPACE_ID.fullmatch(space):
+        raise KibanaError(f"not a Kibana space id: {space!r} (lowercase letters, digits, '_' and '-')")
+    return f"{stack.KIBANA_URL}/s/{space}{IMPORT_PATH}"
+
+
+def import_order(files: list[Path]) -> list[Path]:
+    """Data views first, then the other files by name."""
+    return sorted(files, key=lambda file: (file.name != DATA_VIEWS, file.name))
+
+
+def kibana_sender(repo_root: Path, space: str | None = None) -> Send:
     env_file = repo_root / ".env"
     env = parse_env(env_file.read_text(encoding="utf-8")) if env_file.is_file() else {}
     user, password = env.get("KIBANA_PERSONAL_USER"), env.get("KIBANA_PERSONAL_PASSWORD")
     if not user or not password:
         raise KibanaError(".env has no Kibana login: run `uv run shop env init`")
     auth = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
+    url = import_url(space)
 
     def send(upload: Upload) -> Any:
-        request = urllib.request.Request(stack.KIBANA_URL + IMPORT_PATH, data=upload.body, method="POST")
+        request = urllib.request.Request(url, data=upload.body, method="POST")
         request.add_header("Authorization", auth)
         request.add_header("Content-Type", upload.content_type)
         request.add_header("kbn-xsrf", "shop")
@@ -79,15 +100,18 @@ def kibana_sender(repo_root: Path) -> Send:
 
 
 def run_import(
-    repo_root: Path, write: Callable[[str], object] = sys.stdout.write, send: Send | None = None
+    repo_root: Path,
+    write: Callable[[str], object] = sys.stdout.write,
+    send: Send | None = None,
+    space: str | None = None,
 ) -> int:
-    files = sorted((repo_root / FOLDER).glob("*.ndjson"))
+    files = import_order(list((repo_root / FOLDER).glob("*.ndjson")))
     if not files:
         write(f"shop kibana import: no .ndjson file in {FOLDER}/\n")
         return 1
     failed = False
     try:
-        send = send or kibana_sender(repo_root)
+        send = send or kibana_sender(repo_root, space)
         for file in files:
             result = send(multipart(file.name, file.read_bytes()))
             errors = result.get("errors", [])

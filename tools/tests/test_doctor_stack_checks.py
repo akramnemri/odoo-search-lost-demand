@@ -256,6 +256,44 @@ def _kibana(fake_system: FakeSystem, level: str = "available", login_status: int
     fake_system.http[f"{KIBANA_URL}/api/data_views/data_view/shop-events"] = _ok(
         {"data_view": {"title": "shop-events"}}
     )
+    fake_system.http[DASHBOARDS_URL] = _ok({"saved_objects": [{"id": i} for i in sorted(REPO_DASHBOARDS)]})
+
+
+DASHBOARDS_URL = f"{KIBANA_URL}/api/saved_objects/_find?type=dashboard&fields=title&per_page=1000"
+REPO_DASHBOARDS = {
+    json.loads(line)["id"]
+    for line in (REPO_ROOT / "kibana" / "dashboards.ndjson").read_text(encoding="utf-8").splitlines()
+    if json.loads(line)["type"] == "dashboard"
+}
+
+
+def _repo_dashboards_file(fake_system: FakeSystem, context: DoctorContext) -> None:
+    path = context.repo_root / "kibana" / "dashboards.ndjson"
+    fake_system.files[path.as_posix()] = (REPO_ROOT / "kibana" / "dashboards.ndjson").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_dashboards_of_the_repository_are_in_kibana(context: DoctorContext, with_env: FakeSystem) -> None:
+    _kibana(with_env)
+    _repo_dashboards_file(with_env, context)
+
+    result = by_name(check_kibana(context))["dashboards"]
+    assert (result.status, result.found) == (Status.OK, "6 imported")
+    assert with_env.http_auth[DASHBOARDS_URL] == ("supervisor", "kibana-value")
+
+
+def test_a_missing_dashboard_is_a_warning(context: DoctorContext, with_env: FakeSystem) -> None:
+    _kibana(with_env)
+    _repo_dashboards_file(with_env, context)
+    with_env.http[DASHBOARDS_URL] = _ok({"saved_objects": [{"id": "shop-dashboard-1-live-activity"}]})
+
+    result = by_name(check_kibana(context))["dashboards"]
+    assert (result.status, result.found, result.hint) == (
+        Status.WARN,
+        "5 missing",
+        "uv run shop kibana import",
+    )
 
 
 def test_kibana_available_and_personal_login(context: DoctorContext, with_env: FakeSystem) -> None:

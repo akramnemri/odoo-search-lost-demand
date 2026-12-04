@@ -328,10 +328,43 @@ def check_kibana(context: DoctorContext) -> list[CheckResult]:
             f"{KIBANA_URL}/api/data_views/data_view/{events.STREAM}", auth=(user, password)
         )
         results.append(data_view_result(view))
+        found = context.system.http_get(
+            f"{KIBANA_URL}/api/saved_objects/_find?type=dashboard&fields=title&per_page=1000",
+            auth=(user, password),
+        )
+        results.append(dashboards_result(_repo_dashboards(context), found))
     else:
         results.append(CheckResult("kibana", "personal login", Status.SKIP, "no login in .env (see [repo])"))
-    results.append(CheckResult("kibana", "dashboards", Status.SKIP, "available from Task 4.5"))
     return results
+
+
+def _repo_dashboards(context: DoctorContext) -> set[str]:
+    """Ids of the dashboards in kibana/dashboards.ndjson (Task 4.5)."""
+    text = context.system.read_text(context.repo_root / "kibana" / "dashboards.ndjson") or ""
+    ids = set()
+    for line in text.splitlines():
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and obj.get("type") == "dashboard":
+            ids.add(str(obj.get("id")))
+    return ids
+
+
+def dashboards_result(wanted: set[str], response: HttpResponse | None) -> CheckResult:
+    """Every dashboard of the repository is in Kibana's default space."""
+    name, hint, expected = "dashboards", "uv run shop kibana import", f"{len(wanted)} from kibana/"
+    if not wanted:
+        return CheckResult("kibana", name, Status.WARN, "none in kibana/dashboards.ndjson", expected)
+    body, problem = _answer(response)
+    if body is None:
+        return CheckResult("kibana", name, Status.WARN, problem, expected, TROUBLESHOOTING)
+    present = {str(o.get("id")) for o in body.get("saved_objects", []) if isinstance(o, dict)}
+    missing = wanted - present
+    if missing:
+        return CheckResult("kibana", name, Status.WARN, f"{len(missing)} missing", expected, hint)
+    return CheckResult("kibana", name, Status.OK, f"{len(wanted)} imported", expected)
 
 
 def data_view_result(response: HttpResponse | None) -> CheckResult:
