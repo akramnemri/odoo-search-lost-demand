@@ -404,8 +404,16 @@ spawn rate 5/s, 10 minutes, search-heavy mix; three repetitions. Metrics: search
 ### 11.4 Freshness (targets: event < 10 s; product change < 60 s)
 
 - Events: 200 probe searches with unique tokens (`traffic = probe`); poll Elasticsearch every 200 ms until each event is
-  searchable; delay = found time − `@timestamp` (same host clock). Report p50/p95/max. "Visible in Kibana" = searchable
-  delay + dashboard refresh interval (5 s): report both.
+  searchable. Report p50/p95/max. "Visible in Kibana" = searchable delay + dashboard refresh interval (5 s): report both.
+  As built (Task 4.6, `uv run shop probe events`, supervisor 2026-12-04): real shop searches over HTTP, one at a time,
+  with the load-test key and `X-Lost-Demand-Traffic: probe` (the whole path: page, outbox, woken job, Elasticsearch);
+  tokens are `probe` + 12 random letters (unchanged by masking and normalization); delay = from just before the
+  request is sent until the first search that finds the event, **both on the host clock** (`@timestamp` is set by the
+  Odoo container, whose clock may differ): an upper bound that includes the page. Also recorded: page time and
+  `@timestamp` → `event.ingested` (both on Docker's clock). 5 warm-up searches first (recorded, not counted); an event
+  not found within the timeout is a timeout, never dropped. The recorded run uses `--timeout 90` (supervisor,
+  2026-12-04): a first run with 30 s cut off 5 of 200 events that waited about 30 s (a missed wake-up of the flush
+  job, see the engineering log, Task 4.6); 90 s lets the probe measure them, beyond the job's 1-minute run.
 - Products (FR1): 30 stock or price changes through the Odoo API; poll shop search until the change shows. Report p50/p95/max.
 
 ### 11.5 Volume (targets: ≥ 10 million events; dashboards load in < 5 s)

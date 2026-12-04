@@ -22,6 +22,7 @@ from shoptools import (
     odoodb,
     odoosrc,
     probe,
+    probe_events,
     snapshot,
     stack,
 )
@@ -49,7 +50,7 @@ PLANNED_COMMANDS: dict[str, tuple[str, str]] = {
     "data": ("fetch datasets and build the catalog slice", "2.1"),
     "import": ("import the catalog into Odoo", "2.4"),
     "index": ("rebuild or check the product index", "3.1"),
-    "probe": ("measure freshness of product changes (events in M4)", "3.2"),
+    "probe": ("measure freshness of product changes and shop events", "3.2"),
     "eval": ("run evaluation campaigns (baseline search, NDCG; later detection, speed)", "2.5"),
     "events": ("send a sample event to the event stream", "4.1"),
     "kibana": ("import Kibana data views and dashboards", "4.1"),
@@ -458,6 +459,14 @@ def _add_probe_arguments(parser: argparse.ArgumentParser) -> None:
         "--timeout", type=float, default=120.0, help="seconds to wait for one change (default: 120)"
     )
     products.add_argument("--seed", type=int, default=probe.SEED, help="seed of the product draw")
+    event_probe = actions.add_parser(
+        "events",
+        help="send shop searches (traffic: probe), time until each event is searchable (FR6, Task 4.6)",
+    )
+    event_probe.add_argument("--count", type=int, default=200, help="events to measure (default: 200)")
+    event_probe.add_argument(
+        "--timeout", type=float, default=30.0, help="seconds to wait for one event (default: 30)"
+    )
 
 
 def _run_probe(namespace: argparse.Namespace) -> int:
@@ -465,8 +474,10 @@ def _run_probe(namespace: argparse.Namespace) -> int:
     if repo_root is None:
         return 1
     if namespace.count < 1:
-        print("shop probe products: --count must be at least 1", file=sys.stderr)
+        print(f"shop probe {namespace.probe_action}: --count must be at least 1", file=sys.stderr)
         return 1
+    if namespace.probe_action == "events":
+        return probe_events.run_probe(repo_root, namespace.count, namespace.timeout)
     return probe.run_probe(repo_root, namespace.count, namespace.timeout, namespace.seed)
 
 
