@@ -1,15 +1,17 @@
 # STATUS
 
-Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); Task 4.6 started
+Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); Task 4.6 done, PR open, waiting for the manual test
 
 ## Current position
 - Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
   `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
   `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.6 — Freshness probe (events)** — state: **in progress** on `feat/event-probe` (from `develop` a9cd356;
-  plan approved 2026-12-04: "go", which also approved ~205 `probe` events in the real `shop-events` stream and
-  the delay measured on the Windows clock from request sent to event found)
+- Task: **4.6 — Freshness probe (events)** — state: **done, PR open to `develop`, waiting for the supervisor's
+  manual test** on `feat/event-probe` (from `develop` a9cd356; plan approved 2026-12-04: "go", which also
+  approved ~205 `probe` events in the real `shop-events` stream and the delay measured on the Windows clock from
+  request sent to event found; option A chosen 2026-12-04 after the first run: record with `--timeout 90`, fix
+  the missed wake-up in a separate task)
 - Task 4.5 merged 2026-12-03: PR #46, squash commit a9cd356 on `develop`, 6 checks green, manual test passed
   2026-12-03; the test space `import-check` was deleted by the supervisor (2026-12-04, only `default` left)
 - Task 4.4 merged 2026-12-03: PR #45, squash commit 721dfb3 on `develop`, 6 checks green, manual test passed
@@ -639,6 +641,21 @@ Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); T
   Observed: right after Odoo's restart every shop search fell back (`odoo_fallback`): Elasticsearch was cold
   (the shop query took 1,816 ms once, then 66–90 ms); once warm, `es_tuned_stock`, `took_ms` 61 — the known
   "slow return after a restart" issue, not this task. Doctor 57 OK, 1 WARN (free disk 48.4 GB), 0 FAIL
+- 4.6 — implemented 2026-12-04 on `feat/event-probe`, PR to `develop`, waiting for the manual test.
+  `uv run shop probe events [--count 200] [--timeout 30]` (`tools/shoptools/probe_events.py`): real shop
+  searches over HTTP, one at a time, load-test key + `X-Lost-Demand-Traffic: probe` + `X-Lost-Demand-Run`, one
+  session (cookie), unique letters-only words (`probe` + 12 letters; a test runs them through the module's
+  `stored_query`/`normalize_query`); delay = request sent → event found by `_search` on `shop-events` (as
+  `shop_tools`), both on the Windows clock; also page time and `@timestamp` → `event.ingested`; 5 warm-ups
+  recorded, not counted; stops if an event is not `probe` with this run's ID. **Recorded run**
+  `probe-events-20261204T160314Z` (git 19d213a, 200 events, timeout 90 s): `results/summary/freshness-events.md`
+  — p50 0.99 s, p95 1.17 s (target < 10 s met), 196 within 10 s, max 58.11 s and 1 timeout (stored 89 s after it
+  happened); all 205 events of the run are in the stream (none lost). First run `...T155405Z` (30 s timeout,
+  uncommitted code, not citable): 5 of 200 cut off, each stored ~29.5 s after it happened. About 2 % of events
+  miss the flush job's wake-up and wait for a later one (ADR-008): **follow-up**. Checks: lint passed, 798 tools
+  tests, compose config, doctor 58 OK, 1 WARN (free disk 49.1 GB), 0 FAIL; module tests 130: the first run had 1
+  failure (`test_a_wake_up_creates_one_trigger_only`, 2 triggers instead of 1), the second run alone passed
+  130/130 (flaky; likely cause in the engineering log, not fixed). Probe events sent: 6 (smoke) + 205 + 205
 - 4.5 — merged 2026-12-03 (PR #46, squash a9cd356, 6 checks green); implemented on `feat/kibana-dashboards`.
   `kibana/dashboards.ndjson`: dashboards 1–6 of `04` §10 (ids `shop-dashboard-<n>-<name>`) and the saved Discover
   session `shop-latest-searches`; each dashboard: filter `source: shop and not traffic: (eval or probe)`,
@@ -705,6 +722,11 @@ Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); T
   `pyproject.toml`); ruff ignores F401 in addon `__init__.py` and B018 in manifests (Odoo conventions)
 
 ## Open issues / risks
+- **Missed wake-ups of the event flush job (Task 4.6, open).** About 2 % of probe events waited 30–89 s instead of
+  ~1 s: the job was not woken for them, and even its 1-minute run did not always take them. None lost. Cause not
+  proven (Odoo 19 `ir_cron.py` `_process_job`/`_clear_schedule`, our `_nudge`). Also the flaky module test
+  `test_a_wake_up_creates_one_trigger_only`. To investigate and fix in a task of its own (module, ADR-008), then
+  run the probe again
 - **Slow return after an Elasticsearch restart (known limit, supervisor's decision: not fixed now).** Demo test of
   2026-11-29: every step the agent ran worked once warm (the backend synonyms step was not part of it). After an
   Elasticsearch restart the shop stayed on fallback for over 180 s once (about 30 s and 70 s in two later runs); the
@@ -753,7 +775,8 @@ Updated: 2026-12-04 by agent session 15 — Task 4.5 merged (PR #46, a9cd356); T
 - A local shop owner for interview #1 (Task 1.6) — start looking early
 
 ## Next step (exact)
-- **Agent:** Task 4.6 on `feat/event-probe` (`uv run shop probe events`, one recorded run of 200). Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
+- **Supervisor:** manual test of Task 4.6 (PR on `feat/event-probe`); then decide when to fix the missed
+  wake-ups (before or after Task 4.7). Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
   changes by itself (cart page clean-up, abandoned-cart revival, login merge) are no events; purchase events
   carry no quantity (the schema has none for them). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
   login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
