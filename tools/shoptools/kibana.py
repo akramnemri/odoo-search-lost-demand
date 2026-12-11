@@ -1,4 +1,9 @@
-"""`uv run shop kibana import [--space ID]` (Task 4.1; dashboards since Task 4.5).
+"""`uv run shop kibana import [--space ID]` (Task 4.1; dashboards since Task 4.5) and
+`uv run shop kibana build
+[--check]` (Task 4.8).
+
+`build` writes `kibana/dashboards.ndjson` from `kibana_dashboards.py` (the dashboards as code); `--check` only
+compares, for CI and tests: the file must be what the code builds.
 
 Sends every kibana/*.ndjson to Kibana's saved-objects import API with the personal login of `.env` (role
 `editor`, as the doctor's login check). Objects with the same id are replaced, so running it again is safe and
@@ -7,7 +12,7 @@ and the stack also runs without Kibana.
 
 The data views go first: Kibana refuses a dashboard whose data view is neither in Kibana nor in the same file
 (`missing_references`), so on a clean Kibana the order matters. `--space` imports into another Kibana space
-(an existing one, for example an empty space to test the import as on a fresh Kibana).
+(an existing one, checked first, for example an empty space to test the import as on a fresh Kibana).
 """
 
 from __future__ import annotations
@@ -29,6 +34,7 @@ from shoptools.envfile import parse_env
 
 FOLDER = "kibana"
 DATA_VIEWS = "data-views.ndjson"
+DASHBOARDS = "dashboards.ndjson"
 IMPORT_PATH = "/api/saved_objects/_import?overwrite=true"
 SPACE_ID = re.compile(r"[a-z0-9_-]+")
 TIMEOUT_SECONDS = 60.0
@@ -81,6 +87,8 @@ def kibana_sender(repo_root: Path, space: str | None = None) -> Send:
         raise KibanaError(".env has no Kibana login: run `uv run shop env init`")
     auth = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
     url = import_url(space)
+    if space is not None and space != "default":
+        check_space(space, lambda path: _status(stack.KIBANA_URL + path, auth))
 
     def send(upload: Upload) -> Any:
         request = urllib.request.Request(url, data=upload.body, method="POST")
@@ -97,6 +105,27 @@ def kibana_sender(repo_root: Path, space: str | None = None) -> Send:
             raise KibanaError(f"Kibana does not answer ({error}): `uv run shop up`") from error
 
     return send
+
+
+def check_space(space: str, status_of: Callable[[str], int]) -> None:
+    """Refuse a missing space: Kibana would store the objects in it anyway, where no one sees them."""
+    status = status_of(f"/api/spaces/space/{space}")
+    if status == 404:
+        raise KibanaError(f"no Kibana space {space!r}: create it first (Stack Management > Spaces)")
+    if status != 200:
+        raise KibanaError(f"cannot read the Kibana space {space!r} (HTTP {status})")
+
+
+def _status(url: str, auth: str) -> int:
+    request = urllib.request.Request(url, method="GET")
+    request.add_header("Authorization", auth)
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            return int(response.status)
+    except urllib.error.HTTPError as error:
+        return int(error.code)
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise KibanaError(f"Kibana does not answer ({error}): `uv run shop up`") from error
 
 
 def run_import(
@@ -125,3 +154,21 @@ def run_import(
         write(f"shop kibana import: {error}\n")
         return 1
     return 1 if failed else 0
+
+
+def run_build(repo_root: Path, check: bool = False, write: Callable[[str], object] = sys.stdout.write) -> int:
+    from shoptools import kibana_dashboards
+
+    objects = kibana_dashboards.saved_objects()
+    text = kibana_dashboards.ndjson(objects)
+    target = repo_root / FOLDER / DASHBOARDS
+    current = target.read_text(encoding="utf-8") if target.is_file() else ""
+    if check:
+        if current == text:
+            write(f"{FOLDER}/{DASHBOARDS}: up to date ({len(objects)} saved objects)\n")
+            return 0
+        write(f"{FOLDER}/{DASHBOARDS}: differs from kibana_dashboards.py: run `uv run shop kibana build`\n")
+        return 1
+    target.write_text(text, encoding="utf-8", newline="\n")
+    write(f"{FOLDER}/{DASHBOARDS}: {len(objects)} saved objects written\n")
+    return 0

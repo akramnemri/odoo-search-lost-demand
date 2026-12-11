@@ -1,17 +1,26 @@
 # Kibana saved objects
 
-Data views and dashboards as NDJSON, restored with `uv run shop kibana import` (objects with the same id in Kibana
-are replaced: the repository wins).
+Data views, dashboards and the Canvas wall screen as NDJSON, restored with `uv run shop kibana import` (objects
+with the same id in Kibana are replaced: the repository wins).
 
 - `data-views.ndjson` — data view "Shop events" on the stream `shop-events` only (Task 4.1); test streams stay out
-- `dashboards.ndjson` — dashboards 1–6 of `04` §10 and the saved Discover session "Latest searches" they use
-  (Task 4.5): exported by Kibana (`POST /api/saved_objects/_export`, volatile fields such as `updated_at` removed,
-  keys sorted). Every dashboard keeps the filter `source: shop and not traffic: (eval or probe)`, auto-refresh 5 s
-  and its own time range (15 min for dashboard 1, 7 days for the others)
+- `dashboards.ndjson` — **generated, do not edit by hand** (Task 4.8): `uv run shop kibana build` writes it from
+  `tools/shoptools/kibana_dashboards.py` (dashboards), `kibana_lens.py` (panel building blocks) and
+  `kibana_canvas.py` (wall screen). It holds:
+  - dashboards "0 · Overview" (headline tiles with trend lines, gauges against display targets, the ordered Vega
+    funnel and the key panels of 1–6 in collapsible sections) and 1–6 of `04` §10, each with a title band
+    (Markdown), a links bar to the others (keeps time range and filters), one colour per event type, engine and
+    traffic type, the filter `source: shop and not traffic: (eval or probe)`, auto-refresh 5 s and its own time
+    range (15 min for dashboard 1, 7 days for the others);
+  - the saved Discover session "Latest searches" (Task 4.5);
+  - the Canvas workpad "Shop live — wall screen" (1920 × 1080, last 24 hours, ES|QL).
 
 Data views are imported first: Kibana refuses a dashboard whose data view is missing. `--space <id>` imports into
-another existing space (clean import test). In another space Kibana gives the objects new ids (`originId` keeps
-ours), because ids must be unique across spaces; references follow.
+another existing space (clean import test; a missing space is refused: Kibana would import into it anyway). In another space Kibana gives the objects new ids (`originId` keeps
+ours), because ids must be unique across spaces; references (links bar included) follow.
 
-To change a dashboard: edit it in Kibana, save, export it again with the same ids, review the diff. Panels count
-only indexed fields (no runtime fields).
+To change a dashboard: edit the Python, run `uv run shop kibana build`, then `uv run shop kibana import`, check
+it in Kibana, and commit the code and the regenerated file together. `uv run shop kibana build --check` (and the
+pytest run, in CI too) fails when the file differs from what the code builds. A dashboard edited in Kibana is
+overwritten by the next import: carry the change into the code. Panels count only indexed fields (no runtime
+fields).

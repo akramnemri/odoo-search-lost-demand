@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-11 by agent session 15 — **handoff for a fresh session**: M4 released (tag `m4-events`); next is Task 4.8 (Kibana dashboards upgrade), not started
+Updated: 2026-12-11 by agent session 16 — Task 4.8 (Kibana dashboards upgrade) implemented on `feat/kibana-overview`, PR to `develop` open; **waiting for the supervisor's manual test**
 
 ## Current position
 - Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
@@ -8,9 +8,16 @@ Updated: 2026-12-11 by agent session 15 — **handoff for a fresh session**: M4 
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Next task: **4.8 — Kibana dashboards upgrade** (added 2026-12-11 by the supervisor, at the professor's request,
-  before M5; see "Decisions since last milestone") — state: **not started, no plan posted yet**. To be started in a
-  fresh session
+- Current task: **4.8 — Kibana dashboards upgrade** (added 2026-12-11 by the supervisor, at the professor's request,
+  before M5; see "Decisions since last milestone") — state: **implemented, PR open, waiting for the manual test**.
+  Branch `feat/kibana-overview` (first commit 7c7eb44 = the 2026-12-11 handoff). Built: "0 · Overview" (tiles with
+  trend lines, gauges, ordered Vega funnel, collapsible sections), dashboards 1–6 restyled (title band, links bar,
+  shared colours), Canvas wall screen, dashboards as code (`uv run shop kibana build [--check]`,
+  `tools/shoptools/kibana_*.py`). Checks 2026-12-11: `shop lint` passed; `shop test tools` 807 passed; `shop test
+  events` 66 passed (+11 in `tools/tests/test_kibana_es.py`); `kibana build --check` up to date; doctor 59 OK,
+  0 WARN (free disk 50.0 GB, 42.3 GB earlier the same day); `docker compose config` OK. Clean import into an empty space **not done**: the space
+  `import-check` no longer exists, and Kibana 9.5 imported into it anyway (objects nobody sees; the agent deleted
+  those 10 copies). `shop kibana import --space` now refuses a missing space
 - M4 order done: 4.1 → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → wake-up fix → 4.7; extra Task 4.8 added 2026-12-11.
   The shop-owner interviews (Tasks 1.6 and 11.2) are cancelled (2026-12-11, see decisions)
 - Task 4.7 done 2026-12-04: gate on an isolated stack (results in `docs/report/notes/M4.md` and
@@ -575,7 +582,8 @@ Updated: 2026-12-11 by agent session 15 — **handoff for a fresh session**: M4 
   propose). Still to do, not done: amendment in `docs/evaluation/protocol.md` with a new tag `protocol-v1.2`, a note
   in ADR-013, roadmap Tasks 1.6 and 11.2 in `docs/ai/05_ROADMAP.md`, `docs/ai/01_ARCHITECTURE.md` open questions 4
   and 7 (lost-demand thresholds were to follow interview #1: set them from data instead, ADR-010 at M6). Ask the
-  supervisor whether this goes in Task 4.8's PR or a small docs PR of its own
+  supervisor whether this goes in Task 4.8's PR or a small docs PR of its own. **Answer (supervisor, 2026-12-11):
+  a separate small docs PR after 4.8**, prepared only when asked
 - Task 3.6 plan accepted 2026-11-27 ("go as the recommendations", after the supervisor asked for a deeper review
   and a mitigation of over-broad rules): Odoo is the source of truth, the sync job pushes the whole set when it
   differs (no Elasticsearch call on save); no analyzer change, Odoo adds singular/plural forms; a general-
@@ -831,28 +839,30 @@ Updated: 2026-12-11 by agent session 15 — **handoff for a fresh session**: M4 
 ## Waiting on human / supervisor
 - Screenshots S3.1–S3.14 not done
 - Calendar of milestone dates in `docs/ai/05_ROADMAP.md` (optional, helps warn about delays)
-- Screenshots S4.1–S4.12 (`docs/report/kit/figures.md`); S4.7–S4.12 after Task 4.8
+- Screenshots S4.1–S4.16 (`docs/report/kit/figures.md`); S4.7–S4.16 after the Task 4.8 manual test
+- Task 4.8 clean import test (optional): create an empty space `import-check` (Kibana › Stack Management ›
+  Spaces), then the agent runs `uv run shop kibana import --space import-check` and checks it; delete the space after
 - Optional: compact Docker Desktop's disk file (`docker_data.vhdx`, 71.2 GB for about 44 GB of content on
   2026-12-04; steps given in the chat that day: snapshot first, quit Docker, `wsl --shutdown`, diskpart
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Fresh session (agent), 2026-12-11 handoff:**
-  1. Read this file, `docs/ai/05_ROADMAP.md` (M4 section and its Task 4.5), `docs/ai/04_DATA_SEARCH_EVALUATION.md`
-     (event schema and dashboards), ADR-009, `kibana/README.md`, `kibana/dashboards.ndjson`,
-     `docs/report/kit/figures.md` and the 4.5 rows of `docs/setup/VERSIONS.md`.
-  2. This STATUS update is **uncommitted** in the `develop` checkout (written 2026-12-11, `develop` = 9b45047 =
-     `origin/develop`). Create the 4.8 branch from it (`git switch -c feat/kibana-overview`, which keeps the change)
-     and commit it as the branch's first commit.
-  3. Post the Task 4.8 plan (max ~15 lines, scope in the decision above, Canvas to confirm) and **wait for "go"**.
-  4. Docker Desktop was **not running** on 2026-12-11 (the agent may start it; then `uv run shop up`, about 6 min,
-     and `uv run shop doctor`). Stop the `upwilling-*` and `mlops-lab-*` containers only with the supervisor's OK.
-     Free disk 46 GB (2026-12-11).
-  5. After 4.8: the E6 / interview amendment (if not inside 4.8), then M5 Task 5.1, planned only when asked
-     (Locust is a new install: ask first).
-  6. `docs/report/poster/` (`m4-poster.html`, `recap-poster.html`, `HOW-TO-DISPLAY.md`) is untracked on
-     purpose: never commit it unless the supervisor asks. The recap poster's "what comes next" box mentions 4.8.
-  Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
+- **Supervisor: manual test of Task 4.8** (Kibana signed in as the personal login, stack up):
+  1. `uv run shop kibana import` (already done by the agent on 2026-12-11; harmless to repeat), then open Kibana ›
+     Dashboards › "0 · Overview". Check: title band, links bar, four tiles with trend lines and status colours,
+     the sections fold and unfold, the gauges, the ordered funnel, the tables. Click a link: the other dashboard
+     opens with the same time range and filters.
+  2. Make some shop traffic (search, click a result, add to cart, buy as a guest), wait 5–10 s: dashboard 1 moves.
+     On "2 · Purchase funnel", compare the ordered (Vega) and unordered (Lens) funnels.
+  3. Open dashboards 1–6 one by one (same look, colours match between panels), and Canvas › "Shop live — wall
+     screen" in full-screen mode.
+  4. Optional: `uv run shop kibana build --check`, `uv run shop test events`.
+  5. Say "merge" (or what to change). Screenshots S4.7–S4.16 after the test.
+- Then: the E6 / interviews amendment as a small separate docs PR (supervisor's choice 2026-12-11), when asked;
+  then M5 Task 5.1, planned only when asked (Locust is a new install: ask first).
+- `docs/report/poster/` (`m4-poster.html`, `recap-poster.html`, `HOW-TO-DISPLAY.md`) stays untracked on purpose:
+  never commit it unless the supervisor asks.
+- Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
   changes by itself (cart page clean-up, abandoned-cart revival, login merge) are no events; purchase events
   carry no quantity (the schema has none for them). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
   login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
