@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-11 by agent session 16 — Task 4.8 (Kibana dashboards upgrade) implemented on `feat/kibana-overview`, PR to `develop` open; **waiting for the supervisor's manual test**
+Updated: 2026-12-11 by agent session 16 — Task 4.8 (Kibana dashboards upgrade) implemented on `feat/kibana-overview`, PR #51 to `develop` open; **waiting for the supervisor's manual test**
 
 ## Current position
 - Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
@@ -10,7 +10,7 @@ Updated: 2026-12-11 by agent session 16 — Task 4.8 (Kibana dashboards upgrade)
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - Current task: **4.8 — Kibana dashboards upgrade** (added 2026-12-11 by the supervisor, at the professor's request,
   before M5; see "Decisions since last milestone") — state: **implemented, PR open, waiting for the manual test**.
-  Branch `feat/kibana-overview` (first commit 7c7eb44 = the 2026-12-11 handoff). Built: "0 · Overview" (tiles with
+  Branch `feat/kibana-overview` (first commit 7c7eb44 = the 2026-12-11 handoff), PR #51 (commit 3c5d4f6). Built: "0 · Overview" (tiles with
   trend lines, gauges, ordered Vega funnel, collapsible sections), dashboards 1–6 restyled (title band, links bar,
   shared colours), Canvas wall screen, dashboards as code (`uv run shop kibana build [--check]`,
   `tools/shoptools/kibana_*.py`). Checks 2026-12-11: `shop lint` passed; `shop test tools` 807 passed; `shop test
