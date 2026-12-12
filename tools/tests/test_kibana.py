@@ -193,15 +193,23 @@ def test_every_lens_panel_reads_the_data_view_with_a_reference() -> None:
                 )
 
 
-def test_no_runtime_fields_and_every_lens_panel_has_a_title_with_a_unit() -> None:
+def test_no_runtime_fields_and_every_chart_has_a_short_title_and_a_description() -> None:
     text = (REPO_ROOT / "kibana" / "dashboards.ndjson").read_text(encoding="utf-8")
     assert "runtimeField" not in text and "runtime_mappings" not in text
     for board in dashboards():
         for panel in lens_panels(board):
             lens = panel["embeddableConfig"]["attributes"]
             assert lens["state"]["adHocDataViews"] == {}, "no ad-hoc data view"
-            # Each panel title says what it measures and the unit (02 §4), in brackets.
-            assert "(" in lens["title"], (board["id"], panel["panelIndex"])
+        # Task 4.8 redesign: short titles; what a panel counts, its unit and caveats go in the description
+        # (the ⓘ next to the title, 02 §4 units rule).
+        for panel in panels(board):
+            if panel["type"] not in {"vis", "legacy_vis"}:
+                continue
+            config = panel["embeddableConfig"]
+            title = config.get("attributes", {}).get("title") or config.get("title")
+            where = (board["id"], panel["panelIndex"])
+            assert title and len(title) <= 40 and "(" not in title, where
+            assert len(config.get("description", "")) >= 30, where
 
 
 def test_formula_columns_are_stored_whole() -> None:
@@ -217,31 +225,31 @@ def test_formula_columns_are_stored_whole() -> None:
                         assert ref in columns, (board["id"], panel["panelIndex"], ref)
 
 
-def test_every_dashboard_has_the_title_band_and_links_to_all_the_others() -> None:
+def test_every_dashboard_starts_with_the_same_tab_bar_and_no_text_band() -> None:
     ids = {d["id"] for d in dashboards()}
+    bars = []
     for board in dashboards():
-        by_id = {p["panelIndex"]: p for p in panels(board)}
-        band = by_id["band"]["embeddableConfig"]["savedVis"]
-        assert band["type"] == "markdown"
-        assert band["params"]["markdown"].startswith(f"## {board['attributes']['title']}")
-        nav = by_id["nav"]["embeddableConfig"]
-        assert nav["layout"] == "horizontal"
-        targets = {ref["id"] for ref in board["references"] if ref["name"].startswith("nav:")}
-        assert targets == ids - {board["id"]}, board["id"]
-        for link in nav["links"]:
+        stored = panels(board)
+        assert all(
+            p["type"] != "legacy_vis" or p["embeddableConfig"]["savedVis"]["type"] == "vega" for p in stored
+        )
+        [nav] = [p for p in stored if p["panelIndex"] == "nav"]
+        assert (nav["gridData"]["x"], nav["gridData"]["y"], nav["gridData"]["w"]) == (0, 0, 48), board["id"]
+        config = nav["embeddableConfig"]
+        assert config["layout"] == "horizontal"
+        targets = [ref["id"] for ref in board["references"] if ref["name"].startswith("nav:")]
+        assert set(targets) == ids, board["id"]  # all seven: the current one is drawn as the current tab
+        for link in config["links"]:
             assert link["options"] == {"open_in_new_tab": False, "use_filters": True, "use_time_range": True}
+        bars.append([link["label"] for link in config["links"]])
+        assert len(board["attributes"]["description"]) > 100, "the old band text lives in the description"
+    assert all(bar == bars[0] for bar in bars)
 
 
 def test_the_overview_sections_hold_their_panels() -> None:
     [overview] = [d for d in dashboards() if d["id"] == "shop-dashboard-0-overview"]
     sections = overview["attributes"]["sections"]
-    assert [s["title"].split(" ")[0] for s in sections] == [
-        "Activity",
-        "Purchase",
-        "Searches",
-        "Demand",
-        "Search",
-    ]
+    assert [s["title"] for s in sections] == ["Activity", "Searches", "Demand and performance"]
     section_ids = {s["gridData"]["i"] for s in sections}
     used = {p["gridData"].get("sectionId") for p in panels(overview)} - {None}
     assert used == section_ids, "every section has panels, and panels only name existing sections"
@@ -249,6 +257,44 @@ def test_the_overview_sections_hold_their_panels() -> None:
         p["gridData"]["y"] + p["gridData"]["h"] for p in panels(overview) if "sectionId" not in p["gridData"]
     )
     assert min(s["gridData"]["y"] for s in sections) >= top_height, "sections start below the top panels"
+
+
+def test_panels_never_overlap_and_stay_in_the_grid() -> None:
+    for board in dashboards():
+        by_section: dict[str | None, list[dict[str, int]]] = {}
+        for panel in panels(board):
+            grid = panel["gridData"]
+            assert grid["x"] >= 0 and grid["x"] + grid["w"] <= 48, (board["id"], panel["panelIndex"])
+            by_section.setdefault(grid.get("sectionId"), []).append(grid)
+        for grids in by_section.values():
+            for i, a in enumerate(grids):
+                for b in grids[i + 1 :]:
+                    apart = (
+                        a["x"] + a["w"] <= b["x"]
+                        or b["x"] + b["w"] <= a["x"]
+                        or a["y"] + a["h"] <= b["y"]
+                        or b["y"] + b["h"] <= a["y"]
+                    )
+                    assert apart, (board["id"], a["i"], b["i"])
+
+
+def test_tiles_are_neutral_gauges_are_bullets_and_tables_are_plain() -> None:
+    kinds = set()
+    for board in dashboards():
+        for panel in lens_panels(board):
+            lens = panel["embeddableConfig"]["attributes"]
+            visualization = lens["state"]["visualization"]
+            kinds.add(lens["visualizationType"])
+            where = (board["id"], panel["panelIndex"])
+            if lens["visualizationType"] == "lnsMetric":
+                # Kibana's light or dark theme colours the tile: no fixed colour, palette or icon.
+                assert not {"color", "palette", "icon", "applyColorTo"} & set(visualization), where
+            if lens["visualizationType"] == "lnsGauge":
+                assert visualization["shape"] == "horizontalBullet", where
+            if lens["visualizationType"] == "lnsDatatable":
+                assert all(set(column) == {"columnId"} for column in visualization["columns"]), where
+            assert lens["visualizationType"] != "lnsPie", "no donut: engines have no colour set for it"
+    assert {"lnsMetric", "lnsGauge", "lnsDatatable", "lnsXY"} <= kinds
 
 
 def colour_assignments(board: dict[str, Any]) -> dict[str, str]:
@@ -263,19 +309,22 @@ def colour_assignments(board: dict[str, Any]) -> dict[str, str]:
     return found
 
 
-def test_one_colour_per_event_type_engine_and_traffic_everywhere() -> None:
-    expected = {
-        **kibana_dashboards.EVENT_COLORS,
-        **kibana_dashboards.ENGINE_COLORS,
-        **kibana_dashboards.TRAFFIC_COLORS,
-    }
+def test_one_colour_per_event_type_and_traffic_everywhere() -> None:
+    expected = {**kibana_dashboards.EVENT_COLORS, **kibana_dashboards.TRAFFIC_COLORS}
     seen: dict[str, str] = {}
     for board in dashboards():
         for term, colour in colour_assignments(board).items():
             assert colour == expected[term], (board["id"], term)
             seen[term] = colour
     assert set(kibana_dashboards.EVENT_COLORS) <= set(seen)
-    assert {"es_tuned_stock", "odoo_fallback"} <= set(seen)
+    assert set(kibana_dashboards.TRAFFIC_COLORS) <= set(seen)
+
+
+def test_the_funnel_uses_one_hue_darkest_first() -> None:
+    spec = json.loads(kibana_dashboards.funnel_spec())
+    ramp = spec["encoding"]["color"]["scale"]["range"]
+    assert ramp == kibana_dashboards.FUNNEL_RAMP and len(ramp) == 4
+    assert ramp == sorted(ramp), "hex grows with lightness inside one blue hue"
 
 
 def test_the_vega_funnel_keeps_the_dashboard_filters_and_time_range() -> None:

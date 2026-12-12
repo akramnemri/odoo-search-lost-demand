@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-11 by agent session 16 — Task 4.8 (Kibana dashboards upgrade) implemented on `feat/kibana-overview`, PR #51 to `develop` open; **waiting for the supervisor's manual test**
+Updated: 2026-12-12 by agent session 16 — Task 4.8 redesigned after the academic supervisor's review (mockups, then the dashboards rebuilt), pushed to PR #51; **waiting for the supervisor's manual test**
 
 ## Current position
 - Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
@@ -10,9 +10,15 @@ Updated: 2026-12-11 by agent session 16 — Task 4.8 (Kibana dashboards upgrade)
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - Current task: **4.8 — Kibana dashboards upgrade** (added 2026-12-11 by the supervisor, at the professor's request,
   before M5; see "Decisions since last milestone") — state: **implemented, PR open, waiting for the manual test**.
-  Branch `feat/kibana-overview` (first commit 7c7eb44 = the 2026-12-11 handoff), PR #51 (commit 3c5d4f6). Built: "0 · Overview" (tiles with
-  trend lines, gauges, ordered Vega funnel, collapsible sections), dashboards 1–6 restyled (title band, links bar,
-  shared colours), Canvas wall screen, dashboards as code (`uv run shop kibana build [--check]`,
+  Branch `feat/kibana-overview` (first commit 7c7eb44 = the 2026-12-11 handoff), PR #51 (commit 3c5d4f6). Built: "0 · Overview" (tiles,
+  bullet gauges, ordered Vega funnel, collapsible sections), dashboards 1–6 restyled, Canvas wall screen. **Redesign
+  2026-12-12** (the academic supervisor found the first look unprofessional: text band, loud colours, cards): design
+  mockups approved by the supervisor (light and dark, report kit S4.17), then no text band (tab bar; details in
+  each panel's ⓘ description), neutral tiles without trend shading, one accent colour, bullet gauges with quiet
+  bands, plain tables, one colour set validated on Kibana's light and dark themes, engine donut → bar chart.
+  Checked in the browser at desktop width, dark theme, all 7 dashboards (light theme not yet seen). Checks
+  2026-12-12: `shop lint` passed; `shop test tools` 810 passed; `shop test events` 66 passed; `kibana build --check`
+  up to date. Dashboards as code (`uv run shop kibana build [--check]`,
   `tools/shoptools/kibana_*.py`). Checks 2026-12-11: `shop lint` passed; `shop test tools` 807 passed; `shop test
   events` 66 passed (+11 in `tools/tests/test_kibana_es.py`); `kibana build --check` up to date; doctor 59 OK,
   0 WARN (free disk 50.0 GB, 42.3 GB earlier the same day); `docker compose config` OK. Clean import into an empty space **not done**: the space
@@ -848,10 +854,11 @@ Updated: 2026-12-11 by agent session 16 — Task 4.8 (Kibana dashboards upgrade)
 
 ## Next step (exact)
 - **Supervisor: manual test of Task 4.8** (Kibana signed in as the personal login, stack up):
-  1. `uv run shop kibana import` (already done by the agent on 2026-12-11; harmless to repeat), then open Kibana ›
-     Dashboards › "0 · Overview". Check: title band, links bar, four tiles with trend lines and status colours,
-     the sections fold and unfold, the gauges, the ordered funnel, the tables. Click a link: the other dashboard
-     opens with the same time range and filters.
+  1. `uv run shop kibana import` (already done by the agent on 2026-12-12; harmless to repeat), reload the page,
+     then open Kibana › Dashboards › "0 · Overview" in a wide window. Check: the tab bar, four tiles, the sections
+     fold and unfold, the bullet gauges, the ordered funnel, the tables, an ⓘ tooltip. Click a tab: the other
+     dashboard opens with the same time range and filters. Optional: switch your profile's theme (Profile ›
+     Appearance) to see the light version. Kibana's default theme for everyone is a setting: ask the agent first.
   2. Make some shop traffic (search, click a result, add to cart, buy as a guest), wait 5–10 s: dashboard 1 moves.
      On "2 · Purchase funnel", compare the ordered (Vega) and unordered (Lens) funnels.
   3. Open dashboards 1–6 one by one (same look, colours match between panels), and Canvas › "Shop live — wall

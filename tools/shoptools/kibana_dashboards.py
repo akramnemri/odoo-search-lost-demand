@@ -1,16 +1,20 @@
 """The Kibana dashboards as code (Task 4.8; dashboards 1-6 of 04 §10 first built in Task 4.5).
 
 `uv run shop kibana build` writes `kibana/dashboards.ndjson` from this file; `uv run shop kibana import`
-sends it to Kibana. Seven dashboards: "0 · Overview" (headline tiles, gauges, the ordered funnel, and the key
-panels of the six dashboards in collapsible sections) and dashboards 1-6, all with the same title band, the
-same links bar
-and the same colours. Every dashboard keeps the Task 4.5 rules: the filter
+sends it to Kibana. Seven dashboards: "0 · Overview" (headline tiles, then the key panels of the six others in
+collapsible sections) and dashboards 1-6. Every dashboard keeps the Task 4.5 rules: the filter
 `source: shop and not traffic: (eval or probe)`, auto-refresh 5 s, its own time range, indexed fields only.
 
-Colours (validated with the dataviz palette checker, 2026-12-11, light surface): event types use the six
-reference categorical slots in their validated order; engines use four slots that pass on every pair
-(a donut puts every pair side by side); the gauge bands use the reserved status colours. One colour per event
-type, engine and traffic type, in every panel.
+Design (Task 4.8 redesign, 2026-12-12, after the academic supervisor's review; mockups: report kit S4.17):
+no text band, a slim tab bar of links instead; short panel titles, with what a panel counts, its unit and its
+caveats in the panel description (the ⓘ next to the title) and the dashboard description; neutral headline
+tiles (Kibana's theme colours them, light or dark); one accent colour; categorical colours only where a
+chart splits by event type or traffic type; status colours only on the bullet gauges, against a target.
+
+Colours (validated with the dataviz palette checker, 2026-12-12, on Kibana's light panel #ffffff AND its
+dark panel #0b1628, so one set serves both themes): the six event types, in this order; the three traffic
+types; a one-hue blue ramp for the ordered funnel steps. Engines are not colour-coded: no four colours pass
+on every pair (a donut puts every pair side by side), so searches by engine is a labelled bar chart.
 """
 
 from __future__ import annotations
@@ -28,37 +32,34 @@ Json = dict[str, Any]
 
 # Colours ----------------------------------------------------------------------------------------------------
 
-BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN, VIOLET, RED = (
-    "#257de0",
-    "#f47230",
-    "#00b894",
-    "#f2a600",
-    "#ee7fac",
-    "#008a17",
-    "#6a4ce2",
-    "#ec4647",
-)
+BLUE, ORANGE, AQUA, YELLOW, VIOLET, PINK = "#338ced", "#e76624", "#00a888", "#d28e05", "#9a7ff0", "#e2649a"
+ACCENT = BLUE
 EVENT_COLORS = {
     "search": BLUE,
-    "add_to_cart": ORANGE,
-    "click": AQUA,
-    "product_view": YELLOW,
-    "remove_from_cart": MAGENTA,
-    "purchase": GREEN,
+    "click": ORANGE,
+    "add_to_cart": AQUA,
+    "purchase": YELLOW,
+    "product_view": VIOLET,
+    "remove_from_cart": PINK,
 }
-ENGINE_COLORS = {"es_tuned_stock": BLUE, "es_plain": AQUA, "odoo": YELLOW, "odoo_fallback": RED}
 TRAFFIC_COLORS = {"human": BLUE, "virtual": ORANGE, "replay": AQUA}
+LATENCY_COLORS = {"p50": BLUE, "p95": ORANGE}
+FUNNEL_RAMP = ["#1b64be", "#257de0", "#519ced", "#84b9f3"]  # one hue, darkest first
 STATUS_GOOD, STATUS_WARNING, STATUS_CRITICAL = "#0aac23", "#fbb315", "#dc3c3d"
-TARGET_LINE = "#666666"
+TARGET_LINE = "#8a94a6"  # ≥ 3:1 on both panels
 
 # Display targets (supervisor, 2026-12-11): shown on gauges and charts, not evaluation targets.
-ZERO_RESULT_TARGET, ZERO_RESULT_TOP = 0.10, 1.0
-FALLBACK_TARGET, FALLBACK_TOP = 0.01, 0.10
+ZERO_RESULT_TARGET, ZERO_RESULT_TOP = 0.10, 0.20
+FALLBACK_TARGET, FALLBACK_TOP = 0.01, 0.02
+
+
+BAND_ALPHA = "40"  # 25 % opacity: quiet bands behind the bullet's bar, on both themes
 
 
 def lower_is_better(target: float, top: float) -> Json:
-    """Green up to the target, amber up to twice the target, red above."""
-    return k.bands([(0, STATUS_GOOD), (target, STATUS_WARNING), (min(2 * target, top), STATUS_CRITICAL)], top)
+    """Bullet bands: green up to the target, amber up to twice the target, red above."""
+    steps = [(0, STATUS_GOOD), (target, STATUS_WARNING), (min(2 * target, top), STATUS_CRITICAL)]
+    return k.bands([(start, colour + BAND_ALPHA) for start, colour in steps], top)
 
 
 # Shared texts -----------------------------------------------------------------------------------------------
@@ -70,15 +71,19 @@ DEFAULT_FILTER = {
     }
 }
 DEFAULT_FILTER_LABEL = "source: shop and not traffic: (eval or probe)"
-SYNTHETIC = "Categories, prices and stock levels are **synthetic** (added to Amazon ESCI products)."
+SYNTHETIC = "Categories, prices and stock levels are synthetic (added to Amazon ESCI products)."
 PRODUCT_EVENTS = "event.type : (product_view or click or add_to_cart or purchase or remove_from_cart)"
 SEARCH = k.SEARCH
+COMMON = (
+    f"Shop traffic only (filter {DEFAULT_FILTER_LABEL}); auto-refresh 5 s; the tab bar keeps the time range "
+    "and filters."
+)
 
 
 @dataclass
 class Section:
     title: str
-    rows: list[list[Panel]]
+    rows: list[list[Panel | list[Panel]]]
     collapsed: bool = False
 
 
@@ -88,27 +93,33 @@ class Dashboard:
     title: str
     description: str
     time_from: str
-    rows: list[list[Panel]]
+    rows: list[list[Panel | list[Panel]]]
     sections: list[Section] = field(default_factory=list)
 
 
 def _place(
-    rows: Sequence[Sequence[Panel]], section_id: str | None = None
+    rows: Sequence[Sequence[Panel | list[Panel]]], section_id: str | None = None
 ) -> tuple[list[Json], list[Json], int]:
-    """Lay rows out left to right, top to bottom; returns stored panels, their references and the height."""
+    """Lay rows out left to right, top to bottom; a list in a row is a column of panels stacked at the same
+    x (as wide as its first panel). Returns stored panels, their references and the height."""
     stored, references, y = [], [], 0
     for row in rows:
-        x = 0
-        for panel in row:
-            grid = {"x": x, "y": y, "w": panel.width, "h": panel.height, "i": panel.panel_id}
-            if section_id:
-                grid["sectionId"] = section_id
-            stored.append({**panel.stored, "gridData": grid})
-            references.extend(panel.references)
-            x += panel.width
+        x, row_height = 0, 0
+        for item in row:
+            column = item if isinstance(item, list) else [item]
+            top = y
+            for panel in column:
+                grid = {"x": x, "y": top, "w": panel.width, "h": panel.height, "i": panel.panel_id}
+                if section_id:
+                    grid["sectionId"] = section_id
+                stored.append({**panel.stored, "gridData": grid})
+                references.extend(panel.references)
+                top += panel.height
+            x += column[0].width
+            row_height = max(row_height, top - y)
         if x > 48:
-            raise ValueError(f"row wider than the 48-column grid: {[p.panel_id for p in row]}")
-        y += max(panel.height for panel in row)
+            raise ValueError(f"row wider than the 48-column grid at y={y}")
+        y += row_height
     return stored, references, y
 
 
@@ -187,7 +198,7 @@ def saved_dashboard(board: Dashboard) -> Json:
     }
 
 
-# Header: title band and links bar ---------------------------------------------------------------------------
+# Tab bar ----------------------------------------------------------------------------------------------------
 
 OVERVIEW_ID = "shop-dashboard-0-overview"
 BOARD_IDS = {
@@ -202,41 +213,29 @@ BOARD_IDS = {
 WORKPAD_ID = kibana_canvas.WORKPAD_ID
 
 
-def header(number: int, what: str, notes: str = "") -> list[list[Panel]]:
-    """Title band (what the dashboard shows, the filter, notes) and the links bar to the other dashboards."""
-    _, title = BOARD_IDS[number]
-    lines = [
-        f"## {title}",
-        what,
-        "",
-        f"Shop traffic only: filter `{DEFAULT_FILTER_LABEL}` · auto-refresh 5 s · "
-        "links keep the time range and filters.",
-    ]
-    if notes:
-        lines += ["", notes]
-    band = k.markdown("band", "\n".join(lines), height=8 if notes else 7)
-    bar = k.links("nav", [(label, board_id) for n, (board_id, label) in BOARD_IDS.items() if n != number])
-    return [[band], [bar]]
+def tab_bar() -> list[Panel]:
+    """The same links panel on every dashboard: all seven, the current one drawn as the current tab."""
+    return [k.links("nav", [(label.split(" · ")[1], board_id) for board_id, label in BOARD_IDS.values()])]
 
 
 # Panels shared by the overview and dashboards 1-6 -----------------------------------------------------------
 
 
-def events_over_time(panel_id: str, interval: str, x_title: str, *, width: int, height: int) -> Panel:
+def events_over_time(panel_id: str, interval: str, title: str, *, width: int, height: int) -> Panel:
     layer = f"{panel_id}-layer"
     return k.lens(
         panel_id,
-        f"Events per {x_title.lower()} by type (count)",
+        title,
         "lnsXY",
         k.xy(
             layer,
             ["n"],
             "t",
-            "bar_stacked",
+            "line",
             split="ty",
             colors=EVENT_COLORS,
-            y_title="Events (count)",
-            x_title=x_title,
+            y_title="Events",
+            x_title="",
         ),
         {
             layer: {
@@ -245,6 +244,7 @@ def events_over_time(panel_id: str, interval: str, x_title: str, *, width: int, 
                 "n": k.count("Events"),
             }
         },
+        description="Shop events per time interval (count), one line per event type.",
         width=width,
         height=height,
     )
@@ -256,32 +256,33 @@ def active_sessions(panel_id: str, *, width: int, height: int) -> Panel:
         "layerId": layer,
         "layerType": "data",
         "metricAccessor": "s",
-        "color": BLUE,
-        "icon": "heart",
-        "iconAlign": "right",
-        "subtitle": "unique session IDs, last 5 min",
+        "subtitle": "Last 5 minutes",
+        "titlesTextAlign": "left",
+        "valuesTextAlign": "left",
     }
-    return k.lens(
+    tile = k.lens(
         panel_id,
-        "Active sessions (unique session IDs, last 5 min)",
+        "Active sessions",
         "lnsMetric",
         visualization,
         {layer: {"s": k.unique_sessions("Active sessions", last="5m")}},
+        description="Unique anonymous session IDs with at least one event in the last 5 minutes.",
         width=width,
         height=height,
     )
+    tile.stored["embeddableConfig"]["hidePanelTitles"] = True  # the metric shows its caption itself
+    return tile
 
 
 def searches_tile(panel_id: str, *, width: int = 12) -> Panel:
     return k.metric_tile(
         panel_id,
-        "Searches (count, with trend)",
+        "Searches",
         {"n": k.count("Searches")},
         "n",
         query=SEARCH,
-        color=BLUE,
-        icon="compute",
-        subtitle="shop searches in the time range",
+        subtitle="Shop searches",
+        description="Shop searches in the time range (count), with the trend over the range.",
         width=width,
     )
 
@@ -289,14 +290,15 @@ def searches_tile(panel_id: str, *, width: int = 12) -> Panel:
 def zero_result_tile(panel_id: str, *, width: int = 12) -> Panel:
     return k.metric_tile(
         panel_id,
-        "Zero-result share (% of searches, with trend)",
+        "Zero-result share",
         k.zero_result_share("z"),
         "z",
         query=SEARCH,
-        color=YELLOW,
-        icon="alert",
-        subtitle=f"no result shown · target ≤ {ZERO_RESULT_TARGET:.0%}",
-        palette=lower_is_better(ZERO_RESULT_TARGET, ZERO_RESULT_TOP),
+        subtitle=f"Target ≤ {ZERO_RESULT_TARGET:.0%}",
+        description=(
+            "Share of searches that showed the shopper no result (% of searches). Display target ≤ 10 %, "
+            "not an evaluation target."
+        ),
         width=width,
     )
 
@@ -304,14 +306,15 @@ def zero_result_tile(panel_id: str, *, width: int = 12) -> Panel:
 def fallback_tile(panel_id: str, *, width: int = 12) -> Panel:
     return k.metric_tile(
         panel_id,
-        "Fallback rate (% of searches, with trend)",
+        "Fallback rate",
         k.fallback_rate("f"),
         "f",
         query=SEARCH,
-        color=RED,
-        icon="bolt",
-        subtitle=f"answered by the Odoo fallback · target ≤ {FALLBACK_TARGET:.0%}",
-        palette=lower_is_better(FALLBACK_TARGET, FALLBACK_TOP),
+        subtitle=f"Target ≤ {FALLBACK_TARGET:.0%}",
+        description=(
+            "Share of searches answered by Odoo's own search because Elasticsearch did not answer "
+            "(% of searches). Display target ≤ 1 %."
+        ),
         width=width,
     )
 
@@ -319,12 +322,14 @@ def fallback_tile(panel_id: str, *, width: int = 12) -> Panel:
 def conversion_tile(panel_id: str, *, width: int = 12) -> Panel:
     return k.metric_tile(
         panel_id,
-        "Search → purchase (% of searching sessions, with trend)",
-        k.session_conversion("c", "Search → purchase", "purchase", "search"),
+        "Search to purchase",
+        k.session_conversion("c", "Search to purchase", "purchase", "search"),
         "c",
-        color=GREEN,
-        icon="flag",
-        subtitle="sessions that searched and bought (order not checked)",
+        subtitle="Sessions that searched and bought",
+        description=(
+            "Sessions with a purchase / sessions with a search (% of searching sessions). Order not checked: "
+            "the ordered funnel is on dashboard 2."
+        ),
         width=width,
     )
 
@@ -332,13 +337,17 @@ def conversion_tile(panel_id: str, *, width: int = 12) -> Panel:
 def zero_result_gauge(panel_id: str, *, width: int, height: int) -> Panel:
     return k.gauge(
         panel_id,
-        f"Zero-result share against the {ZERO_RESULT_TARGET:.0%} target (% of searches)",
+        "Zero-result share against target",
         k.zero_result_share("z"),
         "z",
         goal=ZERO_RESULT_TARGET,
         top=ZERO_RESULT_TOP,
         palette=lower_is_better(ZERO_RESULT_TARGET, ZERO_RESULT_TOP),
         query=SEARCH,
+        description=(
+            "Zero-result share (% of searches) on a 0-20 % scale. Marker: the 10 % display target. "
+            "Bands: green up to the target, amber up to twice it, red above."
+        ),
         width=width,
         height=height,
     )
@@ -347,13 +356,17 @@ def zero_result_gauge(panel_id: str, *, width: int, height: int) -> Panel:
 def fallback_gauge(panel_id: str, *, width: int, height: int) -> Panel:
     return k.gauge(
         panel_id,
-        f"Fallback rate against the {FALLBACK_TARGET:.0%} target (% of searches)",
+        "Fallback rate against target",
         k.fallback_rate("f"),
         "f",
         goal=FALLBACK_TARGET,
         top=FALLBACK_TOP,
         palette=lower_is_better(FALLBACK_TARGET, FALLBACK_TOP),
         query=SEARCH,
+        description=(
+            "Fallback rate (% of searches) on a 0-2 % scale. Marker: the 1 % display target. "
+            "Bands: green up to the target, amber up to twice it, red above."
+        ),
         width=width,
         height=height,
     )
@@ -364,15 +377,19 @@ def conversion_table(panel_id: str, *, width: int, height: int) -> Panel:
         "tr": k.terms("Traffic", "traffic", "s", 5),
         "s": k.unique_sessions("Sessions"),
     }
-    columns |= k.session_conversion("c1", "Search → click (%)", "click", "search")
-    columns |= k.session_conversion("c2", "Click → add to cart (%)", "add_to_cart", "click")
-    columns |= k.session_conversion("c3", "Add to cart → purchase (%)", "purchase", "add_to_cart")
-    columns |= k.session_conversion("c4", "Search → purchase (%)", "purchase", "search")
+    columns |= k.session_conversion("c1", "Search → click", "click", "search")
+    columns |= k.session_conversion("c2", "Click → cart", "add_to_cart", "click")
+    columns |= k.session_conversion("c3", "Cart → purchase", "purchase", "add_to_cart")
+    columns |= k.session_conversion("c4", "Search → purchase", "purchase", "search")
     return k.datatable(
         panel_id,
-        "Step conversion rates by traffic type (% of sessions, order not checked)",
+        "Step conversion by traffic type",
         columns,
         ["tr", "s", "c1", "c2", "c3", "c4"],
+        description=(
+            "Unique sessions per traffic type, and the share of sessions that did one step that also did the "
+            "next (% of sessions). Order not checked."
+        ),
         width=width,
         height=height,
     )
@@ -381,35 +398,38 @@ def conversion_table(panel_id: str, *, width: int, height: int) -> Panel:
 def top_queries(panel_id: str, size: int, *, width: int, height: int) -> Panel:
     return k.datatable(
         panel_id,
-        "Top normalized queries (searches, distinct sessions, average results shown)",
+        "Top searches",
         {
-            "q": k.terms("Normalized query", "search.query_normalized", "n", size),
+            "q": k.terms("Query", "search.query_normalized", "n", size),
             "n": k.count("Searches"),
             "s": k.unique_sessions("Sessions"),
-            "r": k.average("Average results shown", "search.result_count"),
+            "r": k.average("Avg. results", "search.result_count"),
         },
         ["q", "n", "s", "r"],
         query=SEARCH,
+        description=(
+            "Most frequent normalized queries (04 §8.1): searches (count), distinct sessions, and the "
+            "average number of results shown after Odoo's re-filtering."
+        ),
         width=width,
         height=height,
-        bars={"n": BLUE},
     )
 
 
 def zero_result_queries(panel_id: str, size: int, *, width: int, height: int) -> Panel:
     return k.datatable(
         panel_id,
-        "Top zero-result queries (searches, distinct sessions)",
+        "Zero-result queries",
         {
-            "q": k.terms("Normalized query", "search.query_normalized", "n", size),
-            "n": k.count("Zero-result searches"),
+            "q": k.terms("Query", "search.query_normalized", "n", size),
+            "n": k.count("Searches"),
             "s": k.unique_sessions("Sessions"),
         },
         ["q", "n", "s"],
         query=f"{SEARCH} and search.result_count : 0",
+        description="Normalized queries that showed no result: searches (count) and distinct sessions.",
         width=width,
         height=height,
-        bars={"n": YELLOW},
     )
 
 
@@ -417,7 +437,7 @@ def top_categories(panel_id: str, *, width: int, height: int) -> Panel:
     layer = f"{panel_id}-layer"
     return k.lens(
         panel_id,
-        "Top categories by add-to-cart and purchase (count of events; categories are synthetic)",
+        "Add to cart and purchase by category",
         "lnsXY",
         k.xy(
             layer,
@@ -425,17 +445,18 @@ def top_categories(panel_id: str, *, width: int, height: int) -> Panel:
             "c",
             "bar_horizontal",
             series_colors={"a": EVENT_COLORS["add_to_cart"], "pu": EVENT_COLORS["purchase"]},
-            y_title="Events (count)",
-            x_title="Category (synthetic)",
+            y_title="Events",
+            x_title="",
         ),
         {
             layer: {
-                "c": k.terms("Category (synthetic)", "product.category", "a", 10),
+                "c": k.terms("Category", "product.category", "a", 10),
                 "a": k.count("Add to cart", where='event.type : "add_to_cart"'),
-                "pu": k.count("Purchase lines", where='event.type : "purchase"'),
+                "pu": k.count("Purchase", where='event.type : "purchase"'),
             }
         },
         query="event.type : (add_to_cart or purchase)",
+        description=f"Add-to-cart and purchase-line events per category (count), top 10. {SYNTHETIC}",
         width=width,
         height=height,
     )
@@ -444,10 +465,10 @@ def top_categories(panel_id: str, *, width: int, height: int) -> Panel:
 def out_of_stock_demand(panel_id: str, *, width: int, height: int) -> Panel:
     return k.datatable(
         panel_id,
-        "Demand on out-of-stock products (events while out of stock, count)",
+        "Demand on out-of-stock products",
         {
             "r": k.terms("Product (ESCI ID)", "product.ref", "n", 20),
-            "c": k.terms("Category (synthetic)", "product.category", "n", 1),
+            "c": k.terms("Category", "product.category", "n", 1),
             "n": k.count("Events"),
             "v": k.count("Views", where='event.type : "product_view"'),
             "kl": k.count("Clicks", where='event.type : "click"'),
@@ -455,9 +476,9 @@ def out_of_stock_demand(panel_id: str, *, width: int, height: int) -> Panel:
         },
         ["r", "c", "n", "v", "kl", "s"],
         query=f"({PRODUCT_EVENTS}) and product.in_stock : false",
+        description=f"Product events while out of stock (count), top 20 products. {SYNTHETIC}",
         width=width,
         height=height,
-        bars={"n": RED},
     )
 
 
@@ -465,16 +486,16 @@ def took_percentiles(panel_id: str, *, width: int, height: int) -> Panel:
     layer = f"{panel_id}-layer"
     return k.lens(
         panel_id,
-        "Elasticsearch query time p50 / p95 (ms, Elasticsearch took)",
+        "Search time",
         "lnsXY",
         k.xy(
             layer,
             ["p50", "p95"],
             "t",
             "line",
-            series_colors={"p50": BLUE, "p95": VIOLET},
-            y_title="took (ms)",
-            x_title="Time",
+            series_colors=LATENCY_COLORS,
+            y_title="ms",
+            x_title="",
         ),
         {
             layer: {
@@ -484,20 +505,35 @@ def took_percentiles(panel_id: str, *, width: int, height: int) -> Panel:
             }
         },
         query=SEARCH,
+        description="Elasticsearch query time (took, ms), median and 95th percentile. Absent on fallback.",
         width=width,
         height=height,
     )
 
 
-def engine_donut(panel_id: str, *, width: int, height: int) -> Panel:
-    return k.donut(
+def searches_by_engine(panel_id: str, *, width: int, height: int) -> Panel:
+    layer = f"{panel_id}-layer"
+    return k.lens(
         panel_id,
-        "Searches by engine (% of searches; odoo_fallback = Elasticsearch did not answer)",
-        {"e": k.terms("Engine", "search.engine", "n", 10), "n": k.count("Searches")},
-        "e",
-        "n",
-        colors=ENGINE_COLORS,
+        "Searches by engine",
+        "lnsXY",
+        k.xy(
+            layer,
+            ["n"],
+            "e",
+            "bar_horizontal",
+            series_colors={"n": ACCENT},
+            y_title="Searches",
+            x_title="",
+            legend=False,
+            value_labels=True,
+        ),
+        {layer: {"e": k.terms("Engine", "search.engine", "n", 10), "n": k.count("Searches")}},
         query=SEARCH,
+        description=(
+            "Searches per engine (count). es_tuned_stock and es_plain: Elasticsearch; odoo: Odoo's own "
+            "search by setting; odoo_fallback: Elasticsearch did not answer."
+        ),
         width=width,
         height=height,
     )
@@ -508,14 +544,14 @@ def rate_over_time(
     title: str,
     columns: dict[str, k.Column],
     metric: str,
-    color: str,
     target: float,
-    y_title: str,
+    description: str,
     *,
     width: int,
     height: int,
 ) -> Panel:
-    """A rate per interval with its display target as a dashed line (intervals without searches skipped)."""
+    """A rate per interval in the accent colour, with its display target as a thin labelled line
+    (intervals without searches skipped)."""
     layer, target_layer = f"{panel_id}-layer", f"{panel_id}-target"
     target_column = k.static(f"Target {target:.0%}", target)
     target_column["params"]["format"] = k.PERCENT
@@ -528,10 +564,11 @@ def rate_over_time(
             [metric],
             "t",
             "line",
-            series_colors={metric: color},
+            series_colors={metric: ACCENT},
             target=(target_layer, TARGET_LINE),
-            y_title=y_title,
-            x_title="Time",
+            y_title="% of searches",
+            x_title="",
+            legend=False,
         ),
         {
             layer: {"t": k.date_histogram(empty_rows=False), **columns},
@@ -539,6 +576,7 @@ def rate_over_time(
         },
         query=SEARCH,
         order={layer: ["t", metric, *[c for c in columns if c != metric]]},
+        description=description,
         width=width,
         height=height,
     )
@@ -547,7 +585,7 @@ def rate_over_time(
 # The ordered funnel (Vega) ----------------------------------------------------------------------------------
 
 FUNNEL_STEPS = ["search", "click", "add_to_cart", "purchase"]
-FUNNEL_LABELS = ["1 · Search", "2 · Click a result", "3 · Add to cart", "4 · Purchase"]
+FUNNEL_LABELS = ["Search", "Click a result", "Add to cart", "Purchase"]
 
 # Painless for a scripted_metric aggregation (free on the Basic license). map: keep (session, traffic, time,
 # step) of each funnel event; reduce: per session, sort by time (ties: earlier step first) and walk the
@@ -618,9 +656,10 @@ def funnel_aggregation() -> Json:
 
 
 def funnel_spec() -> str:
-    """Vega-Lite: one centred bar per step (a funnel). The numbers sit in the y-axis label, two lines per step
-    (step name; sessions, % of searching sessions, % of the step before): Kibana themes Vega axes for light
-    and dark mode, not text marks. Traffic types are added up (the Lens table beside it splits them)."""
+    """Vega-Lite: one bar per step from a common left edge, in a one-hue ramp (darkest first). The numbers sit
+    in the y-axis label, two lines per step (step name; sessions and % of the step before): Kibana themes
+    Vega axes for light and dark mode, not text marks. Traffic types are added up (dashboard 2 splits
+    them)."""
     names = "[" + ", ".join(f"'{text}'" for text in FUNNEL_LABELS) + "][datum.step]"
     spec = {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -630,8 +669,6 @@ def funnel_spec() -> str:
             {"joinaggregate": [{"op": "max", "field": "n", "as": "first"}]},
             {"window": [{"op": "lag", "field": "n", "as": "previous"}], "sort": [{"field": "step"}]},
             {"calculate": names, "as": "name"},
-            {"calculate": "-datum.n / 2", "as": "left"},
-            {"calculate": "datum.n / 2", "as": "right"},
             {"calculate": "datum.first > 0 ? datum.n / datum.first : 0", "as": "of_first"},
             {
                 "calculate": "datum.step == 0 ? 1 : (datum.previous > 0 ? datum.n / datum.previous : 0)",
@@ -639,15 +676,14 @@ def funnel_spec() -> str:
             },
             {
                 "calculate": (
-                    "datum.name + '|' + format(datum.n, ',') + ' sessions · '"
-                    " + format(datum.of_first, '.0%')"
+                    "datum.name + '|' + format(datum.n, ',') + ' sessions'"
                     " + (datum.step > 0 ? ' · ' + format(datum.of_previous, '.0%')"
-                    " + ' of step ' + datum.step : '')"
+                    " + ' of previous' : '')"
                 ),
                 "as": "label",
             },
         ],
-        "mark": {"type": "bar", "cornerRadius": 4, "height": {"band": 0.72}},
+        "mark": {"type": "bar", "cornerRadiusEnd": 4, "height": {"band": 0.55}},
         "encoding": {
             "y": {
                 "field": "label",
@@ -658,18 +694,17 @@ def funnel_spec() -> str:
                     "labelExpr": "split(datum.value, '|')",
                     "labelFontSize": 13,
                     "labelLineHeight": 18,
-                    "labelLimit": 320,
-                    "labelPadding": 10,
+                    "labelLimit": 220,
+                    "labelPadding": 12,
                     "ticks": False,
                     "domain": False,
                 },
             },
-            "x": {"field": "left", "type": "quantitative", "axis": None},
-            "x2": {"field": "right"},
+            "x": {"field": "n", "type": "quantitative", "axis": None, "scale": {"domainMin": 0}},
             "color": {
                 "field": "step",
                 "type": "ordinal",
-                "scale": {"domain": [0, 1, 2, 3], "range": [EVENT_COLORS[step] for step in FUNNEL_STEPS]},
+                "scale": {"domain": [0, 1, 2, 3], "range": FUNNEL_RAMP},
                 "legend": None,
             },
             "tooltip": [
@@ -687,8 +722,12 @@ def funnel_spec() -> str:
 def vega_funnel(panel_id: str, *, width: int, height: int) -> Panel:
     return k.vega(
         panel_id,
-        "Ordered purchase funnel (unique sessions; step k counts only after step k-1)",
+        "Purchase funnel",
         funnel_spec(),
+        description=(
+            "Ordered funnel (unique sessions): a session counts at a step only after doing the step "
+            "before it, in that order. Percent: of the sessions at the previous step."
+        ),
         width=width,
         height=height,
     )
@@ -699,61 +738,41 @@ def vega_funnel(panel_id: str, *, width: int, height: int) -> Panel:
 
 def overview() -> Dashboard:
     tiles = [searches_tile("t1"), zero_result_tile("t2"), fallback_tile("t3"), conversion_tile("t4")]
-    wall = f"[Wall screen (Canvas)](/app/canvas#/workpad/{WORKPAD_ID})"
     return Dashboard(
         OVERVIEW_ID,
         BOARD_IDS[0][1],
-        "Task 4.8: one page with the key panels of dashboards 1-6, in collapsible sections. "
-        "Display targets: zero-result share ≤ 10 %, fallback rate ≤ 1 % (not evaluation targets).",
+        "Every shop search, click, add-to-cart and purchase, live from Elasticsearch: headline numbers, then "
+        "one section per theme; the tabs open the full dashboards. Display targets: zero-result share "
+        f"≤ 10 %, fallback rate ≤ 1 % (not evaluation targets). Wall screen: Canvas workpad {WORKPAD_ID}. "
+        f"{SYNTHETIC} {COMMON}",
         "now-7d",
-        [
-            *header(
-                0,
-                "Every shop search, click, add-to-cart and purchase, live from Elasticsearch: "
-                "headline numbers, then "
-                "one section per theme. Open a numbered dashboard for the full view.",
-                "Gauges: green = at or under the target, amber = up to twice it, red = above. "
-                f"{wall} · {SYNTHETIC}",
-            ),
-            tiles,
-        ],
+        [tab_bar(), tiles],
         [
             Section(
                 "Activity",
                 [
                     [
-                        events_over_time("a1", "auto", "Interval", width=34, height=12),
-                        active_sessions("a2", width=14, height=12),
+                        events_over_time("a1", "auto", "Events over time", width=30, height=13),
+                        vega_funnel("f1", width=18, height=13),
                     ]
                 ],
             ),
             Section(
-                "Purchase funnel",
-                [[vega_funnel("f1", width=26, height=14), conversion_table("f2", width=22, height=14)]],
-            ),
-            Section(
-                "Searches and zero results",
+                "Searches",
                 [
                     [
-                        top_queries("q1", 10, width=19, height=14),
-                        zero_result_queries("q2", 10, width=17, height=14),
-                        zero_result_gauge("q3", width=12, height=14),
+                        top_queries("q1", 6, width=19, height=12),
+                        zero_result_queries("q2", 6, width=13, height=12),
+                        [
+                            zero_result_gauge("q3", width=16, height=6),
+                            fallback_gauge("q4", width=16, height=6),
+                        ],
                     ]
                 ],
             ),
             Section(
-                "Demand by category (synthetic categories)",
-                [[top_categories("d1", width=24, height=14), out_of_stock_demand("d2", width=24, height=14)]],
-            ),
-            Section(
-                "Search performance",
-                [
-                    [
-                        took_percentiles("p1", width=22, height=12),
-                        engine_donut("p2", width=14, height=12),
-                        fallback_gauge("p3", width=12, height=12),
-                    ]
-                ],
+                "Demand and performance",
+                [[top_categories("d1", width=24, height=13), took_percentiles("p1", width=24, height=13)]],
             ),
         ],
     )
@@ -763,18 +782,18 @@ def live_activity() -> Dashboard:
     return Dashboard(
         BOARD_IDS[1][0],
         BOARD_IDS[1][1],
-        "FR7 dashboard 1 (04 §10). Shop traffic, eval and probe events excluded. Auto-refresh 5 s.",
+        "FR7 dashboard 1 (04 §10). What shoppers do right now: sessions active in the last 5 minutes, "
+        f"headline numbers, events per minute by type, the latest searches. {COMMON}",
         "now-15m",
         [
-            *header(
-                1,
-                "What shoppers do right now: events per minute by type, sessions active in the last 5 minutes"
-                ", the latest searches.",
-            ),
+            tab_bar(),
             [
-                events_over_time("p1", "1m", "Minute", width=34, height=15),
-                active_sessions("p2", width=14, height=15),
+                active_sessions("p2", width=12, height=6),
+                searches_tile("t1"),
+                zero_result_tile("t2"),
+                conversion_tile("t3"),
             ],
+            [events_over_time("p1", "1m", "Events per minute", width=48, height=13)],
             [k.saved_search("p3", "shop-latest-searches")],
         ],
     )
@@ -783,13 +802,11 @@ def live_activity() -> Dashboard:
 def purchase_funnel() -> Dashboard:
     layer = "p1-layer"
     steps = [
-        (label.split(" · ")[0] + " " + step.replace("_", " "), f'event.type : "{step}"')
-        for label, step in zip(FUNNEL_LABELS, FUNNEL_STEPS, strict=True)
+        (label, f'event.type : "{step}"') for label, step in zip(FUNNEL_LABELS, FUNNEL_STEPS, strict=True)
     ]
     unordered = k.lens(
         "p1",
-        "Sessions reaching each step by traffic type "
-        "(unique sessions; step done in the time range, order not checked)",
+        "Sessions per step by traffic type",
         "lnsXY",
         k.xy(
             layer,
@@ -798,8 +815,8 @@ def purchase_funnel() -> Dashboard:
             "bar_stacked",
             split="tr",
             colors=TRAFFIC_COLORS,
-            y_title="Sessions (unique)",
-            x_title="Funnel step",
+            y_title="Sessions",
+            x_title="",
         ),
         {
             layer: {
@@ -809,26 +826,24 @@ def purchase_funnel() -> Dashboard:
             }
         },
         order={layer: ["st", "tr", "s"]},
-        width=22,
-        height=16,
+        description=(
+            "Unique sessions that did each step in the time range, by traffic type. Order not checked: a "
+            "session that buys without searching first counts here, not in the ordered funnel."
+        ),
+        width=24,
+        height=15,
     )
     return Dashboard(
         BOARD_IDS[2][0],
         BOARD_IDS[2][1],
-        "FR7 dashboard 2. The Vega funnel counts a step only after the step before it in the same session; "
-        "the Lens chart and table count a session at a step if it did that step in the time range "
-        "(order not checked).",
+        "FR7 dashboard 2. How many sessions go from a search to a click, a cart and a purchase. Left: the "
+        "ordered funnel (Vega; a step counts only after the step before it). Right and below: unordered "
+        f"counts by traffic type (Lens). {COMMON}",
         "now-7d",
         [
-            *header(
-                2,
-                "How many sessions go from a search to a click, a cart and a purchase.",
-                "Left: the **ordered** funnel (Vega; a step counts only after the step before it). "
-                "Right: unordered counts by traffic type (Lens). The two differ when a session clicks "
-                "or buys without searching first.",
-            ),
-            [vega_funnel("v1", width=26, height=16), unordered],
-            [conversion_table("p2", width=48, height=10)],
+            tab_bar(),
+            [vega_funnel("v1", width=24, height=15), unordered],
+            [conversion_table("p2", width=48, height=6)],
         ],
     )
 
@@ -836,37 +851,32 @@ def purchase_funnel() -> Dashboard:
 def top_searches() -> Dashboard:
     distinct = k.metric_tile(
         "t2",
-        "Distinct normalized queries (unique count, with trend)",
+        "Distinct queries",
         {"u": {**k.unique_sessions("Distinct queries"), "sourceField": "search.query_normalized"}},
         "u",
         query=SEARCH,
-        color=AQUA,
-        icon="tag",
-        subtitle="after normalization (04 §8.1)",
+        subtitle="After normalization",
+        description="Distinct normalized queries (unique count, 04 §8.1).",
         width=16,
     )
     average = k.metric_tile(
         "t3",
-        "Results shown per search (average, with trend)",
-        {"r": k.average("Average results shown", "search.result_count")},
+        "Results per search",
+        {"r": k.average("Results per search", "search.result_count")},
         "r",
         query=SEARCH,
-        color=VIOLET,
-        icon="sortUp",
-        subtitle="after Odoo re-filtering",
+        subtitle="Average shown",
+        description="Average number of results shown per search, after Odoo's re-filtering.",
         width=16,
     )
     return Dashboard(
         BOARD_IDS[3][0],
         BOARD_IDS[3][1],
-        "FR7 dashboard 3. Normalized queries (04 §8.1).",
+        "FR7 dashboard 3. What shoppers search for: the most frequent normalized queries (04 §8.1), with "
+        f"sessions and results shown. {COMMON}",
         "now-7d",
         [
-            *header(
-                3,
-                "What shoppers search for: the most frequent normalized queries, "
-                "with sessions and results shown.",
-            ),
+            tab_bar(),
             [searches_tile("t1", width=16), distinct, average],
             [top_queries("p1", 25, width=48, height=20)],
         ],
@@ -874,69 +884,71 @@ def top_searches() -> Dashboard:
 
 
 def zero_result_searches() -> Dashboard:
+    zero = f"{SEARCH} and search.result_count : 0"
     count_tile = k.metric_tile(
         "t2",
-        "Zero-result searches (count, with trend)",
+        "Zero-result searches",
         {"n": k.count("Zero-result searches")},
         "n",
-        query=f"{SEARCH} and search.result_count : 0",
-        color=YELLOW,
-        icon="alert",
-        subtitle="searches with no result shown",
-        width=16,
-        height=9,
+        query=zero,
+        subtitle="No result shown",
+        description="Searches that showed the shopper no result (count).",
+        width=12,
     )
-    share = k.zero_result_share("z")
+    sessions_tile = k.metric_tile(
+        "t3",
+        "Sessions affected",
+        {"s": k.unique_sessions("Sessions affected")},
+        "s",
+        query=zero,
+        subtitle="With a zero-result search",
+        description="Unique sessions with at least one zero-result search.",
+        width=12,
+    )
     count_layer = "p3-layer"
     zero_count = k.lens(
         "p3",
-        "Zero-result searches over time (count)",
+        "Zero-result searches over time",
         "lnsXY",
         k.xy(
             count_layer,
             ["n"],
             "t",
             "bar",
-            series_colors={"n": YELLOW},
-            y_title="Searches (count)",
-            x_title="Time",
+            series_colors={"n": ACCENT},
+            y_title="Searches",
+            x_title="",
             legend=False,
         ),
         {count_layer: {"t": k.date_histogram(), "n": k.count("Zero-result searches")}},
-        query=f"{SEARCH} and search.result_count : 0",
+        query=zero,
+        description="Zero-result searches per time interval (count).",
         width=24,
-        height=12,
+        height=13,
     )
-    tile = zero_result_tile("p4", width=16)
-    tile.height = 9
     return Dashboard(
         BOARD_IDS[4][0],
         BOARD_IDS[4][1],
-        "FR7 dashboard 4. Zero results = no result shown to the shopper. "
-        "Display target 10 % (not an evaluation target).",
+        "FR7 dashboard 4. Searches that showed nothing: the first sign of lost demand (04 §8). Zero "
+        f"results = no result shown to the shopper. Display target ≤ 10 % (not an evaluation "
+        f"target). {COMMON}",
         "now-7d",
         [
-            *header(
-                4,
-                "Searches that showed nothing: the first sign of lost demand (04 §8).",
-                "Display target: zero-result share ≤ 10 % (dashed line).",
-            ),
-            [tile, zero_result_gauge("g1", width=16, height=9), count_tile],
+            tab_bar(),
+            [zero_result_tile("t1"), count_tile, sessions_tile, zero_result_gauge("g1", width=12, height=6)],
             [
                 rate_over_time(
                     "p2",
-                    "Zero-result share over time (% of searches)",
-                    share,
+                    "Zero-result share over time",
+                    k.zero_result_share("z"),
                     "z",
-                    YELLOW,
                     ZERO_RESULT_TARGET,
-                    "Zero-result share (%)",
-                    width=24,
+                    "Zero-result share per interval (% of searches), with the 10 % display target.",
+                    width=48,
                     height=12,
                 ),
-                zero_count,
             ],
-            [zero_result_queries("p1", 25, width=48, height=14)],
+            [zero_result_queries("p1", 25, width=24, height=13), zero_count],
         ],
     )
 
@@ -945,32 +957,29 @@ def demand_by_category() -> Dashboard:
     layer = "p1-layer"
     over_time = k.lens(
         "p1",
-        "Product events by category over time (count; categories are synthetic)",
+        "Product events by category over time",
         "lnsXY",
-        k.xy(layer, ["n"], "t", "bar_stacked", split="c", y_title="Events (count)", x_title="Time"),
+        k.xy(layer, ["n"], "t", "bar_stacked", split="c", y_title="Events", x_title=""),
         {
             layer: {
-                "c": k.terms("Category (synthetic)", "product.category", "n", 10, other=True),
+                "c": k.terms("Category", "product.category", "n", 5, other=True),
                 "t": k.date_histogram(),
                 "n": k.count("Events"),
             }
         },
         query=PRODUCT_EVENTS,
+        description=f"Product events per interval and category (count): top 5, then Other. {SYNTHETIC}",
         width=48,
         height=14,
     )
     return Dashboard(
         BOARD_IDS[5][0],
         BOARD_IDS[5][1],
-        "FR7 dashboard 5. Categories and stock levels are SYNTHETIC (added to ESCI products).",
+        "FR7 dashboard 5. Where demand goes: product events by category, the categories people add to cart "
+        f"and buy, and demand on products that are out of stock. {SYNTHETIC} {COMMON}",
         "now-7d",
         [
-            *header(
-                5,
-                "Where demand goes: product events by category, the categories people add to cart and buy, "
-                "and demand on products that are out of stock.",
-                SYNTHETIC,
-            ),
+            tab_bar(),
             [over_time],
             [top_categories("p2", width=24, height=16), out_of_stock_demand("p3", width=24, height=16)],
         ],
@@ -980,10 +989,10 @@ def demand_by_category() -> Dashboard:
 def search_performance() -> Dashboard:
     p95 = k.metric_tile(
         "t1",
-        "Elasticsearch query time p95 (ms, with trend)",
+        "Search time p95",
         {
             "p": {
-                **k.percentile("p95", "search.took_ms", 95),
+                **k.percentile("Search time p95", "search.took_ms", 95),
                 "params": {
                     "percentile": 95,
                     "format": {"id": "number", "params": {"decimals": 0, "suffix": " ms"}},
@@ -992,38 +1001,29 @@ def search_performance() -> Dashboard:
         },
         "p",
         query=SEARCH,
-        color=VIOLET,
-        icon="bolt",
-        subtitle="Elasticsearch took; absent on fallback",
+        subtitle="Elasticsearch took",
+        description="95th percentile of Elasticsearch's query time (took, ms). Absent on fallback.",
         width=16,
-        height=9,
     )
-    tile = fallback_tile("p4", width=16)
-    tile.height = 9
     return Dashboard(
         BOARD_IDS[6][0],
         BOARD_IDS[6][1],
-        "FR7 dashboard 6. took_ms is Elasticsearch's took (absent on fallback). "
-        "Display target: fallback rate 1 % "
-        "(not an evaluation target).",
+        "FR7 dashboard 6. How fast Elasticsearch answers, and how often the shop falls back to Odoo's own "
+        "search. took_ms is Elasticsearch's took (absent on fallback). Display target: fallback rate ≤ 1 % "
+        f"(not an evaluation target). {COMMON}",
         "now-7d",
         [
-            *header(
-                6,
-                "How fast Elasticsearch answers, and how often the shop falls back to Odoo's own search.",
-                "Display target: fallback rate ≤ 1 % (dashed line).",
-            ),
-            [p95, tile, fallback_gauge("g1", width=16, height=9)],
-            [took_percentiles("p1", width=32, height=14), engine_donut("p2", width=16, height=14)],
+            tab_bar(),
+            [p95, fallback_tile("t2", width=16), fallback_gauge("g1", width=16, height=6)],
+            [took_percentiles("p1", width=32, height=14), searches_by_engine("p2", width=16, height=14)],
             [
                 rate_over_time(
                     "p3",
-                    "Fallback rate over time (% of searches answered by the Odoo fallback)",
+                    "Fallback rate over time",
                     k.fallback_rate("f"),
                     "f",
-                    RED,
                     FALLBACK_TARGET,
-                    "Fallback rate (%)",
+                    "Searches answered by the Odoo fallback per interval (% of searches), 1 % target.",
                     width=48,
                     height=12,
                 )
@@ -1036,7 +1036,7 @@ LATEST_SEARCHES = {
     "type": "search",
     "id": "shop-latest-searches",
     "attributes": {
-        "title": "Latest searches (query, results shown, engine)",
+        "title": "Latest searches",
         "description": "Shop search events, newest first. Queries are masked and capped at capture.",
         "tabs": [
             {

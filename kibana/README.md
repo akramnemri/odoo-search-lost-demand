@@ -7,17 +7,17 @@ with the same id in Kibana are replaced: the repository wins).
 - `dashboards.ndjson` — **generated, do not edit by hand** (Task 4.8): `uv run shop kibana build` writes it from
   `tools/shoptools/kibana_dashboards.py` (dashboards), `kibana_lens.py` (panel building blocks) and
   `kibana_canvas.py` (wall screen). It holds:
-  - dashboards "0 · Overview" (headline tiles with trend lines, gauges against display targets, the ordered Vega
-    funnel and the key panels of 1–6 in collapsible sections) and 1–6 of `04` §10, each with a title band
-    (Markdown), a links bar to the others (keeps time range and filters), one colour per event type, engine and
-    traffic type, the filter `source: shop and not traffic: (eval or probe)`, auto-refresh 5 s and its own time
+  - dashboards "0 · Overview" (headline tiles, bullet gauges against display targets, the ordered Vega funnel
+    and the key panels of 1–6 in collapsible sections) and 1–6 of `04` §10, each with the same tab bar (links
+    panel; keeps time range and filters), short titles with the details in each panel's ⓘ description, one
+    colour per event type and traffic type, the filter `source: shop and not traffic: (eval or probe)`, auto-refresh 5 s and its own time
     range (15 min for dashboard 1, 7 days for the others);
   - the saved Discover session "Latest searches" (Task 4.5);
   - the Canvas workpad "Shop live — wall screen" (1920 × 1080, last 24 hours, ES|QL).
 
 Data views are imported first: Kibana refuses a dashboard whose data view is missing. `--space <id>` imports into
 another existing space (clean import test; a missing space is refused: Kibana would import into it anyway). In another space Kibana gives the objects new ids (`originId` keeps
-ours), because ids must be unique across spaces; references (links bar included) follow.
+ours), because ids must be unique across spaces; references (tab bar included) follow.
 
 To change a dashboard: edit the Python, run `uv run shop kibana build`, then `uv run shop kibana import`, check
 it in Kibana, and commit the code and the regenerated file together. `uv run shop kibana build --check` (and the

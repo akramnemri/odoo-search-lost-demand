@@ -1,11 +1,14 @@
-"""Building blocks for Kibana 9.5 saved objects (Task 4.8): Lens columns and panels, Markdown, Vega, links.
+"""Building blocks for Kibana 9.5 saved objects (Task 4.8): Lens columns and panels, Vega, links.
 
 `kibana_dashboards.py` describes the dashboards with these helpers; `shop kibana build` writes the result to
 `kibana/dashboards.ndjson`. The stored shapes follow Kibana 9.5.5 (read in the running image, 2026-12-11):
 
 - a Lens panel is panel type `vis` with the Lens document under `embeddableConfig.attributes` (as exported in
   Task 4.5); its data view is a reference named `<panel>:indexpattern-datasource-layer-<layer>`;
-- Markdown and Vega are by-value legacy visualizations: panel type `legacy_vis`, `embeddableConfig.savedVis`;
+- a panel's description (the ⓘ next to its title) is `embeddableConfig.description`; its hidden title is
+  `hidePanelTitles`, read by 9.5 through its pre-9.4 compatibility transform
+  (`presentation-publishing/interfaces/titles/bwc/titles_transforms`);
+- Vega is a by-value legacy visualization: panel type `legacy_vis`, `embeddableConfig.savedVis`;
 - a links panel is panel type `links` with `layout` and `links`; each dashboard link names a reference
   `<panel>:<link ref name>` of type `dashboard` (`links-plugin/common/embeddable/transforms`);
 - a collapsible section is an entry of the dashboard's `sections` (`title`, `collapsed`, `gridData` {i, y});
@@ -18,7 +21,6 @@ part (`<id>X0`, `<id>X1`, `<id>X2`). Only ratios of two parts (`a / b`) are need
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -300,9 +302,11 @@ def lens(
     height: int = 10,
     order: dict[str, list[str]] | None = None,
     linked: dict[str, list[str]] | None = None,
+    description: str = "",
 ) -> Panel:
     """A Lens panel. `layers` maps a layer id to its columns; `order` gives a layer's column order if not
-    the dict order; `linked` marks a trend-line layer as linked to the main layer (Lens metric trend line)."""
+    the dict order; `linked` marks a trend-line layer as linked to the main layer (Lens metric trend line);
+    `description` is the panel's ⓘ text (what it counts, its unit, its caveats)."""
     order, linked = order or {}, linked or {}
     stored_layers: Json = {}
     for layer_id, columns in layers.items():
@@ -348,6 +352,8 @@ def lens(
             "type": "vis",
         },
     }
+    if description:
+        stored["embeddableConfig"]["description"] = description
     references = [{**ref, "name": f"{panel_id}:{ref['name']}"} for ref in lens_refs]
     return Panel(panel_id, stored, references, width, height)
 
@@ -365,10 +371,11 @@ def xy(
     y_title: str,
     x_title: str,
     legend: bool = True,
+    value_labels: bool = False,
 ) -> Json:
     """An XY chart. `colors` colours the split terms; `series_colors` colours accessors (no split);
-    `target` = (layer id, colour) adds a dashed horizontal line for the static column `target` of that
-    layer."""
+    `target` = (layer id, colour) adds a thin labelled horizontal line for the static column `target` of
+    that layer; `value_labels` writes the value on each bar."""
     layer: Json = {
         "layerId": layer_id,
         "accessors": accessors,
@@ -397,8 +404,8 @@ def xy(
                         "forAccessor": "target",
                         "axisMode": "left",
                         "color": target_color,
-                        "lineStyle": "dashed",
-                        "lineWidth": 2,
+                        "lineStyle": "solid",
+                        "lineWidth": 1,
                         "textVisibility": True,
                         "iconPosition": "auto",
                     }
@@ -406,9 +413,11 @@ def xy(
             }
         )
     return {
-        "legend": {"isVisible": legend, "position": "right"},
-        "valueLabels": "hide",
-        "pointVisibility": "always" if series == "line" else "auto",
+        "legend": {"isVisible": legend, "position": "top", "showSingleSeries": False},
+        "valueLabels": "show" if value_labels else "hide",
+        "pointVisibility": "never" if series == "line" else "auto",
+        "gridlinesVisibilitySettings": {"x": False, "yLeft": True, "yRight": False},
+        "axisTitlesVisibilitySettings": {"x": bool(x_title), "yLeft": bool(y_title), "yRight": False},
         "fittingFunction": "Zero",
         "preferredSeriesType": series,
         "layers": layers,
@@ -424,64 +433,38 @@ def metric_tile(
     metric: str,
     *,
     query: str = "",
-    color: str,
-    icon: str,
     subtitle: str,
+    description: str,
     width: int = 12,
-    height: int = 7,
-    palette: Json | None = None,
+    height: int = 6,
 ) -> Panel:
-    """A headline number with a trend line under it (Lens metric, trend-line layer linked to the main one).
-
-    The trend layer repeats the metric columns (ids suffixed `T`) over a date histogram, as Lens does when
-    "Trend line" is switched on. `palette` colours the tile by value instead of the fixed `color`.
-    """
-    main, trend = f"{panel_id}-layer", f"{panel_id}-trend"
-    trend_columns = {"tt": date_histogram()}
-    for column_id, column in columns.items():
-        trend_columns[f"{column_id}T"] = _renamed(column, "T")
+    """A headline number (Lens metric). Neutral on purpose (Task 4.8 redesign): no fixed colour, icon or
+    trend shading, so Kibana's light and dark themes colour it and nothing sits behind the number; targets
+    are stated in the subtitle and shown in colour on the bullet gauges, trends on the charts."""
+    layer = f"{panel_id}-layer"
     visualization: Json = {
-        "layerId": main,
+        "layerId": layer,
         "layerType": "data",
         "metricAccessor": metric,
         "subtitle": subtitle,
-        "icon": icon,
-        "iconAlign": "right",
         "showBar": False,
-        "trendlineLayerId": trend,
-        "trendlineLayerType": "metricTrendline",
-        "trendlineMetricAccessor": f"{metric}T",
-        "trendlineTimeAccessor": "tt",
+        "titlesTextAlign": "left",
+        "valuesTextAlign": "left",
+        "valueFontMode": "default",
     }
-    if palette:
-        visualization["palette"] = palette
-        visualization["applyColorTo"] = "background"
-    else:
-        visualization["color"] = color
     tile = lens(
         panel_id,
         title,
         "lnsMetric",
         visualization,
-        {main: columns, trend: trend_columns},
+        {layer: columns},
         query=query,
         width=width,
         height=height,
-        linked={trend: [main]},
+        description=description,
     )
     tile.stored["embeddableConfig"]["hidePanelTitles"] = True  # the tile shows its caption itself
     return tile
-
-
-def _renamed(column: Column, suffix: str) -> Column:
-    """A copy of a column whose references point to the suffixed ids (formula parts of a trend layer)."""
-    copy = json.loads(json.dumps(column))
-    if "references" in copy:
-        copy["references"] = [f"{ref}{suffix}" for ref in copy["references"]]
-    ast = copy.get("params", {}).get("tinymathAst")
-    if isinstance(ast, dict):
-        ast["args"] = [f"{arg}{suffix}" for arg in ast["args"]]
-    return copy
 
 
 def gauge(
@@ -494,10 +477,12 @@ def gauge(
     top: float,
     palette: Json,
     query: str = "",
+    description: str = "",
     width: int = 12,
-    height: int = 10,
+    height: int = 6,
 ) -> Panel:
-    """A semicircle gauge from 0 to `top` with a goal marker (static values, so the range is fixed)."""
+    """A horizontal bullet from 0 to `top` with a goal marker (static values, so the range is fixed); the
+    palette colours the bands behind the bar (green under the target)."""
     layer_id = f"{panel_id}-layer"
     all_columns = {
         **columns,
@@ -508,9 +493,9 @@ def gauge(
     visualization = {
         "layerId": layer_id,
         "layerType": "data",
-        "shape": "semiCircle",
+        "shape": "horizontalBullet",
         "ticksPosition": "bands",
-        "labelMajorMode": "auto",
+        "labelMajorMode": "none",
         "metricAccessor": metric,
         "minAccessor": "min",
         "maxAccessor": "max",
@@ -527,6 +512,7 @@ def gauge(
         query=query,
         width=width,
         height=height,
+        description=description,
     )
 
 
@@ -537,43 +523,19 @@ def datatable(
     shown: list[str],
     *,
     query: str = "",
+    description: str = "",
     width: int = 24,
     height: int = 14,
-    bars: dict[str, str] | None = None,
 ) -> Panel:
-    """A table; `bars` draws a data bar in the cells of the given columns (column id -> colour)."""
+    """A plain table (no cell colours: the redesign keeps tables quiet)."""
     layer_id = f"{panel_id}-layer"
-    shown_columns: list[Json] = []
-    for column_id in shown:
-        entry: Json = {"columnId": column_id}
-        if bars and column_id in bars:
-            entry["colorMode"] = "cell"
-            entry["palette"] = {
-                "type": "palette",
-                "name": "custom",
-                "params": {
-                    "name": "custom",
-                    "rangeType": "percent",
-                    "rangeMin": 0,
-                    "rangeMax": 100,
-                    "progression": "fixed",
-                    "continuity": "above",
-                    "reverse": False,
-                    "steps": 3,
-                    "stops": [
-                        {"color": bars[column_id] + "26", "stop": 33},
-                        {"color": bars[column_id] + "4d", "stop": 66},
-                        {"color": bars[column_id] + "80", "stop": 100},
-                    ],
-                    "colorStops": [
-                        {"color": bars[column_id] + "26", "stop": 0},
-                        {"color": bars[column_id] + "4d", "stop": 33},
-                        {"color": bars[column_id] + "80", "stop": 66},
-                    ],
-                },
-            }
-        shown_columns.append(entry)
-    visualization = {"layerId": layer_id, "layerType": "data", "columns": shown_columns}
+    visualization = {
+        "layerId": layer_id,
+        "layerType": "data",
+        "columns": [{"columnId": column_id} for column_id in shown],
+        "rowHeight": "single",
+        "headerRowHeight": "single",
+    }
     return lens(
         panel_id,
         title,
@@ -583,43 +545,7 @@ def datatable(
         query=query,
         width=width,
         height=height,
-    )
-
-
-def donut(
-    panel_id: str,
-    title: str,
-    columns: dict[str, Column],
-    group: str,
-    metric: str,
-    *,
-    colors: dict[str, str],
-    query: str = "",
-    width: int = 16,
-    height: int = 12,
-) -> Panel:
-    """A donut of one metric split by one terms column, coloured by `colors`, with percentages."""
-    layer_id = f"{panel_id}-layer"
-    visualization = {
-        "shape": "donut",
-        "layers": [
-            {
-                "layerId": layer_id,
-                "layerType": "data",
-                "primaryGroups": [group],
-                "metrics": [metric],
-                "allowMultipleMetrics": False,
-                "numberDisplay": "percent",
-                "categoryDisplay": "default",
-                "legendDisplay": "show",
-                "legendPosition": "bottom",
-                "nestedLegend": False,
-                "colorMapping": color_mapping(colors),
-            }
-        ],
-    }
-    return lens(
-        panel_id, title, "lnsPie", visualization, {layer_id: columns}, query=query, width=width, height=height
+        description=description,
     )
 
 
@@ -640,21 +566,20 @@ def _legacy_vis(panel_id: str, title: str, vis_type: str, params: Json, width: i
     return Panel(panel_id, stored, [], width, height)
 
 
-def markdown(panel_id: str, text: str, *, width: int = 48, height: int = 4, font_size: int = 12) -> Panel:
-    """A Markdown panel without a panel title (the text carries its own heading)."""
-    params = {"markdown": text, "fontSize": font_size, "openLinksInNewTab": False}
-    return _legacy_vis(panel_id, f"Text {panel_id}", "markdown", params, width, height)
-
-
-def vega(panel_id: str, title: str, spec: str, *, width: int = 24, height: int = 14) -> Panel:
+def vega(
+    panel_id: str, title: str, spec: str, *, description: str = "", width: int = 24, height: int = 14
+) -> Panel:
     panel = _legacy_vis(panel_id, title, "vega", {"spec": spec}, width, height)
     panel.stored["embeddableConfig"].pop("hidePanelTitles")
     panel.stored["embeddableConfig"]["title"] = title
+    if description:
+        panel.stored["embeddableConfig"]["description"] = description
     return panel
 
 
-def links(panel_id: str, targets: list[tuple[str, str]], *, width: int = 48, height: int = 3) -> Panel:
-    """A horizontal links panel to other dashboards; each link keeps the time range and the filters."""
+def links(panel_id: str, targets: list[tuple[str, str]], *, width: int = 48, height: int = 2) -> Panel:
+    """A horizontal links panel (the dashboards' tab bar); each link keeps the time range and the filters.
+    A link to the dashboard that shows it is drawn as the current tab."""
     stored_links, references = [], []
     for order, (label, dashboard_id) in enumerate(targets):
         ref_name = f"link_{order}_dashboard"
