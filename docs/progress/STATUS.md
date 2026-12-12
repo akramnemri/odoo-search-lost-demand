@@ -16,7 +16,9 @@ Updated: 2026-12-12 by agent session 16 — Task 4.8 redesigned after the academ
   mockups approved by the supervisor (light and dark, report kit S4.17), then no text band (tab bar; details in
   each panel's ⓘ description), neutral tiles without trend shading, one accent colour, bullet gauges with quiet
   bands, plain tables, one colour set validated on Kibana's light and dark themes, engine donut → bar chart.
-  Checked in the browser at desktop width, dark theme, all 7 dashboards (light theme not yet seen). Checks
+  Checked in the browser at desktop width, dark theme, all 7 dashboards; light theme on the overview.
+  Kibana's default theme set to light (Advanced setting `theme:darkMode` = `disabled`, supervisor 2026-12-12;
+  Kibana's own default is `system`); each user can still choose in Profile › Appearance. Checks
   2026-12-12: `shop lint` passed; `shop test tools` 810 passed; `shop test events` 66 passed; `kibana build --check`
   up to date. Dashboards as code (`uv run shop kibana build [--check]`,
   `tools/shoptools/kibana_*.py`). Checks 2026-12-11: `shop lint` passed; `shop test tools` 807 passed; `shop test
@@ -857,8 +859,8 @@ Updated: 2026-12-12 by agent session 16 — Task 4.8 redesigned after the academ
   1. `uv run shop kibana import` (already done by the agent on 2026-12-12; harmless to repeat), reload the page,
      then open Kibana › Dashboards › "0 · Overview" in a wide window. Check: the tab bar, four tiles, the sections
      fold and unfold, the bullet gauges, the ordered funnel, the tables, an ⓘ tooltip. Click a tab: the other
-     dashboard opens with the same time range and filters. Optional: switch your profile's theme (Profile ›
-     Appearance) to see the light version. Kibana's default theme for everyone is a setting: ask the agent first.
+     dashboard opens with the same time range and filters. Light is the default (set 2026-12-12); to see dark,
+     choose Dark in Profile › Appearance (avatar, top right) and reload.
   2. Make some shop traffic (search, click a result, add to cart, buy as a guest), wait 5–10 s: dashboard 1 moves.
      On "2 · Purchase funnel", compare the ordered (Vega) and unordered (Lens) funnels.
   3. Open dashboards 1–6 one by one (same look, colours match between panels), and Canvas › "Shop live — wall
