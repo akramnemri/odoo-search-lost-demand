@@ -18,7 +18,7 @@ read docs/progress/STATUS.md
 ```
 
 - Do NOT implement a whole milestone in one response. Do NOT silently move to the next task.
-- **[HUMAN]** = contains actions only the supervisor can do (admin rights, accounts, licenses, interviews, browser-only work).
+- **[HUMAN]** = contains actions only the supervisor can do (admin rights, accounts, licenses, browser-only work).
   Prepare everything, give exact instructions, then STOP.
 - **[SUPERVISOR]** = needs a decision or approval (academic or design). Present options with trade-offs, then STOP.
 - **[SPIKE]** = time-boxed experiment on a `spike/*` branch; the deliverable is a written conclusion + ADR; the code is not merged.
@@ -201,7 +201,9 @@ Task 1.2 was split (supervisor decision, 2026-10-29) into 1.2a (database) and 1.
   low-memory profile, install the module on a fresh database, run unit + `es` tests; decision 2026-11-14, `03` §12).
 - Manual: open a PR that breaks a module test → CI fails; fix → passes.
 
-### Task 1.6 — Shop-owner interview #1 [HUMAN]
+### Task 1.6 — Shop-owner interview #1 [HUMAN] — CANCELLED (supervisor, 2026-12-11)
+- Cancelled: no real shop is available. E6 became a public-sources study (protocol v1.2, Task 11.2); the lost-demand
+  thresholds come from the dev data (ADR-010, M6). Original plan, kept for the record:
 - Draft `docs/pilot/interview-guide-1.md` (how they restock today, how they learn what customers want, whether they look at
   search terms, examples of missed sales, what a useful alert or list would look like, what they would never trust),
   `docs/pilot/consent.md` (what is recorded, anonymisation, right to withdraw), and a notes template.
@@ -524,15 +526,19 @@ the report says which version was measured).
 
 # M11 — Pilot, report, presentation
 
-**Goal:** a real shop owner has seen it, the report is written, the defense is ready, and a stranger could set the project up from the README.
-**Exit criteria:** fresh-machine setup proven; pilot feedback recorded; report and slides validated by the supervisor; final tag.
+**Goal:** the usefulness study (E6, public sources) is done, the report is written, the defense is ready, and a stranger could set the project up from the README.
+**Exit criteria:** fresh-machine setup proven; E6 study recorded; report and slides validated by the supervisor; final tag.
 
 ### Task 11.1 — Fresh-machine setup test [HUMAN]
 - On a second laptop (or a clean user account): follow the README only, time each step, run the doctor, fix every gap in docs or scripts.
 
-### Task 11.2 — Pilot demo and interview #2 [HUMAN]
-- Demo script for a shop owner (their language, no jargon); `docs/pilot/interview-guide-2.md` (what is useful, what is missing, would they
-  adopt it, what they would pay attention to); anonymised notes; summary of feedback for the report.
+### Task 11.2 — Usefulness study from public sources (E6, protocol v1.2)
+- Was "pilot demo and interview #2" (cancelled 2026-12-11: no real shop). Protocol §7:
+- `docs/pilot/e6-method.md` first (search terms, sources, date window, selection rule, codebook), committed before any post
+  is read; then `docs/pilot/e6-needs.csv` (link, date, paraphrase, coded needs; no usernames, no long quotes).
+- Commercial comparison from public documentation (3–4 site-search analytics tools; page and date read for each row).
+- Walkthrough: one scenario per need on the demo data, with a screenshot (captured by the human): met, partly met, not met.
+- Summary for the report: needs with frequency and coverage, the comparison table, the limits (protocol §10).
 
 ### Task 11.3 — Final report [SUPERVISOR]
 - Outline approved first (university template and language). Draft sections from `docs/` (architecture, ADRs, milestone notes,

@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-12 by agent session 16 — Task 4.8 redesigned after the academic supervisor's review (mockups, then the dashboards rebuilt), pushed to PR #51; **waiting for the supervisor's manual test**
+Updated: 2026-12-12 by agent session 16 — Task 4.8 merged (PR #51, squash d91d024 on `develop`); E6 amendment (protocol v1.2) in a docs PR, **waiting for the supervisor's review and "merge"**
 
 ## Current position
 - Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
@@ -9,7 +9,8 @@ Updated: 2026-12-12 by agent session 16 — Task 4.8 redesigned after the academ
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - Current task: **4.8 — Kibana dashboards upgrade** (added 2026-12-11 by the supervisor, at the professor's request,
-  before M5; see "Decisions since last milestone") — state: **implemented, PR open, waiting for the manual test**.
+  before M5; see "Decisions since last milestone") — state: **done**: manual test passed and merged by the supervisor
+  2026-12-12 (PR #51, squash commit d91d024 on `develop`; branch deleted). Ships with the M5 release.
   Branch `feat/kibana-overview` (first commit 7c7eb44 = the 2026-12-11 handoff), PR #51 (commit 3c5d4f6). Built: "0 · Overview" (tiles,
   bullet gauges, ordered Vega funnel, collapsible sections), dashboards 1–6 restyled, Canvas wall screen. **Redesign
   2026-12-12** (the academic supervisor found the first look unprofessional: text band, loud colours, cards): design
@@ -232,7 +233,7 @@ Updated: 2026-12-12 by agent session 16 — Task 4.8 redesigned after the academ
   (thresholds chosen on dev), a negative-control campaign, seed and noisy-shopper robustness runs, a time-to-detection
   curve, a test-typo set, breakdowns incl. a vocabulary-mismatch (synonym) subset, condensed NDCG, effect sizes, Holm
   correction, dev/test duplicate removal, E7 resilience, interview ratings, pre-registration. ADR-013 Accepted.
-  Academic supervisor's approval: not asked yet (the supervisor's call, D11)
+  Academic supervisor's approval: not needed (supervisor, 2026-12-12; D11)
 
 - 2.3a — merged 2026-11-14 (PR #26, 506ae13, squash, by the agent on the supervisor's instruction after all
   required checks and the SonarCloud gate were green); manual test passed 2026-11-14, run by the agent at the supervisor's request: dry run, two real
@@ -587,11 +588,13 @@ Updated: 2026-12-12 by agent session 16 — Task 4.8 redesigned after the academ
   with interview #2 (Task 11.2); no interaction with a real shop is possible. The interviews were the supervisor's
   own addition, not the professor's instruction, so no academic approval is needed. Evaluation item **E6
   "Usefulness"** must be amended to use data from the internet or similar public sources instead (method to
-  propose). Still to do, not done: amendment in `docs/evaluation/protocol.md` with a new tag `protocol-v1.2`, a note
-  in ADR-013, roadmap Tasks 1.6 and 11.2 in `docs/ai/05_ROADMAP.md`, `docs/ai/01_ARCHITECTURE.md` open questions 4
-  and 7 (lost-demand thresholds were to follow interview #1: set them from data instead, ADR-010 at M6). Ask the
-  supervisor whether this goes in Task 4.8's PR or a small docs PR of its own. **Answer (supervisor, 2026-12-11):
-  a separate small docs PR after 4.8**, prepared only when asked
+  propose). **Done 2026-12-12** (docs PR `docs/e6-public-sources`): protocol v1.2, decision D13, option C — a
+  public-sources study (needs coded from shop owners' public posts under a selection rule fixed before reading,
+  a comparison with commercial site-search analytics, a walkthrough on the demo; no ratings); ADR-013 note;
+  roadmap Task 1.6 cancelled, Task 11.2 rewritten; `01` open questions 4 (thresholds from data, ADR-010 at M6) and
+  7 (closed). The supervisor (2026-12-12): the specification is their own document and the professor supervises
+  the project, so no academic approval is needed for v1.1 or v1.2; the report states each departure from the
+  specification's wording. Tag `protocol-v1.2` after the merge
 - Task 3.6 plan accepted 2026-11-27 ("go as the recommendations", after the supervisor asked for a deeper review
   and a mitigation of over-broad rules): Odoo is the source of truth, the sync job pushes the whole set when it
   differs (no Elasticsearch call on save); no analyzer change, Odoo adds singular/plural forms; a general-
@@ -657,7 +660,7 @@ Updated: 2026-12-12 by agent session 16 — Task 4.8 redesigned after the academ
   of 1,000 queries and ~3 % of hidden products sit in such a query (8,786 of 8,824 E-targets are E for one query;
   median 7 E per query), so recall ≈ 3 % by construction. B2 hides **all** E products of 20 % of each set's queries
   (hidden-test: 140 test queries, ≈ 6.5 % of the catalog; hidden-dev: 60 dev queries, ≈ 2.7 %). The out-of-stock
-  set is drawn among E-targets of non-hidden queries. Academic supervisor's approval may be needed (D11)
+  set is drawn among E-targets of non-hidden queries. Academic approval: not needed (supervisor, 2026-12-12)
 - Personal Kibana user gets the built-in `editor` role (not read-only) because dashboards are built in the UI in
   Task 4.5; `01_ARCHITECTURE.md` §5.2 updated — approved by the supervisor 2026-10-29
 - `.odoo-src/` layout `.odoo-src/odoo/...` and translations (`*.po`) excluded by default, `--with-translations` to
@@ -855,20 +858,12 @@ Updated: 2026-12-12 by agent session 16 — Task 4.8 redesigned after the academ
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Supervisor: manual test of Task 4.8** (Kibana signed in as the personal login, stack up):
-  1. `uv run shop kibana import` (already done by the agent on 2026-12-12; harmless to repeat), reload the page,
-     then open Kibana › Dashboards › "0 · Overview" in a wide window. Check: the tab bar, four tiles, the sections
-     fold and unfold, the bullet gauges, the ordered funnel, the tables, an ⓘ tooltip. Click a tab: the other
-     dashboard opens with the same time range and filters. Light is the default (set 2026-12-12); to see dark,
-     choose Dark in Profile › Appearance (avatar, top right) and reload.
-  2. Make some shop traffic (search, click a result, add to cart, buy as a guest), wait 5–10 s: dashboard 1 moves.
-     On "2 · Purchase funnel", compare the ordered (Vega) and unordered (Lens) funnels.
-  3. Open dashboards 1–6 one by one (same look, colours match between panels), and Canvas › "Shop live — wall
-     screen" in full-screen mode.
-  4. Optional: `uv run shop kibana build --check`, `uv run shop test events`.
-  5. Say "merge" (or what to change). Screenshots S4.7–S4.16 after the test.
-- Then: the E6 / interviews amendment as a small separate docs PR (supervisor's choice 2026-12-11), when asked;
-  then M5 Task 5.1, planned only when asked (Locust is a new install: ask first).
+- **Supervisor: review the E6 amendment PR** (docs only, branch `docs/e6-public-sources`): protocol v1.2 (E6 =
+  public-sources study, decision D13), ADR-013 note, `04` §11.6, roadmap Tasks 1.6 (cancelled) and 11.2 (new E6
+  study), `01` open questions 4 and 7. Say "merge" (or what to change). After the merge: the agent creates the
+  annotated tag `protocol-v1.2` on the merge commit and pushes it (asks first).
+- Then: M5 Task 5.1, planned only when asked (Locust is a new install: ask first). Screenshots S4.7–S4.17 can be
+  taken any time now (`docs/report/kit/figures.md`).
 - `docs/report/poster/` (`m4-poster.html`, `recap-poster.html`, `HOW-TO-DISPLAY.md`) stays untracked on purpose:
   never commit it unless the supervisor asks.
 - Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
