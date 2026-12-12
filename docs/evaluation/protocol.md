@@ -1,8 +1,10 @@
-# Evaluation protocol v1.1
+# Evaluation protocol v1.2
 
 Status: **v1 APPROVED by the supervisor on 2026-11-14** (decisions D1–D11, §11), pre-registered with the git tag
 `protocol-v1` (§9). **v1.1** (2026-11-14, supervisor, decision D12) changes only how the hidden sets and the
-out-of-stock set are drawn (§4); the reason and the measurements are in "Changes" at the end. The academic
+out-of-stock set are drawn (§4); the reason and the measurements are in "Changes" at the end. **v1.2** (2026-12-12,
+supervisor, decision D13) replaces the shop-owner interviews of E6 with a study of public sources (§7), because no real
+shop is available; reason in "Changes". The academic
 supervisor's approval is the supervisor's call (D11) and is recorded below if obtained; v1.1 departs from the
 specification's wording "hide 20 % of the catalog", so it may need that approval. The ESCI counts in §2 are data facts
 filled from the profile (filled 2026-11-14), not decisions. The protocol changes only through a new version with an ADR
@@ -20,7 +22,7 @@ Sources: the specification's §11 (`docs/sources/project-specification.pdf`, 25 
 | E3 | Search speed | Locust, 50 virtual shoppers | Page < 1 s for 95 % of requests; Elasticsearch query < 100 ms (p95) |
 | E4 | Freshness | Delay from event to Kibana; product change to search | Event < 10 s; product change < 60 s |
 | E5 | Volume | REES46 replay | ≥ 10 million events; dashboards load in < 5 s |
-| E6 | Usefulness | Demo to a real shop owner, interview before and after | Their feedback included in the report |
+| E6 | Usefulness (v1.2) | Public-sources study (§7): shop owners' needs coded from public posts, compared with commercial site-search analytics, each need walked through on the demo (the specification says "demo to a real shop owner, interview before and after") | The needs, their coverage and the comparison included in the report |
 | E7 | Resilience (added, ADR-006) | Elasticsearch stopped for 2 minutes during a load run | No failed shopper request; search still answers |
 
 A target that is missed is reported as missed, with the reason. Negative results are reported.
@@ -193,11 +195,19 @@ NDCG@10 per engine on these subsets of `test` (sizes reported; subsets under 30 
 - **Volume (E5):** REES46 replay until `source: rees46` holds ≥ 10 M events; ingest throughput, store size, heap; load
   the Volume and Demand-by-category dashboards 5 times over 30 days of data; time until all panels render (automated if
   feasible, otherwise a stopwatch on a screen recording; the method is stated).
-- **Usefulness (E6):** interviews before (Task 1.6) and after a demo (Task 11.2), guide and consent in `docs/pilot/`,
-  anonymised notes. Besides the open questions, the same five 1–5 ratings before and after (how they learn what
-  customers want today / would learn with the tool; usefulness of the "customers asked for" list; trust in the
-  restock proposals; would they act on it; clarity of the screens). With one shop owner these are reported as answers,
-  not statistics.
+- **Usefulness (E6, v1.2):** a study of public sources (Task 11.2), in `docs/pilot/`, in three parts:
+  1. *Needs.* Public posts in which owners of small online shops describe not knowing what customers search for and
+     do not find, or what to restock. Sources: the Odoo forum, the Shopify Community, and Reddit r/ecommerce and
+     r/smallbusiness. The search terms, the date window (the last 5 years) and the selection rule (the first 25
+     matching posts per the fixed search, duplicates and vendor advertising excluded) are written in
+     `docs/pilot/e6-method.md` before any post is read. Each post is coded into one or more needs with a short
+     codebook; the coding sheet keeps the link, the date and a paraphrase, never a username or a long quote.
+  2. *Comparison.* What three to four commercial site-search analytics tools offer a shop owner, from their public
+     documentation (for example zero-result reports, search analytics, demand signals), set against what the module
+     offers on the free stack. Each row cites the documentation page and the date it was read.
+  3. *Walkthrough.* For each coded need, a scenario on the demo data with a screenshot: met, partly met or not met.
+  Reported: the needs with their frequency and coverage, the comparison table, and the limits (§10). There are no
+  ratings: nobody can give them.
 
 ## 8. Runs and reproducibility
 
@@ -215,6 +225,7 @@ runs, all reported.
 ## 9. Pre-registration
 
 - After approval, the protocol is tagged **`protocol-v1`** in git: the method is provably fixed before any test result.
+  Each later version gets its own tag on the commit that approves it (`protocol-v1.1`, `protocol-v1.2`).
 - Every analysis script (NDCG, statistics, breakdowns, detection metrics, time-to-detection) is written, tested and run
   on **dev** data before the first test run.
 - `docs/evaluation/results.md` lists every deviation from the tagged protocol, with its reason.
@@ -233,6 +244,10 @@ runs, all reported.
   not the specification's 20 %, and 14 % of the traffic pool's queries target hidden products during campaign D3.
 - One laptop: speed numbers depend on the machine and the RAM profile, which are recorded.
 - REES46 is replayed from 2019 data at high speed; it tests volume, not shopper behaviour.
+- E6 (v1.2) uses public posts, not an interview: it shows that the needs exist and whether the module answers them,
+  not that a shop owner finds it useful or would adopt it. Posts that people chose to write over-represent strong
+  problems, and the coding is done by the developer alone (the codebook and every coded post are published so a reader
+  can check them).
 
 ## 11. Decisions to approve
 
@@ -246,10 +261,11 @@ runs, all reported.
 | D6 | Detection campaigns D1–D6 (negative control, seeds, noisy shoppers; ~3 h 15 min) | Yes |
 | D7 | Test queries in the traffic pool, with no click-based ranking feature | Yes |
 | D8 | Reported NDCG from `http` mode; typo set, breakdowns, condensed NDCG, Holm correction | Yes |
-| D9 | Resilience run (E7) and structured interview ratings | Yes |
+| D9 | Resilience run (E7) and structured interview ratings | Yes (the interview ratings are dropped in v1.2, D13) |
 | D10 | Pre-registration tag `protocol-v1` | Yes |
 | D11 | Who approves | The supervisor; the academic supervisor too if required |
 | D12 (v1.1) | Hidden sets by query (all E products of 20 % of each set's queries), out-of-stock set among searched products | Option B2, chosen by the supervisor 2026-11-14 (options in "Changes") |
+| D13 (v1.2) | E6 by a public-sources study (needs from public posts, commercial comparison, walkthrough) instead of the two interviews | Chosen by the supervisor 2026-12-12 (options in "Changes") |
 
 ## Approval
 
@@ -257,7 +273,8 @@ runs, all reported.
 |---|---|---|---|
 | 2026-11-14 | The supervisor (student developer) | D1–D11, all as recommended | After the review that added §5.3 campaigns, §6.3–6.5, E7, §9 |
 | 2026-11-14 | The supervisor (student developer) | D12 (v1.1), option B2 | Before any detection result; see "Changes" |
-| — | Academic supervisor | — | Not asked yet; to be obtained by the supervisor if required (D11); v1.1 departs from the specification's "20 % of the catalog" |
+| 2026-12-12 | The supervisor (student developer) | D13 (v1.2) | Before any E6 work; see "Changes" |
+| — | Academic supervisor | — | Not needed (supervisor, 2026-12-12): the specification is the student's own document and the professor supervises the project; v1.1 and v1.2 depart from its wording ("20 % of the catalog"; "demo to a real shop owner") and the report says so |
 
 ## Changes
 
@@ -280,3 +297,17 @@ products anyone searches for.
 **B2 — hide all E products of 20 % of each set's queries** (≈ 6.5 % of the catalog for hidden-test). The supervisor
 chose **B2**: it keeps the specification's target (≥ 80 % of hidden products flagged) and a plausible share of lost
 searches, and changes the hidden share of the catalog (5.4 % instead of 20 %), which is reported (§10).
+
+### v1.1 → v1.2 (2026-12-12, before any E6 work)
+
+**What v1.1 said (E6):** an interview with a real shop owner before the work (Task 1.6) and after a demo (Task 11.2),
+with five 1–5 ratings asked both times.
+
+**Why it changed:** no real shop is available to the project (supervisor, 2026-12-11), so neither interview can take
+place. Nothing had been collected: no guide was used, no notes exist.
+
+**Options considered:** A — drop E6 and report it as not done; B — the developer rates the module alone (biased, adds
+nothing); **C — a public-sources study**: shop owners' own words from public posts, a comparison with commercial tools
+from their documentation, and a walkthrough on the demo. The supervisor chose **C**: it keeps an outside view of what
+shop owners need, uses free public data, and can be checked by a reader. It cannot show satisfaction or adoption, which
+is stated in §10.

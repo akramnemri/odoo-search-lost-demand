@@ -446,10 +446,13 @@ Record ingest throughput, store size, heap usage. Load the Volume and Demand-by-
 time until all panels have rendered (automated with a headless browser waiting for Kibana's render-complete markers if feasible — verify —
 otherwise a stopwatch on a screen recording; state the method).
 
-### 11.6 Usefulness (target: feedback included in the report)
+### 11.6 Usefulness (target: the needs, their coverage and the comparison included in the report)
 
-Interview a real shop owner before (Milestone 1) and after a demo (Milestone 11), with the guide in `docs/pilot/`,
-consent, anonymised notes; summarize what they would use, change or not trust.
+Protocol v1.2 (2026-12-12, decision D13): no real shop is available, so there are no interviews. Instead, a study of
+public sources in `docs/pilot/` (Task 11.2): shop owners' needs coded from public posts (Odoo forum, Shopify
+Community, Reddit) under a selection rule fixed before reading; a comparison with commercial site-search analytics from
+their public documentation; a walkthrough of each need on the demo (met, partly met, not met). Links, dates and
+paraphrases only: no usernames, no long quotes. Details: `docs/evaluation/protocol.md` §7.
 
 ## 12. Run metadata and reproducibility
 

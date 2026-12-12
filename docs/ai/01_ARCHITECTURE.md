@@ -134,7 +134,7 @@ Each decision gets an ADR in `docs/decisions/ADR-XXX-short-title.md` during Mile
 │  ├─ progress/STATUS.md, CHANGELOG.md
 │  ├─ setup/                        VERSIONS.md, ENVIRONMENT.md, PYCHARM.md, TROUBLESHOOTING.md
 │  ├─ evaluation/                   protocol.md, experiments.md, results.md
-│  ├─ pilot/                        interview guides, consent text, anonymised notes
+│  ├─ pilot/                        E6 public-sources study: method, coded needs, comparison (protocol v1.2)
 │  ├─ report/                       outline, milestone notes, figures list, drafts
 │  ├─ sources/                      specification PDF (human)
 │  └─ glossary.md
@@ -434,7 +434,7 @@ Evaluation harness -> NDCG@10, detection, speed, freshness, volume -> results/<r
 - All published ports are bound to `127.0.0.1`. PostgreSQL is not published.
 - The Odoo master password is set from `.env` (no default), database listing is disabled, the database name is fixed.
 - Elasticsearch users follow least privilege (§5.2). The app never uses `elastic`.
-- No personal data in events (§9). Synthetic accounts only. Real shop-owner material: consent + anonymisation.
+- No personal data in events (§9). Synthetic accounts only. Public posts used for E6 (protocol v1.2): link, date and paraphrase only, no usernames, no long quotes.
 - Dataset licenses are recorded in `data/manifest.toml` and respected (attribution in README and report).
 
 ---
@@ -480,7 +480,9 @@ left for later); multi-server, cloud, Kafka, Spark, Hadoop; Elastic paid feature
 1. Team: one developer or a pair (binôme)? Who reviews pull requests?
 2. GitHub repository URL and visibility; license for the code (an Odoo-compatible license such as LGPL-3 is usual for modules).
 3. ~~Hidden-catalog detection definition and the "unsatisfied query" signal~~ — decided 2026-11-14 (protocol v1).
-4. Default thresholds and windows for lost demand (after the first shop-owner interview).
+4. Default thresholds and windows for lost demand — from the dev data (hidden-dev), decided in ADR-010 at M6 (the
+   shop-owner interview that was to inform them was cancelled on 2026-12-11).
 5. Report language and template required by the university; key dates (milestone reviews, report deadline, defense).
 6. Which laptop is the demo machine, and its RAM profile.
-7. Shop owner(s) available for the two interviews and the pilot demo.
+7. ~~Shop owner(s) available for the two interviews and the pilot demo~~ — none (supervisor, 2026-12-11); E6 uses
+   public sources (protocol v1.2).
