@@ -327,8 +327,8 @@ Documented, configurable (`loadtest/shopper_model.toml`), seeded. It is a simula
 | Typos | With probability 0.15, one edit (swap, delete, duplicate, keyboard-neighbor replace) in one word of ≥ 4 letters |
 | Zero results | Leave (0.7) or try another query (0.3); at most 3 searches per visit (Task 5.1, so the retries end) |
 | Click | `P = attractiveness(label) × 1/log2(position + 1)`; attractiveness E 0.6, S 0.25, C 0.1, I 0.03, unjudged 0.03; at most 2 clicks per search |
-| Add to cart after click | E 0.35, S 0.15, C 0.10, otherwise 0.02 (only if purchasable) |
-| Checkout | 0.4 of sessions with a non-empty cart, using the demo payment provider |
+| Add to cart after click | E 0.35, S 0.15, C 0.10, otherwise 0.02 (only if purchasable: the product page's structured data is not `schema.org/OutOfStock`); one unit |
+| Checkout | 0.4 of sessions with a non-empty cart, as a guest (synthetic address, Springfield IL), using the demo payment provider; the same HTTP requests as the browser (Task 5.2, `loadtest/locustfile.py`) |
 | Think time | 2–8 s |
 
 Labels come from the qrels via the id map (ESCI ID ↔ Odoo template ID). Implemented in Task 5.1:

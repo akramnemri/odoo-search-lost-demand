@@ -185,3 +185,114 @@ def test_traffic_pool_from_the_slice() -> None:
     assert len({query.query_id for query in pool}) == 1_000
     assert all(query.query_id in labels for query in pool)  # every pool query has judged products in the shop
     assert {label for judged in labels.values() for label in judged.values()} <= set(shoppers.LABELS)
+
+
+# --- cart and checkout (Task 5.2) -------------------------------------------------------------------------
+
+
+def test_cart_and_checkout_defaults(model: shoppers.ShopperModel) -> None:
+    # docs/ai/04_DATA_SEARCH_EVALUATION.md §9
+    assert dict(model.cart_rates) == {"E": 0.35, "S": 0.15, "C": 0.10, "other": 0.02}
+    assert model.checkout_rate == 0.4
+    assert (model.country_code, model.state_code) == ("US", "IL")
+
+
+def test_cart_rate_by_label(model: shoppers.ShopperModel) -> None:
+    assert shoppers.cart_rate("E", model) == 0.35
+    assert shoppers.cart_rate("C", model) == 0.10
+    assert shoppers.cart_rate("I", model) == 0.02
+    assert shoppers.cart_rate("unjudged", model) == 0.02
+
+
+def test_add_to_cart_and_checkout_rates(model: shoppers.ShopperModel) -> None:
+    rng = random.Random(21)
+    added = sum(shoppers.adds_to_cart("E", model, rng) for _ in range(20_000)) / 20_000
+    checked_out = sum(shoppers.checks_out(model, rng) for _ in range(20_000)) / 20_000
+    assert added == pytest.approx(0.35, abs=0.01)
+    assert checked_out == pytest.approx(0.4, abs=0.01)
+
+
+_PRODUCT = (
+    '<script type="application/ld+json">{"offers": {"availability": "https://schema.org/{stock}"}}</script>'
+    '<input type="hidden" class="product_template_id" name="product_template_id" value="4224"/>'
+    '<input type="hidden" class="product_id" name="product_id" value="4230"/>'
+    '<a id="add_to_cart" role="button" href="#">Add to cart</a>'
+)
+
+
+def test_parse_product_page() -> None:
+    page = _PRODUCT.replace("{stock}", "InStock")
+    assert shoppers.parse_product_page(page) == shoppers.ProductPage(4224, 4230, True)
+
+
+def test_out_of_stock_product_is_not_purchasable() -> None:
+    page = shoppers.parse_product_page(_PRODUCT.replace("{stock}", "OutOfStock"))
+    assert page is not None and not page.purchasable
+
+
+def test_not_a_product_page() -> None:
+    assert shoppers.parse_product_page("<html>Search results for</html>") is None
+
+
+def test_parse_csrf_token_from_a_form_or_the_page_script() -> None:
+    assert shoppers.parse_csrf_token('<input type="hidden" name="csrf_token" value="abc&amp;1"/>') == "abc&1"
+    assert shoppers.parse_csrf_token('odoo.__session_info__ = {csrf_token: "tok123o"}') == "tok123o"
+    assert shoppers.parse_csrf_token("<html></html>") is None
+
+
+def test_parse_country_id() -> None:
+    page = (
+        '<option value="232" code="UY">Uruguay</option><option value="233" code="US">United States</option>'
+    )
+    assert shoppers.parse_country_id(page, "US") == 233
+    assert shoppers.parse_country_id(page, "FR") is None
+
+
+_PAYMENT = (
+    '<form id="o_payment_form" data-amount="19.99" data-currency-id="1" data-partner-id="146"'
+    ' data-transaction-route="/shop/payment/transaction/291" data-landing-route="/shop/payment/validate"'
+    ' data-access-token="d9ace607-2d55">'
+    '<input name="o_payment_radio" type="radio" data-payment-option-type="payment_method"'
+    ' id="o_payment_method_231" checked="True" data-payment-option-id="231" data-payment-method-code="demo"'
+    ' data-provider-id="6" data-provider-code="demo" data-provider-state="test"/>'
+    '</form><script>odoo.__session_info__ = {csrf_token: "tok"}</script>'
+)
+
+
+def test_parse_payment_page_and_transaction_params() -> None:
+    payment = shoppers.parse_payment_page(_PAYMENT)
+    assert payment == shoppers.PaymentPage(
+        19.99, "/shop/payment/transaction/291", "/shop/payment/validate", "d9ace607-2d55", 6, 231, "tok"
+    )
+    params = shoppers.transaction_params(payment)
+    # The keys payment/payment_form.js `_prepareTransactionRouteParams` sends (Odoo 19.0).
+    assert set(params) == {
+        "provider_id",
+        "payment_method_id",
+        "token_id",
+        "amount",
+        "flow",
+        "tokenization_requested",
+        "landing_route",
+        "is_validation",
+        "access_token",
+        "csrf_token",
+    }
+    assert (params["flow"], params["token_id"], params["tokenization_requested"]) == ("direct", None, False)
+
+
+def test_payment_page_without_the_demo_provider_is_an_error() -> None:
+    with pytest.raises(shoppers.ShopperError, match="demo"):
+        shoppers.parse_payment_page(
+            _PAYMENT.replace('data-provider-code="demo"', 'data-provider-code="stripe"')
+        )
+
+
+def test_guest_address_is_synthetic_and_unique() -> None:
+    first = shoppers.guest_address("Locust-20261215T2109Z", 3, 1, 233, 22, "tok")
+    other = shoppers.guest_address("Locust-20261215T2109Z", 3, 2, 233, 22, "tok")
+    assert first["email"] == "shopper-locust-20261215t2109z-3-1@example.com"
+    assert first["email"] != other["email"]
+    assert first["email"].endswith("@example.com")  # reserved domain: never a real person
+    assert (first["country_id"], first["state_id"], first["csrf_token"]) == ("233", "22", "tok")
+    assert {"name", "email", "street", "city", "zip"} <= set(first)

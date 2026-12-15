@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2, tag `protocol-v1.2`); Task 5.1 (virtual shoppers: search and click) implemented, PR open, **waiting for the supervisor's manual test**
+Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2, tag `protocol-v1.2`); Task 5.1 merged (PR #53, 0f24c5b); Task 5.2 (virtual shoppers: cart and guest checkout) implemented, PR open, **waiting for the supervisor's manual test**
 
 ## Current position
 - Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
@@ -8,8 +8,21 @@ Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **5.1 — Shopper model and search/click flow** (M5, FR11) — state: **implemented, PR open, waiting
-  for the manual test**. Branch `feat/shoppers-search-click`. `tools/shoptools/shoppers.py` (decisions, 17 tests),
+- Current task: **5.2 — Cart and checkout flow** (M5, FR11) — state: **implemented, PR open, waiting for the
+  manual test**. Branch `feat/shoppers-cart-checkout`. After a click the shopper adds one unit by label (E 0.35,
+  S 0.15, C 0.10, other 0.02) if the page sells it; a visit that ends with a cart checks out as a guest (0.4)
+  with the demo provider, through the same requests as the browser (traced by script 2026-12-15; routes and
+  Odoo source in the `loadtest/locustfile.py` docstring). No fallback route needed, no module change. Synthetic
+  guests (`Virtual shopper N`, `…@example.com`, Springfield IL). Agent smoke run 2026-12-15 (5 users, 180 s,
+  from WSL, run ID `task52-smoke-20261215T215129Z`): 198 requests, 0 failures; 65 searches, 67 clicks, 20 cart
+  adds, 5 checkouts that each landed on `/shop/confirmation`; Elasticsearch: 65 `search`, 67 `click`, 20
+  `add_to_cart`, 6 `purchase` (S00293, S00297, S00298, S00300 ×2, S00305), all `virtual`; the 5 orders are
+  `sale` in Odoo (read-only query). `/payment/status/poll` takes ≈ 2.9 s (Odoo's confirmation). Informal, not a
+  reported result. Dev database after the agent's runs: 120 `sale` and 189 `draft` orders (carts never paid,
+  from all manual and virtual tests); confirmed virtual orders reserve stock (accepted by the supervisor
+  2026-12-15: a baseline snapshot is restored before every measured campaign, protocol §5.3).
+- Task 5.1 — Shopper model and search/click flow: **merged** 2026-12-15 after the supervisor's manual test (PR
+  #53, squash commit 0f24c5b on `develop`). Branch `feat/shoppers-search-click`. `tools/shoptools/shoppers.py` (decisions, 17 tests),
   `loadtest/shopper_model.toml`, `loadtest/locustfile.py`; Locust 2.47.0 in a new `load` group, run from WSL
   (supervisor, 2026-12-15; `loadtest/README.md`). Agent smoke run 2026-12-15 (2 users, 90 s, from WSL, run ID
   `task51-smoke-20261215T210932Z`): 17 searches and 18 clicks, 0 failures; Elasticsearch has exactly 17 `search`
@@ -868,15 +881,15 @@ Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Supervisor: manual test of Task 5.1** (stack up; Kibana signed in as the personal login):
-  1. In a WSL (Ubuntu) terminal, follow `loadtest/README.md` › "Run it (from WSL)" (the environment is already
-     installed by the agent: `uv sync` is quick), then open http://localhost:8089 in Windows, 2 users, Start.
-  2. Watch Statistics: rows `/shop?search=[q]` and `/shop/[product]?sid=[sid]&pos=[pos]`, 0 failures.
-  3. Kibana › "1 · Live activity": searches and clicks appear under traffic `virtual` within seconds; in Discover,
-     `labels.run_id` is `locust-<UTC time>`. Stop the run in Locust.
-  4. Optional: `uv run pytest tools/tests/test_shoppers.py`. Screenshots S5.1–S5.2 (`docs/report/kit/figures.md`).
+- **Supervisor: manual test of Task 5.2** (stack up; Kibana signed in as the personal login):
+  1. In WSL, follow `loadtest/README.md` › "Run it (from WSL)"; open http://localhost:8089, **5 users**, Start;
+     let it run 3–5 minutes (checkouts are rare by design: a few per run).
+  2. Statistics: rows from `/shop/cart/add` to `/shop/payment/validate`, 0 failures.
+  3. Odoo › Sales › Orders: new confirmed orders for "Virtual shopper N" (synthetic). Kibana › "2 · Purchase
+     funnel" and "1 · Live activity": `add_to_cart` and `purchase` under traffic `virtual`. Stop the run.
+  4. Optional: `uv run pytest tools/tests/test_shoppers.py`. Screenshot S5.3 (`docs/report/kit/figures.md`).
   5. Say "merge" (or what to change).
-- Then: Task 5.2 (cart and guest checkout), planned only when asked.
+- Then: Task 5.3 (run profiles and reports, `shop shoppers run`), planned only when asked.
 - E6 amendment done: PR #52 squash 6088ce2 on `develop`, annotated tag `protocol-v1.2` (→ 6088ce2) pushed
   2026-12-15. Screenshots S4.7–S4.17 can be taken any time.
 - `docs/report/poster/` (`m4-poster.html`, `recap-poster.html`, `HOW-TO-DISPLAY.md`) stays untracked on purpose:
