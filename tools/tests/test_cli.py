@@ -73,3 +73,18 @@ def test_lint_runs_pre_commit_on_all_files_and_returns_its_exit_code(monkeypatch
 
     assert main(["lint"]) == 1
     assert calls == [[sys.executable, "-m", "pre_commit", "run", "--all-files"]]
+
+
+def test_shoppers_run_needs_a_profile() -> None:
+    with pytest.raises(SystemExit) as raised:
+        main(["shoppers", "run"])
+    assert raised.value.code == 2
+
+
+def test_shoppers_run_passes_the_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(
+        "shoptools.shoppers_run.run_shoppers", lambda repo_root, profile: seen.append(profile) or 0
+    )
+    assert main(["shoppers", "run", "--profile", "smoke"]) == 0
+    assert seen == ["smoke"]

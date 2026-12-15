@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2, tag `protocol-v1.2`); Task 5.1 merged (PR #53, 0f24c5b); Task 5.2 (virtual shoppers: cart and guest checkout) implemented, PR open, **waiting for the supervisor's manual test**
+Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2, tag `protocol-v1.2`); Tasks 5.1–5.2 merged (PRs #53, #54); Task 5.3 (run profiles, `shop shoppers run`) implemented, PR open, **waiting for the supervisor's manual test**
 
 ## Current position
 - Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
@@ -8,8 +8,24 @@ Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **5.2 — Cart and checkout flow** (M5, FR11) — state: **implemented, PR open, waiting for the
-  manual test**. Branch `feat/shoppers-cart-checkout`. After a click the shopper adds one unit by label (E 0.35,
+- Current task: **5.3 — Run profiles and reports** (M5, FR11) — state: **implemented, PR open, waiting for the
+  manual test**. Branch `feat/shoppers-profiles`. `uv run shop shoppers run --profile smoke|load` runs on Windows
+  and starts Locust in WSL (`wsl.exe --exec`, `wslpath`); profiles in `loadtest/profiles.toml` (smoke 5 × 2 min,
+  load 50 × 10 min; detection and speed refused until M8); `results/shoppers-<profile>-<UTC time>/` with Locust's
+  CSV, `report.html`, `stats.json`, `locust.log` and `run.json`. **Informal readings (2026-12-15/16, Odoo
+  `workers = 0`, the development setup):**
+  - smoke `shoppers-smoke-20261215T230027Z`: 128 requests, 0 failures; search page p50 320 ms, p95 400 ms
+    (earlier smoke `…T224649Z`: 145 requests, 0 failures, p95 470 ms).
+  - load `shoppers-load-20261215T224918Z`, 50 shoppers, 593 s: 3,824 requests, 1 failure (the status poll's
+    "retry" answer, now handled as the browser does); **search page p50 2.0 s, p95 25 s**; product page p95 16 s;
+    124 checkouts, 123 orders with purchase events (135 events). Far from the 1 s target, as expected of one
+    threaded Odoo process: `01` §5.3 plans 4 workers for load tests on this machine, and the speed measurement (E3,
+    M8) sets them first (protocol §7). Not a reported result.
+  - Locust's 600 s run time ended after ≈ 558 s by its own log (WSL clock under load?); `run.json` records the
+    measured duration. A checkout running at the end of a run can miss its last steps in the statistics (cause not
+    fully established); every paid order is still confirmed by Odoo.
+- Task 5.2 — Cart and checkout flow: **merged** 2026-12-15 after the supervisor's manual test (PR #54, squash
+  commit 83f8092 on `develop`). Branch `feat/shoppers-cart-checkout`. After a click the shopper adds one unit by label (E 0.35,
   S 0.15, C 0.10, other 0.02) if the page sells it; a visit that ends with a cart checks out as a guest (0.4)
   with the demo provider, through the same requests as the browser (traced by script 2026-12-15; routes and
   Odoo source in the `loadtest/locustfile.py` docstring). No fallback route needed, no module change. Synthetic
@@ -822,6 +838,9 @@ Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2
   `pyproject.toml`); ruff ignores F401 in addon `__init__.py` and B018 in manifests (Odoo conventions)
 
 ## Open issues / risks
+- **Every run is marked `git_dirty`** (found 2026-12-15): `snapshot.git_sha` counts untracked files, and
+  `docs/report/poster/` stays untracked on purpose, so every `run.json` on this machine says dirty (also the 4
+  December NDCG run). To decide: ignore untracked files in the check, or keep it strict.
 - **Slow clean start and snapshot restore at the M4 gate** (2026-12-04): 375 s (target 300 s) and 184 s (target
   60 s), both slower than at M3; the real stack's restart also took 385 s. Not investigated (likely the machine)
 - **Flaky HTTP read timeouts in module tests** (2026-12-04, two different tests, each passing on a rerun)
@@ -881,15 +900,16 @@ Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Supervisor: manual test of Task 5.2** (stack up; Kibana signed in as the personal login):
-  1. In WSL, follow `loadtest/README.md` › "Run it (from WSL)"; open http://localhost:8089, **5 users**, Start;
-     let it run 3–5 minutes (checkouts are rare by design: a few per run).
-  2. Statistics: rows from `/shop/cart/add` to `/shop/payment/validate`, 0 failures.
-  3. Odoo › Sales › Orders: new confirmed orders for "Virtual shopper N" (synthetic). Kibana › "2 · Purchase
-     funnel" and "1 · Live activity": `add_to_cart` and `purchase` under traffic `virtual`. Stop the run.
-  4. Optional: `uv run pytest tools/tests/test_shoppers.py`. Screenshot S5.3 (`docs/report/kit/figures.md`).
-  5. Say "merge" (or what to change).
-- Then: Task 5.3 (run profiles and reports, `shop shoppers run`), planned only when asked.
+- **Supervisor: manual test of Task 5.3** (stack up):
+  1. `uv run shop shoppers run --profile smoke` (≈ 2.5 min, no WSL terminal needed): the summary table, 0 errors,
+     exit code 0; open `results/shoppers-smoke-*/report.html`.
+  2. `uv run shop shoppers run --profile speed`: refused ("defined in M8").
+  3. Optional: `--profile load` (≈ 11 min, the laptop works hard; adds ≈ 120 orders); the agent's reading is above.
+  4. Say "merge" (or what to change). Screenshot S5.4.
+- **Decision for the supervisor:** run a second load reading with Odoo workers = 4 (`01` §5.3) now, as M5's
+  "first informal speed reading", or leave workers to M8 (protocol §7)? Switching workers changes `docker/odoo/odoo.conf`
+  and restarts Odoo.
+- Then: Task 5.4 (milestone note, regression gate, promotion, tag `m5-shoppers`), planned only when asked.
 - E6 amendment done: PR #52 squash 6088ce2 on `develop`, annotated tag `protocol-v1.2` (→ 6088ce2) pushed
   2026-12-15. Screenshots S4.7–S4.17 can be taken any time.
 - `docs/report/poster/` (`m4-poster.html`, `recap-poster.html`, `HOW-TO-DISPLAY.md`) stays untracked on purpose:

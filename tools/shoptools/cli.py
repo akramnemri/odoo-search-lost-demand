@@ -23,6 +23,7 @@ from shoptools import (
     odoosrc,
     probe,
     probe_events,
+    shoppers_run,
     snapshot,
     stack,
 )
@@ -516,6 +517,22 @@ def _run_kibana(namespace: argparse.Namespace) -> int:
     return kibana.run_import(repo_root, space=namespace.space)
 
 
+def _add_shoppers_arguments(parser: argparse.ArgumentParser) -> None:
+    actions = parser.add_subparsers(dest="shoppers_action", metavar=ACTION_METAVAR, required=True)
+    action = actions.add_parser(
+        "run",
+        help="headless Locust run in WSL with a profile of loadtest/profiles.toml; writes results/<run-id>/",
+    )
+    action.add_argument("--profile", required=True, help="smoke or load (detection and speed come in M8)")
+
+
+def _run_shoppers(namespace: argparse.Namespace) -> int:
+    repo_root = _repo_root("shoppers")
+    if repo_root is None:
+        return 1
+    return shoppers_run.run_shoppers(repo_root, namespace.profile)
+
+
 # command -> (function adding its arguments, function running it)
 IMPLEMENTED_COMMANDS: dict[
     str, tuple[Callable[[argparse.ArgumentParser], None], Callable[[argparse.Namespace], int]]
@@ -538,6 +555,7 @@ IMPLEMENTED_COMMANDS: dict[
     "probe": (_add_probe_arguments, _run_probe),
     "events": (_add_events_arguments, _run_events),
     "kibana": (_add_kibana_arguments, _run_kibana),
+    "shoppers": (_add_shoppers_arguments, _run_shoppers),
 }
 
 
