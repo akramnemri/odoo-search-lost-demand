@@ -323,15 +323,17 @@ Documented, configurable (`loadtest/shopper_model.toml`), seeded. It is a simula
 
 | Behavior | Default |
 |---|---|
-| Query choice | From the traffic pool with Zipf-like popularity (s ≈ 1.1), so queries repeat as in real shops |
+| Query choice | From the traffic pool with Zipf-like popularity (s ≈ 1.1), so queries repeat as in real shops; which query is popular is a seeded shuffle (stream `traffic-popularity`) |
 | Typos | With probability 0.15, one edit (swap, delete, duplicate, keyboard-neighbor replace) in one word of ≥ 4 letters |
-| Zero results | Leave (0.7) or try another query (0.3) |
+| Zero results | Leave (0.7) or try another query (0.3); at most 3 searches per visit (Task 5.1, so the retries end) |
 | Click | `P = attractiveness(label) × 1/log2(position + 1)`; attractiveness E 0.6, S 0.25, C 0.1, I 0.03, unjudged 0.03; at most 2 clicks per search |
 | Add to cart after click | E 0.35, S 0.15, C 0.10, otherwise 0.02 (only if purchasable) |
 | Checkout | 0.4 of sessions with a non-empty cart, using the demo payment provider |
 | Think time | 2–8 s |
 
-Labels come from the qrels via the id map (ESCI ID ↔ Odoo template ID).
+Labels come from the qrels via the id map (ESCI ID ↔ Odoo template ID). Implemented in Task 5.1:
+`tools/shoptools/shoppers.py` (decisions, tested without Locust), `loadtest/shopper_model.toml`,
+`loadtest/locustfile.py`; each visit is a fresh Odoo session; each shopper draws from its own seeded stream.
 
 ## 10. Kibana dashboards (FR7)
 

@@ -1,0 +1,29 @@
+# Shopper model of the virtual shoppers (FR11, Task 5.1). Defaults: docs/ai/04_DATA_SEARCH_EVALUATION.md §9.
+# A simulation, reported as a threat to validity (docs/evaluation/protocol.md §10). Read by shoptools/shoppers.py.
+
+# Base seed of the protocol (§3), as in tools/shoptools/data/slice.toml. Each shopper of a run draws from its own
+# stream (seed, run ID, shopper number); query popularity from the stream `traffic-popularity`.
+seed = 20261025
+
+[query]
+zipf_s = 1.1               # popularity rank k has weight 1 / k^s, over the traffic pool (dev + test queries)
+typo_rate = 0.15           # one edit in one word, the same model as the test-typo set (protocol §6.3)
+typo_min_letters = 4
+zero_result_retry = 0.3    # after zero results: another query (0.3) or leave (0.7)
+max_searches = 3           # searches in one session, retries included
+
+[click]
+# P(click) = attractiveness(label) x 1 / log2(position + 1); labels from the qrels through the id map.
+max_clicks = 2
+[click.attractiveness]
+E = 0.6
+S = 0.25
+C = 0.1
+I = 0.03
+unjudged = 0.03
+
+[think_time]               # seconds between two steps of a shopper
+min_s = 2
+max_s = 8
+
+# Add to cart (E 0.35, S 0.15, C 0.10, otherwise 0.02) and checkout (0.4 of sessions with a cart): Task 5.2.
