@@ -138,6 +138,7 @@ sequenceDiagram
 |---|---|---|---|
 | S5.1 | Locust web UI (http://localhost:8089), Statistics tab, during the Task 5.1 manual test | 2 users; the grouped rows `/shop?search=[q]` and `/shop/[product]?sid=[sid]&pos=[pos]`, 0 failures | to capture |
 | S5.2 | Kibana › "1 · Live activity" during the same run | searches and clicks under traffic `virtual` | to capture |
+| S5.3 | Odoo › Sales › Orders after the Task 5.2 manual test, and Kibana › "2 · Purchase funnel" | confirmed orders of "Virtual shopper N" (synthetic); `add_to_cart` and `purchase` under traffic `virtual` | to capture |
 
 ## Screenshots to capture — M4
 

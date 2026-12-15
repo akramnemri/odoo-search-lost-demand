@@ -1,17 +1,22 @@
 # Virtual shoppers (Locust, FR11)
 
-Shoppers replay real ESCI queries against the shop (Milestone 5). Task 5.1: search and click; cart and checkout
-come in Task 5.2, run profiles and reports in Task 5.3.
+Shoppers replay real ESCI queries against the shop (Milestone 5): search and click (Task 5.1), add to cart and
+guest checkout with the demo payment provider (Task 5.2); run profiles and reports come in Task 5.3.
 
 | File | What it is |
 |---|---|
 | `shopper_model.toml` | The model's settings (`docs/ai/04_DATA_SEARCH_EVALUATION.md` §9): seed, Zipf popularity, typo rate, zero-result retry, click attractiveness by label, think time |
-| `locustfile.py` | One Locust user class: one visit = a fresh Odoo session, searches, clicks |
+| `locustfile.py` | One Locust user class: one visit = a fresh Odoo session, searches, clicks, cart, checkout (the routes are listed in its docstring) |
 | `../tools/shoptools/shoppers.py` | The decisions (query choice, typos, clicks), tested in `tools/tests/test_shoppers.py` without Locust |
 
 Every request sends the load-test key (`LOAD_TEST_KEY` of `.env`), `X-Lost-Demand-Traffic: virtual` and the run
 ID (`LOST_DEMAND_RUN_ID`, or `locust-<UTC time>`), so the events are tagged `traffic: virtual` with `labels.run_id`.
 It is a simulation: reported as a threat to validity (`docs/evaluation/protocol.md` §10).
+
+Checkouts create real records in the dev database: a synthetic guest contact (`Virtual shopper N`,
+`…@example.com`), a confirmed order, a payment transaction and a delivery order, and they reserve stock. Visits
+that add to the cart without paying leave draft orders. A baseline snapshot is restored before every measured
+campaign (protocol §5.3).
 
 ## Run it (from WSL)
 

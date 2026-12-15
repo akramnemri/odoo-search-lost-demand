@@ -9,6 +9,9 @@ does, so the decisions are unit-tested in CI without installing Locust. Every ch
 - Typos: the same model as the test-typo set (`shoptools.data.typos`, protocol §6.3).
 - Clicks: P = attractiveness(label) x 1/log2(position + 1), at most `max_clicks` per search; labels come from
   the qrels through the id map (ESCI product ID <-> Odoo template ID). A typo never changes the labels.
+- Cart and checkout (Task 5.2): after a click, add the product (one unit) with a probability by label, only if
+  the page sells it; at the end of a visit with a cart, check out as a guest with `checkout_rate`, paying with
+  the demo provider. The parsers below read what the browser's JavaScript reads from the same pages.
 
 It is a simulation (report it as a threat to validity, protocol §10).
 """
@@ -35,6 +38,7 @@ PROCESSED = Path("data") / "processed"
 POOL_FILES = ("queries-dev.parquet", "queries-test.parquet")
 LABELS = ("E", "S", "C", "I")
 UNJUDGED = "unjudged"
+OTHER = "other"  # cart rates: any label but E, S and C
 POPULARITY_STREAM = "traffic-popularity"
 
 # A result link of the module (Task 4.3): `/shop/<slug>-<template id>?sid=<search UUID>&pos=<position>`.
@@ -57,6 +61,10 @@ class ShopperModel:
     max_clicks: int
     think_min_s: float
     think_max_s: float
+    cart_rates: Mapping[str, float]  # by ESCI label E, S, C, plus "other"
+    checkout_rate: float  # of visits that end with a non-empty cart
+    country_code: str  # synthetic guest address (ISO code)
+    state_code: str
 
 
 @dataclass(frozen=True)
@@ -96,6 +104,13 @@ def parse_model(parsed: Mapping[str, Any]) -> ShopperModel:
             max_clicks=int(parsed["click"]["max_clicks"]),
             think_min_s=float(parsed["think_time"]["min_s"]),
             think_max_s=float(parsed["think_time"]["max_s"]),
+            cart_rates={
+                label: _probability(parsed["cart"]["rates"][label], f"cart.rates.{label}")
+                for label in ("E", "S", "C", OTHER)
+            },
+            checkout_rate=_probability(parsed["checkout"]["rate"], "checkout.rate"),
+            country_code=str(parsed["checkout"]["country_code"]),
+            state_code=str(parsed["checkout"]["state_code"]),
         )
     except KeyError as error:
         raise ShopperError(f"shopper model: missing setting {error}") from error
@@ -210,3 +225,133 @@ def think_time(model: ShopperModel, rng: random.Random) -> float:
 def shopper_rng(seed: int, run_id: str, shopper: int) -> random.Random:
     """One stream per shopper of a run: the same run ID and seed replay the same choices."""
     return derived_rng(seed, f"shopper:{run_id}:{shopper}")
+
+
+# --- cart and checkout (Task 5.2) -------------------------------------------------------------------------
+
+# Odoo shows the Add to cart button even when the product cannot be sold (its JavaScript disables it); the
+# page's structured data says it: `"availability": "https://schema.org/OutOfStock"` (product page).
+_OUT_OF_STOCK = "schema.org/OutOfStock"
+_ADD_TO_CART = 'id="add_to_cart"'
+_PRODUCT_ID = re.compile(r'name="product_id"[^>]*value="(\d+)"')
+_TEMPLATE_ID = re.compile(r'name="product_template_id"[^>]*value="(\d+)"')
+_CSRF_INPUT = re.compile(r'name="csrf_token"[^>]*value="([^"]+)"')
+_CSRF_SCRIPT = re.compile(r'csrf_token:\s*"([^"]+)"')
+# The address form's country list: `<option value="233" code="US">United States` (website_sale address form).
+_COUNTRY_OPTION = re.compile(r'<option[^>]*value="(\d+)"[^>]*\scode="([A-Z]{2})"')
+_PAYMENT_OPTION = re.compile(r'<input[^>]*data-payment-option-type="payment_method"[^>]*>')
+
+
+@dataclass(frozen=True)
+class ProductPage:
+    template_id: int
+    variant_id: int  # the `product.product` the page adds to the cart
+    purchasable: bool
+
+
+@dataclass(frozen=True)
+class PaymentPage:
+    amount: float
+    transaction_route: str  # `/shop/payment/transaction/<order id>`
+    landing_route: str
+    access_token: str
+    provider_id: int
+    payment_method_id: int
+    csrf_token: str
+
+
+def cart_rate(label: str, model: ShopperModel) -> float:
+    return model.cart_rates[label] if label in ("E", "S", "C") else model.cart_rates[OTHER]
+
+
+def adds_to_cart(label: str, model: ShopperModel, rng: random.Random) -> bool:
+    return rng.random() < cart_rate(label, model)
+
+
+def checks_out(model: ShopperModel, rng: random.Random) -> bool:
+    return rng.random() < model.checkout_rate
+
+
+def parse_product_page(page: str) -> ProductPage | None:
+    """The product the page sells, or None when it is not a product page."""
+    variant = _PRODUCT_ID.search(page)
+    template = _TEMPLATE_ID.search(page)
+    if variant is None or template is None:
+        return None
+    purchasable = _ADD_TO_CART in page and _OUT_OF_STOCK not in page
+    return ProductPage(int(template.group(1)), int(variant.group(1)), purchasable)
+
+
+def parse_csrf_token(page: str) -> str | None:
+    match = _CSRF_INPUT.search(page) or _CSRF_SCRIPT.search(page)
+    return html.unescape(match.group(1)) if match else None
+
+
+def parse_country_id(page: str, code: str) -> int | None:
+    """The `res.country` id of an ISO code, from the address form's country list."""
+    for country_id, country_code in _COUNTRY_OPTION.findall(page):
+        if country_code == code:
+            return int(country_id)
+    return None
+
+
+def _data(page: str, name: str) -> str:
+    match = re.search(rf'data-{name}="([^"]*)"', page)
+    if match is None:
+        raise ShopperError(f"payment page: no data-{name}")
+    return html.unescape(match.group(1))
+
+
+def parse_payment_page(page: str) -> PaymentPage:
+    """What the payment form's JavaScript sends to the transaction route (payment/payment_form.js)."""
+    option = next((tag for tag in _PAYMENT_OPTION.findall(page) if 'data-provider-code="demo"' in tag), None)
+    if option is None:
+        raise ShopperError("payment page: no demo payment method")
+    csrf_token = parse_csrf_token(page)
+    if csrf_token is None:
+        raise ShopperError("payment page: no CSRF token")
+    return PaymentPage(
+        amount=float(_data(page, "amount")),
+        transaction_route=_data(page, "transaction-route"),
+        landing_route=_data(page, "landing-route"),
+        access_token=_data(page, "access-token"),
+        provider_id=int(_data(option, "provider-id")),
+        payment_method_id=int(_data(option, "payment-option-id")),
+        csrf_token=csrf_token,
+    )
+
+
+def transaction_params(payment: PaymentPage) -> dict[str, Any]:
+    """The parameters of `/shop/payment/transaction/<order>` for a one-off payment (no saved card)."""
+    return {
+        "provider_id": payment.provider_id,
+        "payment_method_id": payment.payment_method_id,
+        "token_id": None,
+        "amount": payment.amount,
+        "flow": "direct",
+        "tokenization_requested": False,
+        "landing_route": payment.landing_route,
+        "is_validation": False,
+        "access_token": payment.access_token,
+        "csrf_token": payment.csrf_token,
+    }
+
+
+def guest_address(
+    run_id: str, shopper: int, visit: int, country_id: int, state_id: int, csrf_token: str
+) -> dict[str, str]:
+    """A synthetic guest (labelled synthetic: no real person): unique per run, shopper and visit."""
+    tag = re.sub(r"[^a-z0-9-]", "-", f"{run_id}-{shopper}-{visit}".lower())
+    return {
+        "csrf_token": csrf_token,
+        "address_type": "billing",
+        "use_delivery_as_billing": "true",
+        "name": f"Virtual shopper {shopper}",
+        "email": f"shopper-{tag}@example.com",
+        "phone": "5550100",
+        "street": "1 Simulation Street",
+        "city": "Springfield",
+        "zip": "62701",
+        "country_id": str(country_id),
+        "state_id": str(state_id),
+    }

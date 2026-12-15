@@ -26,4 +26,14 @@ unjudged = 0.03
 min_s = 2
 max_s = 8
 
-# Add to cart (E 0.35, S 0.15, C 0.10, otherwise 0.02) and checkout (0.4 of sessions with a cart): Task 5.2.
+[cart]                     # after a click, add one unit, only if the product page sells it (Task 5.2)
+[cart.rates]
+E = 0.35
+S = 0.15
+C = 0.10
+other = 0.02               # I and unjudged
+
+[checkout]                 # guest checkout with the demo payment provider (Task 5.2)
+rate = 0.4                 # of visits that end with a non-empty cart
+country_code = "US"        # synthetic guest address (labelled synthetic)
+state_code = "IL"

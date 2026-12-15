@@ -235,3 +235,11 @@ Found while building and testing:
 |---|---|---|---|
 | Where to run Locust: it runs on gevent, which is best supported on Linux | the tools run on Windows | Locust runs in WSL (Ubuntu); its environment sits in the Linux home folder (`UV_PROJECT_ENVIRONMENT`) so it never touches the Windows `.venv` of the repository | one project, two environments: keep each in its own folder |
 | From WSL, `host.docker.internal:8069` and the Windows gateway timed out | Docker Desktop publishes the ports on `localhost`, which WSL forwards to Windows | the shoppers use `http://localhost:8069` (200 in 0.35 s from WSL) | test the network path before choosing where a tool runs |
+
+## M5 — Task 5.2 (cart and guest checkout)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Odoo's checkout is driven by JavaScript: a shopper without a browser must make the same requests | the payment form builds its call from `data-*` attributes and JSON-RPC | traced one guest checkout by script against the local shop, then copied the browser's requests (routes and Odoo source in `loadtest/locustfile.py`); the roadmap's fallback route was not needed | read the JavaScript that makes the call, then reproduce it with plain HTTP |
+| The guest address was refused: "Some required fields are empty" (`state_id`) | for the United States Odoo requires a state, which the form loads from `/my/address/country_info/<country>` | the shopper reads the country from the form and the state from that route, once per run | the form's `required_fields` list is not the whole rule: the country adds its own |
+| Out-of-stock product pages still show the Add to cart button | the button is disabled by JavaScript in the browser | the shopper reads the page's structured data (`schema.org/OutOfStock`) | check what the server says, not what a script would hide |
