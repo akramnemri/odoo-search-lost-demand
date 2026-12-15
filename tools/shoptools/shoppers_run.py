@@ -136,6 +136,10 @@ def _locust_in_environment(wsl: WslSettings) -> list[str]:
 
 
 def wsl_path(wsl: WslSettings, path: Path, run: Runner = subprocess.run) -> str:
+    """The WSL path of a folder. Run from a WSL terminal, the path is already one: `wslpath -a` would
+    prefix it again (`/mnt/c/mnt/c/...`), so it is kept as it is."""
+    if path.as_posix().startswith("/"):
+        return path.as_posix()
     result = run(
         _wsl(wsl, "wslpath", "-a", str(path)),
         capture_output=True,

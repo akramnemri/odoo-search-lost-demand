@@ -101,6 +101,16 @@ def test_wsl_path_converts_and_reports_errors() -> None:
         shoppers_run.wsl_path(WSL, Path("C:/x"), lambda args, **_: _completed(args, 1, err="no distro"))
 
 
+def test_wsl_path_keeps_a_path_that_is_already_a_wsl_path() -> None:
+    # Run from a WSL terminal (supervisor's manual test, 2026-12-16): wslpath would double the /mnt/c prefix.
+    calls: list[list[str]] = []
+    kept = shoppers_run.wsl_path(
+        WSL, Path("/mnt/c/Users/x/repo"), lambda args, **_: calls.append(args) or _completed(args)
+    )
+    assert kept == "/mnt/c/Users/x/repo"
+    assert calls == []
+
+
 def test_locust_version_or_a_clear_message() -> None:
     found = lambda args, **_: _completed(args, out="locust 2.47.0 from /home/u/.venvs/x (Python 3.12.15)\n")  # noqa: E731
     assert shoppers_run.locust_version(WSL, found) == "2.47.0"
