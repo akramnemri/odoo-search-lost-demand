@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-12 by agent session 16 — Task 4.8 merged (PR #51, squash d91d024 on `develop`); E6 amendment (protocol v1.2) in a docs PR, **waiting for the supervisor's review and "merge"**
+Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2, tag `protocol-v1.2`); Task 5.1 (virtual shoppers: search and click) implemented, PR open, **waiting for the supervisor's manual test**
 
 ## Current position
 - Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
@@ -8,7 +8,14 @@ Updated: 2026-12-12 by agent session 16 — Task 4.8 merged (PR #51, squash d91d
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **4.8 — Kibana dashboards upgrade** (added 2026-12-11 by the supervisor, at the professor's request,
+- Current task: **5.1 — Shopper model and search/click flow** (M5, FR11) — state: **implemented, PR open, waiting
+  for the manual test**. Branch `feat/shoppers-search-click`. `tools/shoptools/shoppers.py` (decisions, 17 tests),
+  `loadtest/shopper_model.toml`, `loadtest/locustfile.py`; Locust 2.47.0 in a new `load` group, run from WSL
+  (supervisor, 2026-12-15; `loadtest/README.md`). Agent smoke run 2026-12-15 (2 users, 90 s, from WSL, run ID
+  `task51-smoke-20261215T210932Z`): 17 searches and 18 clicks, 0 failures; Elasticsearch has exactly 17 `search`
+  and 18 `click` events for that run ID, all `traffic: virtual`, 17 sessions. Informal, not a reported result
+  (speed readings come with Task 5.3 profiles).
+- Previous task: **4.8 — Kibana dashboards upgrade** (added 2026-12-11 by the supervisor, at the professor's request,
   before M5; see "Decisions since last milestone") — state: **done**: manual test passed and merged by the supervisor
   2026-12-12 (PR #51, squash commit d91d024 on `develop`; branch deleted). Ships with the M5 release.
   Branch `feat/kibana-overview` (first commit 7c7eb44 = the 2026-12-11 handoff), PR #51 (commit 3c5d4f6). Built: "0 · Overview" (tiles,
@@ -85,6 +92,9 @@ Updated: 2026-12-12 by agent session 16 — Task 4.8 merged (PR #51, squash d91d
   free (native Odoo 17 service stopped, start type Manual)
 - Repository: Windows drive, path with spaces (`...\Lost Demand (ERP+ Big Data)\odoo-search-lost-demand`), kept by
   supervisor decision; repository-local git `core.autocrlf=false`, `core.longpaths=true`; `.gitattributes` forces LF
+- WSL (Ubuntu, Python 3.12, uv) runs Locust (Task 5.1, 2026-12-15): environment `~/.venvs/odoo-search-lost-demand`
+  (244 MB with the default groups), never the repository's Windows `.venv`; WSL reaches the shop at
+  `localhost:8069` (not `host.docker.internal`)
 - Agent note: the Claude desktop app redirects its writes under `%APPDATA%`/`%LOCALAPPDATA%` to a private folder
   (MSIX). Anything that must be visible outside the app (managed Python, global tool installs) is installed by the
   supervisor from a normal terminal (`docs/setup/TROUBLESHOOTING.md`)
@@ -858,12 +868,17 @@ Updated: 2026-12-12 by agent session 16 — Task 4.8 merged (PR #51, squash d91d
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Supervisor: review the E6 amendment PR** (docs only, branch `docs/e6-public-sources`): protocol v1.2 (E6 =
-  public-sources study, decision D13), ADR-013 note, `04` §11.6, roadmap Tasks 1.6 (cancelled) and 11.2 (new E6
-  study), `01` open questions 4 and 7. Say "merge" (or what to change). After the merge: the agent creates the
-  annotated tag `protocol-v1.2` on the merge commit and pushes it (asks first).
-- Then: M5 Task 5.1, planned only when asked (Locust is a new install: ask first). Screenshots S4.7–S4.17 can be
-  taken any time now (`docs/report/kit/figures.md`).
+- **Supervisor: manual test of Task 5.1** (stack up; Kibana signed in as the personal login):
+  1. In a WSL (Ubuntu) terminal, follow `loadtest/README.md` › "Run it (from WSL)" (the environment is already
+     installed by the agent: `uv sync` is quick), then open http://localhost:8089 in Windows, 2 users, Start.
+  2. Watch Statistics: rows `/shop?search=[q]` and `/shop/[product]?sid=[sid]&pos=[pos]`, 0 failures.
+  3. Kibana › "1 · Live activity": searches and clicks appear under traffic `virtual` within seconds; in Discover,
+     `labels.run_id` is `locust-<UTC time>`. Stop the run in Locust.
+  4. Optional: `uv run pytest tools/tests/test_shoppers.py`. Screenshots S5.1–S5.2 (`docs/report/kit/figures.md`).
+  5. Say "merge" (or what to change).
+- Then: Task 5.2 (cart and guest checkout), planned only when asked.
+- E6 amendment done: PR #52 squash 6088ce2 on `develop`, annotated tag `protocol-v1.2` (→ 6088ce2) pushed
+  2026-12-15. Screenshots S4.7–S4.17 can be taken any time.
 - `docs/report/poster/` (`m4-poster.html`, `recap-poster.html`, `HOW-TO-DISPLAY.md`) stays untracked on purpose:
   never commit it unless the supervisor asks.
 - Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo

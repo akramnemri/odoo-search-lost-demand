@@ -12,7 +12,7 @@ dependencies = []
 [project.scripts]
 shop = "shoptools.cli:main"
 
-# Other groups (load, eval, semantic) are added by the task that first needs them.
+# Other groups (eval, semantic) are added by the task that first needs them.
 [dependency-groups]
 dev = [
   "pre-commit==4.7.0",
@@ -22,6 +22,10 @@ dev = [
 # Reading the ESCI Parquet files (Task 2.1); docs/setup/VERSIONS.md §3.
 data = [
   "pyarrow==26.0.0",
+]
+# Virtual shoppers (Task 5.1): not a default group; installed in WSL only (loadtest/README.md).
+load = [
+  "locust==2.47.0",
 ]
 
 [tool.uv]

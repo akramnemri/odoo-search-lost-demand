@@ -228,3 +228,10 @@ Found while building and testing:
 | The academic supervisor found the first design unprofessional (2026-12-12): a plain-text band on top, loud coloured tiles and gauges, many colours | colour used for decoration, not for meaning; explanations written on the page | mockups first (light and dark, real numbers), then: tab bar instead of the band, details in each panel's ⓘ description, neutral tiles, one accent colour, bullet gauges with quiet bands, plain tables, one colour set validated on both themes | design with the reviewer before building; colour only where it encodes something |
 | After the redesign, panels overlapped: funnel labels under the bars, trend shading behind tile numbers, a gauge alone in a tall panel | Vega's left-aligned axis labels draw inside the plot; Lens metric trend lines fill the tile; panel heights copied from the old layout | labels right-aligned (Vega default), tiles without trend lines, gauges in the tile rows, one tile height; a test that no two panels overlap | a narrow browser stacks panels in one column: check dashboards at desktop width |
 | No four colours passed every pair for the engine donut on both themes | a donut puts every slice next to every other; the validator checks all pairs | searches by engine became a labelled single-colour bar chart | change the form before forcing a palette |
+
+## M5 — Task 5.1 (shopper model, search and click)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Where to run Locust: it runs on gevent, which is best supported on Linux | the tools run on Windows | Locust runs in WSL (Ubuntu); its environment sits in the Linux home folder (`UV_PROJECT_ENVIRONMENT`) so it never touches the Windows `.venv` of the repository | one project, two environments: keep each in its own folder |
+| From WSL, `host.docker.internal:8069` and the Windows gateway timed out | Docker Desktop publishes the ports on `localhost`, which WSL forwards to Windows | the shoppers use `http://localhost:8069` (200 in 0.35 s from WSL) | test the network path before choosing where a tool runs |
