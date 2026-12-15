@@ -21,6 +21,18 @@ Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2
     124 checkouts, 123 orders with purchase events (135 events). Far from the 1 s target, as expected of one
     threaded Odoo process: `01` §5.3 plans 4 workers for load tests on this machine, and the speed measurement (E3,
     M8) sets them first (protocol §7). Not a reported result.
+  - **load with Odoo workers = 4** (`01` §5.3; supervisor's request 2026-12-16; temporary Compose override in the
+    agent's scratch folder, `--workers=4`, repository unchanged; development setup restored after the run and
+    checked: one threaded process) `shoppers-load-20261215T231931Z`: 3,146 requests, 10 failures (0.3 %);
+    **search page p50 0.70 s, p95 9.6 s** (vs 2.0 s and 25 s threaded); product page p50 0.40 s, p95 8.6 s. Odoo
+    peak memory 946 MiB of 1.5 GiB, PostgreSQL 647 MiB of 1 GiB. **A 4-minute stall** (23:22–23:26 UTC): all 4 HTTP
+    workers blocked, killed by Odoo's 120 s limit (`WorkerHTTP … timeout after 120s`), their replacements blocked and
+    killed again, both cron workers too; the 10 failures are the dropped connections (8 status polls, 1 address
+    submit, 1 cart add). At its end the payment cron (`_cron_post_process`) and a status poll confirmed the same
+    order S00795 (duplicate key in `mail_followers`). **Cause not established**; likely suspect: concurrent payment
+    post-processing (HTTP poll and cron on the same transactions) waiting on each other's locks. No data lost: all
+    174 recent payments have a confirmed order. Without the stall the search page median is under the 1 s target
+    but its p95 is not. To investigate before the speed measurement (M8).
   - Locust's 600 s run time ended after ≈ 558 s by its own log (WSL clock under load?); `run.json` records the
     measured duration. A checkout running at the end of a run can miss its last steps in the statistics (cause not
     fully established); every paid order is still confirmed by Odoo.
@@ -906,9 +918,8 @@ Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2
   2. `uv run shop shoppers run --profile speed`: refused ("defined in M8").
   3. Optional: `--profile load` (≈ 11 min, the laptop works hard; adds ≈ 120 orders); the agent's reading is above.
   4. Say "merge" (or what to change). Screenshot S5.4.
-- **Decision for the supervisor:** run a second load reading with Odoo workers = 4 (`01` §5.3) now, as M5's
-  "first informal speed reading", or leave workers to M8 (protocol §7)? Switching workers changes `docker/odoo/odoo.conf`
-  and restarts Odoo.
+- Workers reading done 2026-12-16 (above). **Open:** the 4-minute stall with workers = 4 (cause not established),
+  to investigate before M8's speed measurement; ask the supervisor when to plan it.
 - Then: Task 5.4 (milestone note, regression gate, promotion, tag `m5-shoppers`), planned only when asked.
 - E6 amendment done: PR #52 squash 6088ce2 on `develop`, annotated tag `protocol-v1.2` (→ 6088ce2) pushed
   2026-12-15. Screenshots S4.7–S4.17 can be taken any time.
