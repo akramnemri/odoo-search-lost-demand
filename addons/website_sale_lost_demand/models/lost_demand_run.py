@@ -20,6 +20,7 @@ from datetime import UTC
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import format_datetime
 
 from .lost_demand_detector import DetectionUnavailable
 
@@ -67,13 +68,14 @@ class LostDemandRun(models.Model):
     def _compute_name(self):
         for run in self:
             moment = run.window_end or run.create_date
-            run.name = (
-                run.env._("Run of %s", fields.Datetime.to_string(moment)) if moment else run.env._("New run")
-            )
+            # in the user's time zone, like the date fields of the same form (tools/misc.py, format_datetime)
+            when = format_datetime(run.env, moment, dt_format="short") if moment else ""
+            run.name = run.env._("Run of %s", when) if moment else run.env._("New run")
 
-    @api.model
     def action_run_now(self):
-        """The "Run now" button: shop managers and administrators run the job at once."""
+        """The "Run now" button of the runs list: shop managers and administrators run the job at once.
+        Not `@api.model`: a list button sends the selected IDs (none here) as the first argument
+        (.odoo-src/odoo/service/model.py, `call_kw`); `self` is then those records, unused."""
         if not (self.env.user.has_group(MANAGER_GROUP) or self.env.user.has_group("base.group_system")):
             raise AccessError(self.env._("Only shop managers can run the lost-demand job."))
         try:

@@ -31,7 +31,19 @@ Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.1b merged (PR #62, c1
   odoo`. Informal reading (development database, not a reported result): the cron ran at once after the restart
   (run 1, 13:27:28 UTC, 27 signals in 3.2 s: 6 zero-result, 15 unsatisfied, 6 out-of-stock); two runs by hand on
   the same window gave 27 signals, 0 new, 0 resolved. Not run: `shop test module --es`, `shop test events` (no
-  Elasticsearch code changed), a browser check of the views (supervisor's manual test).
+  Elasticsearch code changed).
+  **Manual test run by the agent in the browser pane** (supervisor signed in as admin, 2026-12-16): "Run now" first
+  failed ("Oops", `TypeError: action_run_now() takes 1 positional argument but 2 were given`): a list header button
+  sends the selected IDs as the first argument (`odoo/service/model.py::call_kw`), and the method was `@api.model`;
+  the unit test had called it directly. Fixed (no decorator; the test now calls it through `call_kw` like the web
+  client). Retest: "Run now" opens the run's form, Done, 27 signals, window Dec 9 → Dec 16; signals list read-only
+  (no New), grouped by kind with Active on; signal form links its product and runs. Two cosmetic fixes found there:
+  run names were in UTC while the fields show local time (now `format_datetime` in the user's time zone), and group
+  rows summed values and shoppers across signals (now no aggregate). Menus and read access per user, checked in
+  `odoo shell` with temporary users rolled back: buyer → Purchase › Lost demand › Signals only, reads signals;
+  shop manager (with or without other rights) → Website › Reporting › Lost demand (Signals, Runs), reads both;
+  plain employee → no menu, no read. All pass. After the fixes: module upgrade on `shop`, Odoo restarted, `shop
+  test module` 134 passed. Not changed: run thresholds and "read from Elasticsearch" show as raw JSON on the run form.
 - Task 6.1b — detection service (M6, FR8): **merged** 2026-12-16 (PR #62, squash commit c11738f on `develop`).
   Branch `feat/lost-demand-detection`, module 19.0.0.9.0. `services/lost_demand.py` (pure: composite aggregations,
   the three rules of `04` §8.2, trend against the previous window) and `lost_demand.detector` (no table;
@@ -1015,8 +1027,8 @@ Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.1b merged (PR #62, c1
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.2: supervisor's manual test (steps in the task report: Run now as a shop manager, the signals list as a
-  buyer and as a shop manager), then "merge". Then Task 6.3 (post its plan).
+- Task 6.2: manual test passed (agent, browser pane, 2026-12-16); supervisor's "merge" after CI. Then Task 6.3
+  (post its plan).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
 - M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).

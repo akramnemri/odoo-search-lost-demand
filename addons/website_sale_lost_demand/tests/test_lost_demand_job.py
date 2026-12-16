@@ -8,6 +8,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from odoo.exceptions import AccessError, UserError
+from odoo.service.model import call_kw
 from odoo.sql_db import db_connect
 from odoo.tests import TransactionCase, new_test_user, tagged
 
@@ -168,7 +169,8 @@ class TestLostDemandJob(TransactionCase):
             self.Run.with_user(self.buyer).action_run_now()
 
         self.assertEqual(len(self.Signal.with_user(self.manager).search([])), 2)
-        action = self.Run.with_user(self.manager).action_run_now()
+        # as the web client's list button does: call_kw with the selected IDs (none) as the first argument
+        action = call_kw(self.Run.with_user(self.manager), "action_run_now", [[]], {})
         run = self.Run.browse(action["res_id"])
         self.assertEqual((run.trigger, run.state, run.create_uid), ("manual", "done", self.manager))
         with self.assertRaises(AccessError):

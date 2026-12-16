@@ -36,11 +36,12 @@ class LostDemandSignal(models.Model):
     detected = fields.Boolean(string="In the latest run", readonly=True, default=True)
     value = fields.Float(
         readonly=True,
+        aggregator=None,  # a sum over signals of different queries or products means nothing
         help="Searches (zero-result), unsatisfied searches (unsatisfied query) or demand score "
         "(out-of-stock: 1 per view, 2 per click, 5 per add-to-cart) in the window of its last detection.",
     )
-    sessions = fields.Integer(string="Distinct shoppers", readonly=True)
-    previous_value = fields.Float(string="Previous window", readonly=True)
+    sessions = fields.Integer(string="Distinct shoppers", readonly=True, aggregator=None)
+    previous_value = fields.Float(string="Previous window", readonly=True, aggregator=None)
     trend = fields.Selection([("up", "Up"), ("flat", "Flat"), ("down", "Down")], readonly=True)
     first_seen = fields.Datetime(readonly=True)
     last_seen = fields.Datetime(readonly=True)
