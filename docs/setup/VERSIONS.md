@@ -81,7 +81,8 @@ Every "Used" feature is checked again on the running cluster (`GET _license` = b
 | Query DSL: `bool` filters, `multi_match` (`best_fields`, `fuzziness`), `terms`, sort on fields and `_score` | Shop search (Task 3.3) | Core search API, not a subscription feature (not in the PDF) | Used — answered on the basic cluster 2026-11-20 as `shop_tools` and in the module test `es` (no rank fusion, no retrievers) |
 | Query DSL for tuning: `multi_match` `most_fields` / `cross_fields` / `tie_breaker` / `minimum_should_match`, `match_phrase`, `term` with `case_insensitive`, `function_score` (filter + weight, multiply) | Relevance tuning (Task 3.5) | Core search API, not a subscription feature | Used — every variant answered on the basic cluster 2026-11-27 (`shop eval tune`); `TUNED_V1` keeps `tie_breaker` and the `term` on `ref` |
 | Vector field type, vector search, retrievers: standard / kNN / pinned / rescorer | FR13 | Free – Basic | Used if FR13 is built |
-| Data transforms | Optional (unsatisfied signal) | Free – Basic | Optional |
+| Data transforms | Optional (unsatisfied signal) | Free – Basic | Not used (Task 6.1b computes the unsatisfied signal from composite aggregations in Python) |
+| Aggregations `composite` (terms sources, `after` paging), `cardinality` (`precision_threshold`), `min`, `max`, `filter` | Lost-demand detection (FR8, Task 6.1b) | Core search API, not a subscription feature | Used — answered on the basic cluster 2026-12-16 as `shop_tools` on a throwaway stream (`shop test events`, `test_lost_demand_es.py`) |
 | Retrievers: linear, rule, RRF, text similarity re-ranker; RRF for hybrid search | — | **Enterprise** | **Not used** (fusion in the module, ADR-016) |
 | Learning to Rank, Query Rules, DiskBBQ, rank vectors | — | **Enterprise** | **Not used** |
 | ELSER, inference with Elastic models, ML anomaly detection | — | Paid (not in Basic) | **Not used** |

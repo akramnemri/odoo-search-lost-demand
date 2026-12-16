@@ -397,6 +397,9 @@ Rules:
 3. **Unsatisfied queries** (approved 2026-11-14, `docs/evaluation/protocol.md` §5): queries whose searches returned
    results but got no click within a time limit. Needed for a meaningful hidden-catalog detection score.
 
+**Detection service** (Task 6.1b): `services/lost_demand.py` (pure: queries, rules, trend) and `lost_demand.detector`
+(no table: settings, stock, the module's Elasticsearch client); 6.2 adds the stored records and the scheduled job.
+
 **Job.** An Odoo scheduled action (default hourly, plus a "Run now" button) queries Elasticsearch aggregations on
 `source = shop` events only (REES46 products are not in the Odoo catalog), upserts `lost_demand.signal` records keyed by
 kind + normalized query or product, computes the trend (current window vs previous window), and records a `lost_demand.run`.
