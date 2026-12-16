@@ -1,4 +1,5 @@
-"""Prints the extra arguments of the development server: `--database <ODOO_DB_NAME>` once that database is ready.
+"""Prints the extra arguments of the development server: `--database <ODOO_DB_NAME>` once that database
+is ready.
 
 Why: the 19.0 cron threads run the scheduled jobs of `config['db_name'] or list_dbs(True)`
 (odoo/service/server.py, cron_database_list), and list_dbs(True) is every database of the PostgreSQL user,
@@ -27,7 +28,9 @@ RETRY_SECONDS = 3.0
 
 
 def server_options(argv: Sequence[str]) -> list[str] | None:
-    """The Odoo options when the command starts the server (as the official entrypoint reads it), else None."""
+    """The Odoo options when the command starts the server (as the official entrypoint reads it).
+
+    None for another program or an Odoo subcommand."""
     if not argv:
         return None
     if argv[0] in ("odoo", "--"):

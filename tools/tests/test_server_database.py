@@ -75,7 +75,9 @@ def test_main_never_fails(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Captur
     assert "no --database" in captured.err
 
 
-def test_main_prints_one_argument_per_line(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_prints_one_argument_per_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.setenv("ODOO_DB_NAME", "shop")
     monkeypatch.setattr(server_database, "database_ready", ready)
 
