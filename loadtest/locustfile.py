@@ -48,6 +48,9 @@ RUN_HEADER = "X-Lost-Demand-Run"
 PRODUCT_PAGE_MARKER = 'id="product_detail"'
 CONFIRMATION = "/shop/confirmation"
 POLL_TRIES = 5
+# The poll answers the error "retry" when the database is busy; the browser polls again (payment/static/src/
+# interactions/post_processing.js), so the shopper does too.
+RETRY = "retry"
 
 
 def _load_test_key() -> str:
@@ -144,8 +147,11 @@ class Shopper(HttpUser):
                 response.success()
             return product
 
-    def _rpc(self, path: str, params: dict[str, Any], name: str) -> Any:
-        """A JSON-RPC call as Odoo's `rpc()` makes it; None (and a failure) on any error."""
+    def _rpc(self, path: str, params: dict[str, Any], name: str, retry_ok: bool = False) -> Any:
+        """A JSON-RPC call as Odoo's `rpc()` makes it; None (and a failure) on any error.
+
+        With `retry_ok`, Odoo's "retry" error is no failure: the answer is `{"state": "retry"}`.
+        """
         body = {"jsonrpc": "2.0", "method": "call", "id": 1, "params": params}
         with self.client.post(path, json=body, headers=HEADERS, name=name, catch_response=True) as response:
             try:
@@ -153,8 +159,11 @@ class Shopper(HttpUser):
             except ValueError:
                 response.failure(f"status {response.status_code}, not JSON")
                 return None
+            message = answer.get("error", {}).get("data", {}).get("message", "") if "error" in answer else ""
+            if retry_ok and message == RETRY:
+                response.success()
+                return {"state": RETRY}
             if response.status_code != 200 or "error" in answer:
-                message = answer.get("error", {}).get("data", {}).get("message", "")
                 response.failure(f"status {response.status_code} {message}".strip())
                 return None
             response.success()
@@ -248,7 +257,10 @@ class Shopper(HttpUser):
             return
         for _ in range(POLL_TRIES):
             status = self._rpc(
-                "/payment/status/poll", {"csrf_token": payment.csrf_token}, "/payment/status/poll"
+                "/payment/status/poll",
+                {"csrf_token": payment.csrf_token},
+                "/payment/status/poll",
+                retry_ok=True,
             )
             if status is None or status.get("state") == "done":
                 break

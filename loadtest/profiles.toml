@@ -1,0 +1,27 @@
+# Run profiles of the virtual shoppers (Task 5.3): `uv run shop shoppers run --profile <name>`.
+# The command runs Locust in WSL (loadtest/README.md) and writes results/shoppers-<profile>-<UTC time>/.
+
+[wsl]
+distro = "Ubuntu"
+# The WSL environment of the project, relative to the Linux home folder (never the Windows .venv).
+environment = ".venvs/odoo-search-lost-demand"
+
+[profiles.smoke]
+description = "a quick check that the whole visit works"
+users = 5
+spawn_rate = 1          # shoppers started per second
+run_time_s = 120
+
+[profiles.load]
+description = "the specification's 50 virtual shoppers (informal speed reading in M5)"
+users = 50
+spawn_rate = 5
+run_time_s = 600
+
+[profiles.detection]
+description = "detection campaigns D1-D6 (protocol section 5.3)"
+placeholder = "M8 (detection campaigns)"
+
+[profiles.speed]
+description = "the reported speed measurement (E3, 50 shoppers)"
+placeholder = "M8 (speed measurement)"
