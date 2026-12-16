@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.2 merged (PR #64, c56f37a); Task 6.3 (restock proposals) implemented, PR open, waiting for the supervisor's manual test and "merge"
+Updated: 2026-12-16 — **M6**: Task 6.3 merged (PR #65, 3b8e19b); cron fix merged (PR #66, d63b389); next: Task 6.3b plan
 
 ## Current position
 - Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
@@ -28,8 +28,8 @@ Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.2 merged (PR #64, c56
   helper gives `--max-cron-threads=0` for a missing database. Not run here: `shop test module --es` (the CI
   runs it), doctor; the restart step of `shop db create`/`reset` (unit-tested only: would need a missing or
   dropped shop database).
-- Current task: **6.3 — Restock proposals and draft RFQs** (M6, FR9): implemented, manual test passed in the browser
-  pane, waiting for the supervisor's "merge". Branch `feat/restock-proposals`, module 19.0.0.11.0, dependency
+- Task 6.3 — Restock proposals and draft RFQs (M6, FR9): **merged** 2026-12-16 (PR #65, squash commit 3b8e19b on
+  `develop`); manual test passed in the browser pane. Branch `feat/restock-proposals`, module 19.0.0.11.0, dependency
   `purchase_stock` (replaces `purchase`; already installed on `shop`). `lost_demand.proposal` (`draft → approved →
   ordered`, `draft → dismissed`), wizard `lost_demand.proposal.dismiss`, `services/restock.py` (suggested quantity,
   `04` §8.3: `max(vendor minimum, ceil(add-to-cart × 14 / window days), 1)`). The job proposes once per out-of-stock
@@ -1069,7 +1069,7 @@ Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.2 merged (PR #64, c56
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.3: supervisor's "merge" after CI. Then Task 6.3b (basic asked-for list; post its plan), then 6.4.
+- Task 6.3b (basic asked-for list): post its plan and wait for the supervisor's "go". Then 6.4.
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
 - M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
