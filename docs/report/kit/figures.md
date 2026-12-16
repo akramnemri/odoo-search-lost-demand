@@ -144,10 +144,10 @@ sequenceDiagram
 | S6.6 | Odoo › Purchase › RFQ made by "Approve" (Task 6.3) | a draft RFQ, Origin "Lost demand", the product, quantity and vendor price; status RFQ (not confirmed) | to capture |
 | S6.7 | Odoo › Purchase › Lost demand › Customers asked for, as a buyer (Task 6.3b) | entries grouped by status: queries and vendor-less products, count, shoppers, trend; "Mark handled" and "Ignore" | to capture |
 | S6.8 | Odoo › "Mark handled" wizard on an asked-for entry (Task 6.3b) | the action taken list ("Synonym added", …), the note required for "Other" | to capture |
-| S6.9 | Terminal: `uv run shop scenario full-loop` (human mode) waiting at "YOUR TURN" (Task 6.4a) | the chosen product, the shoppers and events stages, "sold out … not in the first 3 pages any more", the job's run and proposal, the instruction to approve | to capture |
-| S6.10 | Odoo › Purchase › Lost demand › Restock proposals, the scenario's proposal selected, then the draft RFQ it made (Task 6.4a) | product, vendor, suggested quantity; after Approve the RFQ (Origin "Lost demand", status RFQ) | to capture |
-| S6.11 | Odoo › the RFQ confirmed (Purchase Order) and its receipt validated (Done) (Task 6.4a) | order status, the Receipt smart button, the receipt with the received quantity | to capture |
-| S6.12 | Terminal: the scenario's final timings, and the shop search page showing the product in stock again (Task 6.4a) | the nine stages with times, "Loop closed in …"; the product on the first result page, its page with "Add to cart" | to capture |
+| S6.9 | Terminal: `uv run shop scenario full-loop` (human mode) waiting at "YOUR TURN" (Task 6.4a) | the chosen product, the shoppers and events stages, "sold out … not in the first 3 pages any more", the job's run and proposal, the instruction to approve | taken 2026-12-16 (manual test of Task 6.4a, run scenario-full-loop-20261216T193803Z) |
+| S6.10 | Odoo › Purchase › Lost demand › Restock proposals, the scenario's proposal selected, then the draft RFQ it made (Task 6.4a) | product, vendor, suggested quantity; after Approve the RFQ (Origin "Lost demand", status RFQ) | taken 2026-12-16 (manual test of Task 6.4a, run scenario-full-loop-20261216T193803Z) |
+| S6.11 | Odoo › the RFQ confirmed (Purchase Order) and its receipt validated (Done) (Task 6.4a) | order status, the Receipt smart button, the receipt with the received quantity | taken 2026-12-16 (manual test of Task 6.4a, run scenario-full-loop-20261216T193803Z) |
+| S6.12 | Terminal: the scenario's final timings, and the shop search page showing the product in stock again (Task 6.4a) | the nine stages with times, "Loop closed in …"; the product on the first result page, its page with "Add to cart" | taken 2026-12-16 (manual test of Task 6.4a, run scenario-full-loop-20261216T193803Z) |
 
 ## Screenshots to capture — M5
 

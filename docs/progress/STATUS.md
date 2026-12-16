@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) implemented, PR open, waiting for the supervisor's manual test
+Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) manual test passed, PR #69 open, waiting for the supervisor's "merge"
 
 ## Current position
 - Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
@@ -12,7 +12,7 @@ Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) implemente
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - Current task: **6.4a — Full-loop scenario** (M6, FR8–FR9; split of Task 6.4 accepted 2026-12-16: 6.4a the
   scenario command, 6.4b the regression gate, M6 note, release and tag `m6-loop`; plan "go" 2026-12-16):
-  implemented, PR open, waiting for the supervisor's manual test (human steps). Branch `feat/full-loop-scenario`;
+  implemented, manual test passed, PR #69 open, waiting for the supervisor's "merge". Branch `feat/full-loop-scenario`;
   module unchanged (19.0.0.12.0); no dependency, index, schema or `.env` change. `uv run shop scenario full-loop
   [--auto] [--shoppers 6] [--wait 1800] [--seed]` (`tools/shoptools/scenario.py`,
   `tools/shoptools/odoo_scripts/run_lost_demand_job.py`): choose a product (published, storable, one variant,
@@ -35,8 +35,14 @@ Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) implemente
   design (`...T192610Z` 20.6 s; reference `scenario-full-loop-20261216T193209Z` on 2e7007d, **17.9 s**, buyer steps 0.7 s; "-dirty" only
   from the untracked poster folder, see Open issues). Records left on `shop` by the passed runs: runs 15, 16,
   18, proposals 7–9 (ordered), purchase orders P00003–P00005 confirmed, receipts WH/IN/00001–00003 done
-  (products 10480, 10481, 10482). Not run: `shop test module` (module unchanged), doctor, the human mode
-  against the real stack (the supervisor's manual test).
+  (products 10480, 10481, 10482). Not run: `shop test module` (module unchanged), doctor.
+  **Manual test (supervisor, human mode, 2026-12-16): passed.** Run `scenario-full-loop-20261216T193803Z` (git 564a7f9, "-dirty" from the
+  poster folder only): product 10483 (stock 5, position 1), 6 shoppers, sold out → beyond page 3, run 19
+  proposal 10 (1 unit, Synthetic Vendor 04; 0 add-to-cart, so the heuristic's minimum of 1) → approved
+  (P00006), confirmed, receipt WH/IN/00004 validated → stock 1, position 1 again, page sells it. **Loop closed
+  in 371.91 s: buyer 353.65 s, the rest 18.26 s**; table `results/summary/scenario-full-loop.md` (now this
+  run). Screenshots S6.9–S6.12 taken. The supervisor approved the three other open proposals with it (from
+  the Task 6.3 manual test), so draft RFQs P00007–P00009 also exist on `shop` (not confirmed).
 - Task 6.3b — Basic "customers asked for" entries (M6, basic FR10): **merged** 2026-12-16 (PR #68, squash commit
   736cf4d on `develop`); manual test passed in the browser pane; `odoo` runs from the main folder again. Branch
   `feat/asked-for-basic`, module
@@ -1124,11 +1130,9 @@ Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) implemente
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.4a: supervisor's manual test, human mode: `uv run shop scenario full-loop` (no `--auto`), then in
-  Odoo as admin: approve the proposal it names (Purchase › Lost demand › Restock proposals), confirm the RFQ,
-  validate its receipt; the command waits for each step and prints the timings. Screenshots S6.9–S6.12
-  (`docs/report/kit/figures.md`). Then "merge", then Task 6.4b (post its plan: regression gate items 1–7, 9,
-  10; M6 note; release; tag `m6-loop`).
+- Task 6.4a: supervisor's "merge" of PR #69 after CI (manual test passed 2026-12-16). Then Task 6.4b (post its
+  plan: regression gate items 1–7, 9, 10; M6 note; release; tag `m6-loop`). Run the scenario from the
+  repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
 - M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
