@@ -1,15 +1,18 @@
 # STATUS
 
-Updated: 2026-12-16 by agent session 16 — 4-worker stall fixed and merged (PR #56, b7bc541); **Task 5.4: M5 regression gate passed**, milestone note and changelog written, PR open, waiting for the supervisor's review before the release
+Updated: 2026-12-16 by agent session 16 — **M5 released**: Task 5.4 PR #57 (e732b8b), release PR #58 merge commit aea610b on `main`, annotated tag `m5-shoppers`; next: M6, planned only when asked
 
 ## Current position
-- Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
+- Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
+  `develop` → `main` merge commit aea610b; annotated tag `m5-shoppers` (tag object 19ebb38 → aea610b, checked on
+  GitHub 2026-12-16). M4 released 2026-12-04: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
   `develop` → `main` merge commit a6065df; annotated tag `m4-events` (tag object 3506e73 → a6065df, checked on
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **5.4 — Milestone note and promotion** (M5) — state: **gate passed, PR open, waiting for the
-  supervisor's review**. Branch `docs/m5-checkpoint`. Regression gate 2026-12-16 (items 1–6, 9, 10) on an isolated
+- Current task: none; **next: M6 (lost-demand loop)**, planned only when the supervisor asks.
+- Task 5.4 — Milestone note and promotion: **done** 2026-12-16 (PR #57, e732b8b; release PR #58, aea610b; tag
+  `m5-shoppers`). Branch `docs/m5-checkpoint`. Regression gate 2026-12-16 (items 1–6, 9, 10) on an isolated
   stack at develop b7bc541: **all pass** (clean start 204 s, module tests 131 of 131, restore 71 s, import and verify,
   search and fallback, product and event freshness p95 about 1 s, dashboards, Locust smoke 0 errors, NDCG `es_tuned`
   0.5321 vs 0.5320); details in `docs/report/notes/M5.md`. Two gate-script mistakes (verify without `--limit`,
@@ -956,9 +959,7 @@ Updated: 2026-12-16 by agent session 16 — 4-worker stall fixed and merged (PR 
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Supervisor: review the Task 5.4 PR** (M5 note `docs/report/notes/M5.md`, CHANGELOG, gate table). Then say
-  "merge": the agent squash-merges it, opens the release PR `develop` → `main` (merge commit) and, after your
-  "merge" of that one, creates the annotated tag `m5-shoppers`.
+- M5 released 2026-12-16 (tag `m5-shoppers` → aea610b). Next: plan M6 Task 6.1 when the supervisor asks.
 - Screenshots S5.1–S5.4 (`docs/report/kit/figures.md`), any time.
 - PR #56 merged 2026-12-16 (b7bc541); Task 5.3 merged (PR #55, 019334e). The 12 paid but `draft` orders of the first
   reproduction were confirmed by Odoo's payment cron (54 of 54 `sale`).
