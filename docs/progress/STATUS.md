@@ -20,7 +20,7 @@ Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.1b merged (PR #62, c1
   the system parameter `website_sale_lost_demand.lost_demand_job_lock` (data); a second run writes nothing. Views
   and menus: Purchase › Lost demand (Signals for buyers and shop managers; Runs for shop managers), Website ›
   Reporting › Lost demand (shop managers). Read-only for every group; administrators may delete. **Changes from the
-  plan** (to confirm): no intermediate commit (one transaction per run: a commit would release the lock, and a crash
+  plan** (accepted by the supervisor 2026-12-16): no intermediate commit (one transaction per run: a commit would release the lock, and a crash
   leaves nothing half written), so `running` is never seen from outside; a signal not detected but not yet resolved
   keeps the values of its last detection with "In the latest run" off (not value 0, which would read as "no
   demand"); buyers may also read runs (the signal form links to them); the lock is a system parameter row, not a new
