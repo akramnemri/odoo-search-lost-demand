@@ -64,7 +64,7 @@ ignore them, or reopen a handled one.
                             <field name="detected"/>
                         </group>
                         <group string="Follow-up">
-                            <field name="action_taken" invisible="state == 'new' and not action_taken"/>
+                            <field name="action_taken" invisible="not action_taken"/>
                             <field name="note" invisible="not note"/>
                             <field name="decided_by"/>
                             <field name="decided_on"/>

@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 — **M6**: Task 6.3b (basic "customers asked for") implemented, PR open, waiting for the supervisor's manual test and "merge"
+Updated: 2026-12-16 — **M6**: Task 6.3b (basic "customers asked for") implemented, manual test passed, PR open, waiting for the supervisor's "merge"
 
 ## Current position
 - Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
@@ -11,7 +11,8 @@ Updated: 2026-12-16 — **M6**: Task 6.3b (basic "customers asked for") implemen
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - Current task: **6.3b — Basic "customers asked for" entries** (M6, basic FR10; plan accepted 2026-12-16 "go"):
-  implemented, PR open, waiting for the supervisor's manual test and "merge". Branch `feat/asked-for-basic`, module
+  implemented, manual test passed in the browser pane, PR open, waiting for the supervisor's "merge". Branch
+  `feat/asked-for-basic`, module
   19.0.0.12.0, no new dependency. `lost_demand.asked_for` (`new → handled | ignored`, `handled → new`), wizard
   `lost_demand.asked_for.handle`; menu Purchase › Lost demand › Customers asked for. Last in each run
   (`lost_demand.asked_for._upsert`): one `query` entry per query with a zero-result or unsatisfied signal (counts
@@ -28,6 +29,15 @@ Updated: 2026-12-16 — **M6**: Task 6.3b (basic "customers asked for") implemen
   from the worktree (`../worktrees/asked-for`) to mount its `addons`: start it again from the main folder after
   the merge. Not run: `shop test module --es`, `shop test events` (no Elasticsearch code changed; the CI runs
   `--es`), doctor.
+  **Manual test (agent, browser pane, supervisor signed in as admin, 2026-12-16):** "Run now" → run 12: 27
+  signals, 0 proposals, 0 without vendor, "Asked for: new" 20 (21 query signals, one query with both kinds
+  merged); the list shows 20 new query entries (count, shoppers, trend, last seen; grouped by status, folded by
+  Odoo's default); "zqvortle" → Ignore → Ignored, no button left; "theottle cable" → Mark handled, "Other"
+  without a note refused (field required), with a note → Handled, "Reopen" offered; a further "Run now" (run
+  14) → 0 new, 0 back, the handled entry stays handled. Database: 18 new, 1 handled, 1 ignored. Found and fixed:
+  an empty "Action taken" label on ignored entries (form only; module upgraded again, `shop test module` 151
+  passed). Not shown in the browser: a vendor-less product entry (none on `shop`: all 6 out-of-stock products
+  have a vendor; covered by module tests) and a handled entry coming back (needs a later window; module test).
 - Follow-up of Task 6.3 — **crons of the throwaway test database** (2026-12-16, side session): **merged**
   2026-12-16 (PR #66, squash commit d63b389 on `develop`; CI green, all 6 checks). Branch `fix/cron-test-db`
   (deleted). Other machines: `docker compose build odoo`, then `docker compose up -d odoo`, once. Cause: Odoo 19's cron threads run the
@@ -1087,8 +1097,8 @@ Updated: 2026-12-16 — **M6**: Task 6.3b (basic "customers asked for") implemen
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.3b: supervisor's manual test (as a buyer: Run now, then Purchase › Lost demand › Customers asked for;
-  mark one handled, ignore one) and "merge" after CI. Then Task 6.4 (post its plan).
+- Task 6.3b: supervisor's "merge" after CI; then start `odoo` again from the main folder (it mounts the
+  worktree's `addons` now). Then Task 6.4 (post its plan).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
 - M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
