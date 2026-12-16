@@ -28,8 +28,10 @@ Task 6.2: lost-demand runs and signals stored in Odoo by an hourly job (and "Run
 Purchase > Lost demand for buyers and shop managers.
 Task 6.3: restock proposals for out-of-stock demand; the buyer approves (draft RFQ per vendor, never
 confirmed automatically) or dismisses with a reason.
+Task 6.3b: basic "customers asked for" entries (queries that found nothing useful, out-of-stock products
+without a vendor); the buyer marks them handled or ignores them.
 """,
-    "version": "19.0.0.11.0",
+    "version": "19.0.0.12.0",
     "category": "Website/Website",
     "author": "Lost Demand Project",
     "license": "LGPL-3",
@@ -45,6 +47,7 @@ confirmed automatically) or dismisses with a reason.
         "views/synonym_views.xml",
         "views/lost_demand_views.xml",
         "views/lost_demand_proposal_views.xml",
+        "views/lost_demand_asked_for_views.xml",
         "views/res_config_settings_views.xml",
         "views/product_template_views.xml",
         "views/website_templates.xml",

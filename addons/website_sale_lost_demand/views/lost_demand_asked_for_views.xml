@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Basic "customers asked for" entries (Task 6.3b; the full FR10 list is Task 9.3): Purchase > Lost demand >
+Customers asked for. Queries that found nothing useful and out-of-stock products without a vendor, made by the
+lost-demand job (models/lost_demand_asked_for.py), never by hand. Buyers mark them handled (saying what was done),
+ignore them, or reopen a handled one.
+-->
+<odoo>
+    <record id="lost_demand_asked_for_view_list" model="ir.ui.view">
+        <field name="name">lost_demand.asked_for.list</field>
+        <field name="model">lost_demand.asked_for</field>
+        <field name="arch" type="xml">
+            <list string="Customers asked for" create="0" delete="0"
+                  decoration-muted="state == 'ignored' or not detected">
+                <header>
+                    <button name="action_open_handle" type="object" string="Mark handled" class="btn-primary"
+                            groups="purchase.group_purchase_user"/>
+                    <button name="action_ignore" type="object" string="Ignore"
+                            groups="purchase.group_purchase_user"/>
+                </header>
+                <field name="label"/>
+                <field name="kind"/>
+                <field name="value"/>
+                <field name="sessions" optional="show"/>
+                <field name="trend" widget="badge" optional="show"
+                       decoration-danger="trend == 'up'" decoration-success="trend == 'down'"/>
+                <field name="last_seen" optional="show"/>
+                <field name="detected" optional="hide"/>
+                <field name="action_taken" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'new'" decoration-success="state == 'handled'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="lost_demand_asked_for_view_form" model="ir.ui.view">
+        <field name="name">lost_demand.asked_for.form</field>
+        <field name="model">lost_demand.asked_for</field>
+        <field name="arch" type="xml">
+            <form string="Customers asked for" create="0" delete="0">
+                <header>
+                    <button name="action_open_handle" type="object" string="Mark handled" class="btn-primary"
+                            invisible="state != 'new'" groups="purchase.group_purchase_user"/>
+                    <button name="action_ignore" type="object" string="Ignore"
+                            invisible="state != 'new'" groups="purchase.group_purchase_user"/>
+                    <button name="action_reopen" type="object" string="Reopen"
+                            invisible="state != 'handled'" groups="purchase.group_purchase_user"/>
+                    <field name="state" widget="statusbar" statusbar_visible="new,handled"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="label"/></h1>
+                    </div>
+                    <group>
+                        <group string="Demand">
+                            <field name="kind"/>
+                            <field name="product_tmpl_id" invisible="kind != 'product'"/>
+                            <field name="value"/>
+                            <field name="previous_value"/>
+                            <field name="trend"/>
+                            <field name="sessions"/>
+                            <field name="first_seen"/>
+                            <field name="last_seen"/>
+                            <field name="detected"/>
+                        </group>
+                        <group string="Follow-up">
+                            <field name="action_taken" invisible="not action_taken"/>
+                            <field name="note" invisible="not note"/>
+                            <field name="decided_by"/>
+                            <field name="decided_on"/>
+                            <field name="reopened_count"/>
+                            <field name="first_run_id"/>
+                            <field name="last_run_id"/>
+                        </group>
+                    </group>
+                    <field name="signal_ids" readonly="1">
+                        <list>
+                            <field name="kind"/>
+                            <field name="label"/>
+                            <field name="value"/>
+                            <field name="state"/>
+                        </list>
+                    </field>
+                    <div class="text-muted">
+                        <p>
+                            What shoppers asked for and the shop could not give them: a search that found nothing or
+                            nothing they wanted, or an out-of-stock product without a vendor to reorder from. Mark it
+                            handled once you have added a synonym, published, restocked or created a product. If the
+                            demand comes back after that, the lost-demand job sets it back to new.
+                        </p>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="lost_demand_asked_for_view_search" model="ir.ui.view">
+        <field name="name">lost_demand.asked_for.search</field>
+        <field name="model">lost_demand.asked_for</field>
+        <field name="arch" type="xml">
+            <search string="Customers asked for">
+                <field name="key" string="Query or product ID"/>
+                <field name="product_tmpl_id"/>
+                <filter name="new" string="New" domain="[('state', '=', 'new')]"/>
+                <filter name="handled" string="Handled" domain="[('state', '=', 'handled')]"/>
+                <filter name="ignored" string="Ignored" domain="[('state', '=', 'ignored')]"/>
+                <separator/>
+                <filter name="queries" string="Search queries" domain="[('kind', '=', 'query')]"/>
+                <filter name="products" string="Products without vendor" domain="[('kind', '=', 'product')]"/>
+                <separator/>
+                <filter name="detected" string="In the latest run" domain="[('detected', '=', True)]"/>
+                <group>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_kind" string="Kind" context="{'group_by': 'kind'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_lost_demand_asked_for" model="ir.actions.act_window">
+        <field name="name">Customers asked for</field>
+        <field name="res_model">lost_demand.asked_for</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_group_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing customers asked for is missing</p>
+            <p>The lost-demand job lists searches that found nothing useful and out-of-stock products without a
+                vendor.</p>
+        </field>
+    </record>
+
+    <record id="lost_demand_asked_for_handle_view_form" model="ir.ui.view">
+        <field name="name">lost_demand.asked_for.handle.form</field>
+        <field name="model">lost_demand.asked_for.handle</field>
+        <field name="arch" type="xml">
+            <form string="Mark handled">
+                <group>
+                    <field name="entry_ids" widget="many2many_tags" readonly="1"/>
+                    <field name="action_taken"/>
+                    <field name="note" required="action_taken == 'other'"/>
+                </group>
+                <footer>
+                    <button name="action_handle" type="object" string="Mark handled" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <menuitem id="menu_lost_demand_asked_for_purchase"
+              name="Customers asked for"
+              parent="menu_lost_demand_purchase"
+              action="action_lost_demand_asked_for"
+              sequence="7"/>
+</odoo>

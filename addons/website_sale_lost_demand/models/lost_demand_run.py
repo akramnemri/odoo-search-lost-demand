@@ -4,7 +4,9 @@
 The job asks `lost_demand.detector._detect()` (Task 6.1b) for the signals of the window ending now, then
 upserts them in the same transaction: one record per kind + key, so running the same window again rewrites
 the same values (idempotent). Then it proposes restocking for out-of-stock products without an open proposal
-(Task 6.3, models/lost_demand_proposal.py): a second run makes no second proposal.
+(Task 6.3, models/lost_demand_proposal.py): a second run makes no second proposal. Last, the queries that
+found nothing useful and the out-of-stock products without a vendor become "customers asked for" entries
+(Task 6.3b, models/lost_demand_asked_for.py).
 A run is `running -> done | failed` (docs/ai/02_CODING_STANDARDS.md §14).
 
 Run lock: one job at a time, the scheduled one or "Run now". The job takes a row lock on its own system
@@ -68,7 +70,13 @@ class LostDemandRun(models.Model):
     no_vendor_count = fields.Integer(
         string="Out of stock, no vendor",
         readonly=True,
-        help="Out-of-stock products without a vendor: no proposal.",
+        help='Out-of-stock products without a vendor: no proposal, a "customers asked for" entry instead.',
+    )
+    asked_for_count = fields.Integer(string="Asked for: new", readonly=True)
+    asked_for_reopened_count = fields.Integer(
+        string="Asked for: back",
+        readonly=True,
+        help="Handled entries detected again by this run (the demand came back): new again.",
     )
     error = fields.Text(readonly=True)
 
@@ -128,6 +136,7 @@ class LostDemandRun(models.Model):
             return run
         counts = self.env["lost_demand.signal"]._upsert(run, detection)
         proposed = self.env["lost_demand.proposal"]._propose(run, detection)
+        asked = self.env["lost_demand.asked_for"]._upsert(run, detection, proposed["no_vendor"])
         window = detection["window"]
         run.write(
             {
@@ -141,7 +150,9 @@ class LostDemandRun(models.Model):
                 "reactivated_count": counts["reactivated"],
                 "resolved_count": counts["resolved"],
                 "proposal_count": proposed["proposals"],
-                "no_vendor_count": proposed["no_vendor"],
+                "no_vendor_count": len(proposed["no_vendor"]),
+                "asked_for_count": asked["created"],
+                "asked_for_reopened_count": asked["reopened"],
                 "duration": time.monotonic() - started,
             }
         )

@@ -2,7 +2,7 @@
 
 The lost-demand job (models/lost_demand_run.py) makes one draft per out-of-stock signal of its run, unless the
 product already has an open proposal (see `is_open`) or one dismissed within the run's window; products
-without a vendor get none (counted on the run; the "customers asked for" entry comes with Task 6.3b). The
+without a vendor get none (counted on the run; they become "customers asked for" entries, Task 6.3b). The
 suggested quantity is the rule of services/restock.py (04 §8.3).
 
 States (docs/ai/02_CODING_STANDARDS.md §14): `draft -> approved -> ordered`, `draft -> dismissed`.
@@ -124,7 +124,8 @@ class LostDemandProposal(models.Model):
     @api.model
     def _propose(self, run, detection):
         """Draft proposals for the out-of-stock signals of `detection` (lost_demand.detector._detect), stored
-        by `run`. Returns {"proposals": made, "no_vendor": products skipped for want of a vendor}."""
+        by `run`. Returns {"proposals": made, "no_vendor": IDs of the product templates skipped for want of a
+        vendor}."""
         window_days = detection["settings"]["window_days"]
         keys = [
             s["key"]
@@ -158,14 +159,14 @@ class LostDemandProposal(models.Model):
             for s in detection["signals"]
             if s["kind"] == "out_of_stock_demand" and s["key"].isdigit()
         }
-        values, no_vendor = [], 0
+        values, no_vendor = [], []
         for template in templates:
             if template.id in busy:
                 continue
             product = template.product_variant_id
             seller = product._select_seller(quantity=None)
             if not seller:
-                no_vendor += 1
+                no_vendor.append(template.id)
                 continue
             suggested = restock.suggested_quantity(adds.get(template.id, 0.0), window_days, seller.min_qty)
             values.append(

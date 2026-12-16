@@ -370,6 +370,16 @@ attempts, suggested quantity of `services/restock.py`, quantity editable while t
 run and the RFQ line) and the wizard `lost_demand.proposal.dismiss` (reason, note). The job makes one draft per
 out-of-stock signal unless the product has an open proposal or one dismissed within the run's window.
 
+## Task 6.3b — basic "customers asked for" entries (FR10, basic)
+
+Module 19.0.0.12.0 (new model, wizard, views and menu; no new dependency; upgrade with `-u`). No Odoo method or
+view inherited. New models: `lost_demand.asked_for` (`new → handled | ignored`, `handled → new`; kind `query` or
+`product`, key, counts summed over the query's zero-result and unsatisfied signals, most distinct shoppers,
+trend by the detection's own rule `services/lost_demand.py` `trend`, links to the signals and runs, action taken)
+and the wizard `lost_demand.asked_for.handle` (what was done, note). The job (`_run_job`) calls
+`lost_demand.asked_for._upsert` after the proposals; `_propose` now returns the vendor-less product IDs. A handled
+entry is reopened only by a run whose window starts after the handling (as for dismissed proposals).
+
 ## Wake-up fix (between Task 4.6 and 4.7)
 
 No override. Calls and behaviour relied on, read in Odoo 19.0:

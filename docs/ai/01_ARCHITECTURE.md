@@ -420,6 +420,13 @@ cancelled closes it) or one dismissed within the run's window (supervisor, 2026-
 "Approve" puts the selected proposals on a draft RFQ per vendor (Origin "Lost demand"; only RFQs this module made are
 extended); `ordered` follows the buyer's confirmation of the RFQ. "Dismiss" asks for a reason.
 
+As built (Task 6.3b, `models/lost_demand_asked_for.py`; basic version, the full FR10 list is Task 9.3): last in
+each run, the queries with a zero-result or unsatisfied signal (one entry per query) and the out-of-stock products
+without a vendor become `lost_demand.asked_for` entries (Purchase › Lost demand › Customers asked for), keyed by
+kind + key, idempotent. Buyers mark them handled (what was done: synonym, published, restocked, product created,
+other with a note), ignore them (final in this version) or reopen a handled one; a run whose window starts after
+the handling and detects the entry again sets it back to new. No candidate products yet (Task 9.3).
+
 **Actions.**
 
 - Out-of-stock demand for a product with a vendor → `lost_demand.proposal` with a suggested quantity from a documented
