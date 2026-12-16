@@ -427,6 +427,14 @@ kind + key, idempotent. Buyers mark them handled (what was done: synonym, publis
 other with a note), ignore them (final in this version) or reopen a handled one; a run whose window starts after
 the handling and detects the entry again sets it back to new. No candidate products yet (Task 9.3).
 
+As built (Task 6.4a, `tools/shoptools/scenario.py`): `uv run shop scenario full-loop [--auto]` runs the loop on
+the real stack and times each stage: scripted virtual shoppers search for a product and click it while it is in
+stock, it sells out, the job runs (through `odoo shell`), the buyer approves, confirms and receives (or the
+command does it over JSON-2 with `--auto`), and a search shows the product in stock again. Demand comes before
+the stock-out (supervisor, 2026-12-16): sold out, a product comes after every in-stock hit of the 1,000 best
+(§7, tiered rule), so shoppers practically cannot find it by search; out-of-stock demand is therefore demand
+recorded while the product was still findable, or reaching its page another way.
+
 **Actions.**
 
 - Out-of-stock demand for a product with a vendor → `lost_demand.proposal` with a suggested quantity from a documented
