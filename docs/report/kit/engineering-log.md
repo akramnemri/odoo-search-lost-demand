@@ -270,3 +270,11 @@ Found while building and testing:
 |---|---|---|---|
 | The gate's first verify of the 500-product import exited 1 | the script ran `shop import verify` without `--limit 500`, so the products not yet imported counted as mismatches (the command says so) | re-run with `--limit 500`: 10 of 10; the full verify passed in the gate | a gate script must repeat the documented commands exactly; the tool's own message pointed at it |
 | The gate's search checks showed HTTP 200 but no engine, and "back on Elasticsearch" ran to its 300 s limit | the `X-Lost-Demand-Engine-Used` header is sent only to requests with the load-test key (by design, `shop_search.py`); the script sent none | repeated with the key: 4 of 4 `es_tuned_stock`, fallback while stopped, back on Elasticsearch 46 s after the restart | a check that never sees its signal should fail loudly, not wait out its timeout |
+
+## M6 — Task 6.1a (search ID on add-to-cart events)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The unsatisfied-query signal counts a search as answered by "a click or an add-to-cart with the same `search.id`", but add-to-cart events had no `search.id` (schema `04` §7) | the add is a JSON-RPC call from the product page (`/shop/cart/add`), which never sees the result link's `sid` | the click stores `[template ID, search ID]` in the shopper's Odoo session (server side, at most 20 products); the add route reads it back. No mapping change: `search.id` was already in the event template and the pipeline does not tie it to an event type | check that every field a rule needs is really captured before building the rule; found while planning Task 6.1 |
+| A dictionary keyed by product ID would come back with string keys | Odoo stores session values as JSON (`odoo/http.py`, `Session.__setitem__`) | a list of `[int, str]` pairs, validated on read (anything malformed is ignored) | values that cross a serialisation boundary come back in the boundary's types |
+

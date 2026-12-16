@@ -255,7 +255,7 @@ converted (`coerce: false`). Fields required for one event type only are checked
 | `traffic` | keyword | yes | `human`, `virtual`, `eval`, `probe`, `replay` |
 | `labels.run_id` | keyword | no | Locust / evaluation / replay run ID |
 | `session.id` | keyword | yes | HMAC of the Odoo session (shop); hash of `user_session` (REES46) |
-| `search.id` | keyword | search, click | UUID linking clicks to searches |
+| `search.id` | keyword | search, click; `add_to_cart` when the product was reached from a search (Task 6.1a) | UUID linking clicks and adds to searches. An add from `/shop/cart/add` carries the search of the last click on that product's page, remembered in the shopper's Odoo session (at most 20 products); other cart routes, removals and purchases carry none |
 | `search.query` | text + `keyword` subfield (`ignore_above: 200`) | search | Masked and capped |
 | `search.query_normalized` | keyword | search | See §8.1 |
 | `search.result_count` | integer | search | Number of results **shown to the shopper** (after Odoo re-filtering) |

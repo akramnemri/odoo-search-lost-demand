@@ -292,6 +292,22 @@ group `base.group_system`): a module upgrade only adds three columns. New method
 `_lost_demand_sells_product()`. `lost_demand.product.index._event_product_facts()` gives the same product facts to
 click, cart and purchase events (services/events.py `product_facts`).
 
+## Task 6.1a — search ID on add-to-cart events (FR6, for FR8)
+
+Module version unchanged (controllers only: no model, view or data change). The unsatisfied-query signal (`04` §8.2)
+needs to know whether a search was followed by a click **or an add-to-cart**; an add-to-cart request carries no
+search parameter, so the click remembers it. Read in Odoo 19.0 before using:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `odoo/http.py:1137`, `Session` (`__setitem__` l.1154; saved in `Request._save_session`, l.2160) | a per-visitor dictionary kept server side; every value goes through `json.loads(json.dumps(...))` and marks the session dirty; a dirty session is saved with the response | on a `click` (product page with valid `sid`/`pos`, our `WebsiteSale.product()` override from Task 4.3), the key `lost_demand_clicked_searches` gets `[template ID, search ID]` pairs, one per product, newest last, at most 20 (`services/events.py` `remember_clicked_search`) |
+| `website_sale/controllers/cart.py:75`, `Cart.add_to_cart()` (already wrapped in Task 4.4) | adds the product (and linked products) to the cart | each `add_to_cart` event of this route reads the pair of its product (`clicked_search`) and sends `search.id`; `quick_add` goes through it; `update_cart`, `clear_cart` and reorder carry no search ID |
+| `website_sale/controllers/main.py:808`, `WebsiteSale._prepare_product_values()` | puts the `product.template` in the page values (`'product': product`, l.864) | read only: the remembered ID is the template's, as in the events |
+
+A malformed session value is ignored, never raised; a failure to remember only costs the next add its search ID
+(the click event is already logged). Whether the add came within 120 s of the search is decided by the detection
+job from the timestamps, not here.
+
 ## Wake-up fix (between Task 4.6 and 4.7)
 
 No override. Calls and behaviour relied on, read in Odoo 19.0:
