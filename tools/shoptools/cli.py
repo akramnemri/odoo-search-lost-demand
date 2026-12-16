@@ -24,6 +24,7 @@ from shoptools import (
     pg_watch,
     probe,
     probe_events,
+    scenario,
     shoppers_run,
     snapshot,
     stack,
@@ -548,6 +549,45 @@ def _run_shoppers(namespace: argparse.Namespace) -> int:
     return shoppers_run.run_shoppers(repo_root, namespace.profile)
 
 
+def _add_scenario_arguments(parser: argparse.ArgumentParser) -> None:
+    scenarios = parser.add_subparsers(dest="scenario_name", metavar="<scenario>", required=True)
+    full_loop = scenarios.add_parser(
+        "full-loop",
+        help="virtual shoppers click a product -> it sells out -> job -> proposal -> approve -> confirm -> "
+        "receipt -> in stock again, timed; leaves its records in Odoo",
+    )
+    full_loop.add_argument(
+        "--auto",
+        action="store_true",
+        help="approve, confirm and receive over JSON-2 instead of waiting for the buyer in Odoo",
+    )
+    full_loop.add_argument(
+        "--shoppers",
+        type=int,
+        default=scenario.DEFAULT_SHOPPERS,
+        help=f"virtual shoppers, one click each (default: {scenario.DEFAULT_SHOPPERS})",
+    )
+    full_loop.add_argument(
+        "--wait",
+        type=float,
+        default=scenario.DEFAULT_WAIT_SECONDS,
+        help=f"seconds to wait for each buyer step (default: {scenario.DEFAULT_WAIT_SECONDS:g})",
+    )
+    full_loop.add_argument("--seed", type=int, default=scenario.SEED, help="seed of the product draw")
+
+
+def _run_scenario(namespace: argparse.Namespace) -> int:
+    repo_root = _repo_root("scenario")
+    if repo_root is None:
+        return 1
+    if namespace.shoppers < 1 or namespace.wait <= 0:
+        print("shop scenario full-loop: --shoppers must be at least 1 and --wait above 0", file=sys.stderr)
+        return 1
+    return scenario.run_full_loop(
+        repo_root, namespace.auto, namespace.shoppers, namespace.wait, namespace.seed
+    )
+
+
 # command -> (function adding its arguments, function running it)
 IMPLEMENTED_COMMANDS: dict[
     str, tuple[Callable[[argparse.ArgumentParser], None], Callable[[argparse.Namespace], int]]
@@ -571,6 +611,7 @@ IMPLEMENTED_COMMANDS: dict[
     "events": (_add_events_arguments, _run_events),
     "kibana": (_add_kibana_arguments, _run_kibana),
     "shoppers": (_add_shoppers_arguments, _run_shoppers),
+    "scenario": (_add_scenario_arguments, _run_scenario),
 }
 
 
