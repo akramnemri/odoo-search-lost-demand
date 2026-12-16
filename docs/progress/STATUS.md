@@ -10,8 +10,9 @@ Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.2 merged (PR #64, c56
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Follow-up of Task 6.3 — **crons of the throwaway test database** (2026-12-16, side session): implemented, PR open,
-  waiting for the supervisor's review and "merge". Branch `fix/cron-test-db`. Cause: Odoo 19's cron threads run the
+- Follow-up of Task 6.3 — **crons of the throwaway test database** (2026-12-16, side session): **merged**
+  2026-12-16 (PR #66, squash commit d63b389 on `develop`; CI green, all 6 checks). Branch `fix/cron-test-db`
+  (deleted). Other machines: `docker compose build odoo`, then `docker compose up -d odoo`, once. Cause: Odoo 19's cron threads run the
   jobs of `config['db_name'] or list_dbs(True)` (`odoo/service/server.py:99-100`), and `dbfilter` does not apply
   to them, so the development server ran every cron of `shop_test` during the module tests. The real product
   index, synonyms and event stream were never written from `shop_test` (`serves_the_shop`). Fix:
