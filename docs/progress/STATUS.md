@@ -1,17 +1,20 @@
 # STATUS
 
-Updated: 2026-12-16 — **M6**: Task 6.4b regression gate run (items 2–3, 5–7, 9, 10 pass; 2 points not clean), M6 note
-written; docs PR to `develop` open; then the release PR `develop` → `main` and tag `m6-loop"
+Updated: 2026-12-17 — **M6 released** (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-loop`);
+next: M7, Task 7.1 plan
 
 ## Current position
-- Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
+- Milestone: **M6 released 2026-12-17**: docs PR #70 squash commit e058dbc on `develop`; release PR #71
+  `develop` → `main` merge commit 2525012; annotated tag `m6-loop` (tag object f6166db → 2525012, checked on
+  GitHub 2026-12-17). M5 released 2026-12-16: docs PR #57 squash commit e732b8b on `develop`; release PR #58
   `develop` → `main` merge commit aea610b; annotated tag `m5-shoppers` (tag object 19ebb38 → aea610b, checked on
   GitHub 2026-12-16). M4 released 2026-12-04: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
   `develop` → `main` merge commit a6065df; annotated tag `m4-events` (tag object 3506e73 → a6065df, checked on
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **6.4b — Regression gate, M6 note, release, tag `m6-loop`** (M6; plan "go" 2026-12-16, defaults
+- Task 6.4b — Regression gate, M6 note, release, tag `m6-loop`: **done** 2026-12-17 (docs PR #70, e058dbc; release
+  PR #71, 2525012; tag `m6-loop`) (M6; plan "go" 2026-12-16, defaults
   accepted: item 7 by `shop scenario full-loop --auto`, gate and docs in one PR, item 8 not run (M7)). Branch
   `docs/m6-release`. Regression gate 2026-12-16 (items 1–7, 9, 10) on an isolated stack at develop 65210b6
   (worktree `../worktrees/m6-gate`, Compose project `odoo-search-lost-demand-regress`, empty volumes; real stack
@@ -1140,7 +1143,6 @@ written; docs PR to `develop` open; then the release PR `develop` → `main` and
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
-- M6 release: merge of the docs PR, then of the release PR `develop` → `main`; OK to push tag `m6-loop`
 - Decide: detection thresholds from the dev data (hidden-dev) in ADR-010, planned "at M6" by `01` open question 4,
   not done in M6 (the defaults of `04` §8.2 are in use)
 - Decide whether to amend the evaluation protocol (v1.3, like PR #52 for v1.2) with the page-1 rule of the
@@ -1156,13 +1158,13 @@ written; docs PR to `develop` open; then the release PR `develop` → `main` and
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.4b: supervisor reviews the docs PR (`docs/m6-release`, gate results and M6 note) and merges it after CI;
-  then the agent opens the release PR `develop` → `main` (merge commit, by the supervisor) and creates the annotated
-  tag `m6-loop` on the merge commit (pushed on the supervisor's OK). Run the scenario from the repository folder
-  `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
+- M7 — REES46 replay (FR12): post the plan of Task 7.1 (acquisition, [HUMAN]: Kaggle account, dataset terms, API
+  token; `uv run shop data fetch rees46` with a disk check and a size/time estimate before "go"). Free disk on C: is
+  26 GB (2026-12-17): check the dataset's size against it first. Good moment for a fresh session.
+- Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
-- M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
+- M6 released 2026-12-17 (tag `m6-loop` → 2525012); M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
 - Screenshots S5.1–S5.4 (`docs/report/kit/figures.md`), any time.
 - PR #56 merged 2026-12-16 (b7bc541); Task 5.3 merged (PR #55, 019334e). The 12 paid but `draft` orders of the first
   reproduction were confirmed by Odoo's payment cron (54 of 54 `sale`).
