@@ -1,6 +1,7 @@
 # STATUS
 
-Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) manual test passed, PR #69 open, waiting for the supervisor's "merge"
+Updated: 2026-12-16 — **M6**: Task 6.4b regression gate run (items 2–3, 5–7, 9, 10 pass; 2 points not clean), M6 note
+written; docs PR to `develop` open; then the release PR `develop` → `main` and tag `m6-loop"
 
 ## Current position
 - Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
@@ -10,9 +11,27 @@ Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) manual tes
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **6.4a — Full-loop scenario** (M6, FR8–FR9; split of Task 6.4 accepted 2026-12-16: 6.4a the
-  scenario command, 6.4b the regression gate, M6 note, release and tag `m6-loop`; plan "go" 2026-12-16):
-  implemented, manual test passed, PR #69 open, waiting for the supervisor's "merge". Branch `feat/full-loop-scenario`;
+- Current task: **6.4b — Regression gate, M6 note, release, tag `m6-loop`** (M6; plan "go" 2026-12-16, defaults
+  accepted: item 7 by `shop scenario full-loop --auto`, gate and docs in one PR, item 8 not run (M7)). Branch
+  `docs/m6-release`. Regression gate 2026-12-16 (items 1–7, 9, 10) on an isolated stack at develop 65210b6
+  (worktree `../worktrees/m6-gate`, Compose project `odoo-search-lost-demand-regress`, empty volumes; real stack
+  stopped meanwhile, volumes untouched, restarted after): **pass** — module tests 168 of 168 (`--es`), snapshot
+  restore 47 s, import 500 twice (2nd unchanged) and full 866 s, verify 10/10 twice, index 19,869 in 72 s, fallback
+  with Elasticsearch stopped (back on it at 104 s), product freshness p95 4.47 s, event freshness p95 1.22 s,
+  dashboards imported, **full loop 9 of 9 stages in 19.06 s** (proposal → draft RFQ P00001 → received; run
+  `scenario-full-loop-20261216T211631Z`), Locust smoke 139 requests 0 errors, NDCG `es_tuned` 0.5323 vs 0.5320.
+  **Not clean:** clean start 309 s (target 300 s); the first search after the full import and index rebuild
+  answered HTTP 500 after 172 s (stuck in Odoo's price-range query past the 120 s limit, Elasticsearch silent at the
+  same time; the server reloaded; all later searches passed; cause not established). Two gate-script mistakes (no
+  module install after `db create`; the restore's typed confirmation) made the first pass fail from item 3: resumed
+  on the same stack; details in `docs/report/notes/M6.md` and the engineering log. Logs (not in git):
+  `local/logs/m6-gate-20261216.log`, `...-resume.log`, `m6-gate-test-module.log`, script `local/m6-gate.sh` and
+  `local/m6-gate-resume.sh`. Regress project removed with `down -v` on it only (supervisor's OK 2026-12-16), with
+  the worktree; real stack restarted (healthy in 115 s, doctor 58 OK, 1 WARN disk, 0 FAIL), its volumes untouched. Docs: `docs/report/notes/M6.md`, `CHANGELOG.md` (`m6-loop`),
+  report kit (engineering log 6.4b, results index, report outline).
+- Task 6.4a — Full-loop scenario (M6, FR8–FR9; split of Task 6.4 accepted 2026-12-16: 6.4a the
+  scenario command, 6.4b the regression gate, M6 note, release and tag `m6-loop`): **merged** 2026-12-16 (PR #69,
+  squash commit 65210b6 on `develop`); manual test passed. Branch `feat/full-loop-scenario`;
   module unchanged (19.0.0.12.0); no dependency, index, schema or `.env` change. `uv run shop scenario full-loop
   [--auto] [--shoppers 6] [--wait 1800] [--seed]` (`tools/shoptools/scenario.py`,
   `tools/shoptools/odoo_scripts/run_lost_demand_job.py`): choose a product (published, storable, one variant,
@@ -1065,6 +1084,10 @@ Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) manual tes
   `pyproject.toml`); ruff ignores F401 in addon `__init__.py` and B018 in manifests (Odoo conventions)
 
 ## Open issues / risks
+- **First shop search after a full import and index rebuild hung 172 s** (M6 gate, 2026-12-16): HTTP 500 at Odoo's
+  120 s limit inside `website_sale`'s price-range query, Elasticsearch silent at the same time, server reloaded;
+  not reproduced, cause not established. Watch it at the next gate. Clean start 309 s at the same gate (target 300 s).
+- **Free disk on C: 26–29 GB** (2026-12-16, down from 37 GB at M5): the doctor's minimum is 20 GB.
 - **Every run is marked `git_dirty`** (found 2026-12-15): `snapshot.git_sha` counts untracked files, and
   `docs/report/poster/` stays untracked on purpose, so every `run.json` on this machine says dirty (also the 4
   December NDCG run). To decide: ignore untracked files in the check, or keep it strict.
@@ -1117,6 +1140,9 @@ Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) manual tes
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
+- M6 release: merge of the docs PR, then of the release PR `develop` → `main`; OK to push tag `m6-loop`
+- Decide: detection thresholds from the dev data (hidden-dev) in ADR-010, planned "at M6" by `01` open question 4,
+  not done in M6 (the defaults of `04` §8.2 are in use)
 - Decide whether to amend the evaluation protocol (v1.3, like PR #52 for v1.2) with the page-1 rule of the
   unsatisfied signal before any detection result: `docs/evaluation/protocol.md` §5.1 still says only "the same
   `search.id`" (the rule is in `04` §8.2 since Task 6.1b)
@@ -1130,9 +1156,10 @@ Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) manual tes
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.4a: supervisor's "merge" of PR #69 after CI (manual test passed 2026-12-16). Then Task 6.4b (post its
-  plan: regression gate items 1–7, 9, 10; M6 note; release; tag `m6-loop`). Run the scenario from the
-  repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
+- Task 6.4b: supervisor reviews the docs PR (`docs/m6-release`, gate results and M6 note) and merges it after CI;
+  then the agent opens the release PR `develop` → `main` (merge commit, by the supervisor) and creates the annotated
+  tag `m6-loop` on the merge commit (pushed on the supervisor's OK). Run the scenario from the repository folder
+  `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
 - M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).

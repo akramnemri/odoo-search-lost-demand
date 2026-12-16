@@ -323,6 +323,14 @@ Found while building and testing:
 | `product_variant_count` in a JSON-2 search domain: HTTP 500 | computed, not stored, no search method in Odoo 19 | filtered after `read` | check a field is stored or searchable before putting it in a domain |
 | Index `free_qty` 3 while Odoo's stock was 6 after the first receipt | 3 units went to waiting deliveries (`outgoing_qty` 3): `free_qty` = on hand − reserved | none needed; the scenario waits for `free_qty > 0`, not for the received quantity | in-stock means free quantity, not on-hand quantity |
 
+## M6 — Task 6.4b (milestone gate)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Items 3–10 of the gate's first pass failed (`Invalid field 'brand' on 'product.template'`, model `lost_demand.proposal` missing, no product index) | the new gate script ran `shop db create` and never installed `website_sale_lost_demand` in `shop` (`db create` installs only Odoo's standard modules; the M5 script had a separate install step) | resumed on the same stack from `odoo module install -c /etc/odoo/odoo.conf -d shop website_sale_lost_demand`; items 2–10 then passed | keep the gate script of the last milestone and extend it, instead of writing it again from the note |
+| `snapshot restore` cancelled itself in the script ("Type the database name (shop) to confirm") | the command asks for a typed confirmation, and the script gave it no input | the confirmation piped in (`echo shop \|`); because the first pass had already renamed the company, the resumed snapshot held the changed name, so the restore was checked again after the gate with a new change (back in 47 s) | a check must change something that the snapshot does not hold, or it proves nothing |
+| The first shop search after the full import and index rebuild answered HTTP 500 after 172 s; the development server reloaded and refused the next three requests | the request was stuck in Odoo's own price-range query (`website_sale/controllers/main.py:390`, `env.execute_query`) past Odoo's 120 s limit (`virtual real time limit (150/120s)`); at the same time Elasticsearch answered nothing for about 90 s (product sync: no answer within 30 s). Not reproduced; the machine stalling (C: 94 % full, Elasticsearch at 2.7 of 3 GB) or a cold database after 19,369 inserts are both possible, not established | none; every search afterwards passed (4 of 4 `es_tuned_stock` in about 0.3 s, repeated after the gate) | the Elasticsearch timeout protects the search call only: an Odoo query of the same page can still hang; watch the first search after a bulk import at the next gate |
+
 ## M6 — follow-up of Task 6.3 (crons of the throwaway test database)
 
 | Problem | Cause | Fix | Lesson |

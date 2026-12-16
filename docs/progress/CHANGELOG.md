@@ -3,6 +3,32 @@
 Milestone releases promoted from `develop` to `main` (`docs/ai/03_GIT_TESTING_PIPELINE.md` §2, §13). Details in the
 milestone notes (`docs/report/notes/`).
 
+## m6-loop — 2026-12-16
+
+### What works now
+- An hourly Odoo job (and "Run now") reads the shop's events in Elasticsearch and stores lost-demand signals:
+  zero-result searches, unsatisfied searches (no click or add-to-cart on any page of the search) and out-of-stock
+  products with demand, with distinct shoppers and a trend; signals resolve when the demand is gone. Thresholds
+  and window in Website › Settings.
+- Restock proposals for out-of-stock products with a vendor, with a suggested quantity; "Approve" writes a draft
+  RFQ per vendor (never confirmed by the module), "Dismiss" asks a reason. Products without a vendor and queries
+  that found nothing useful become "Customers asked for" entries (basic version).
+- `uv run shop scenario full-loop [--auto]` runs the loop end to end and times each stage: virtual shoppers click a
+  product, it sells out, the job proposes it, the buyer approves, confirms and receives, and search finds it in
+  stock again (about 18 s with `--auto`; about 6 min with a human buyer, almost all of it the buyer's steps).
+- The development server runs crons only on the shop database, never on the module tests' throwaway database.
+  Milestone note: `docs/report/notes/M6.md`.
+
+### Known limitations
+- Detection thresholds are the defaults of `04` §8.2, not yet derived from the dev data; detection recall (E2) is
+  measured in M8.
+- A sold-out product sinks below every in-stock match, so search alone produces little demand for it once sold out.
+- "Customers asked for" is basic (full FR10 in M9); run thresholds show as raw JSON on the run form.
+- Regression gate 2026-12-16 (items 1–7, 9, 10): the full loop passes on a fresh stack (19.06 s), NDCG dev
+  reproduced (`es_tuned` 0.5323 vs 0.5320); clean start 309 s (target 300 s), and the first search after the full
+  import and index rebuild failed once (HTTP 500 after 172 s, cause not established).
+- No REES46 replay yet (M7).
+
 ## m5-shoppers — 2026-12-16
 
 ### What works now
