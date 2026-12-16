@@ -26,8 +26,8 @@ written; docs PR to `develop` open; then the release PR `develop` → `main` and
   module install after `db create`; the restore's typed confirmation) made the first pass fail from item 3: resumed
   on the same stack; details in `docs/report/notes/M6.md` and the engineering log. Logs (not in git):
   `local/logs/m6-gate-20261216.log`, `...-resume.log`, `m6-gate-test-module.log`, script `local/m6-gate.sh` and
-  `local/m6-gate-resume.sh`. The regress project is stopped, **its volumes still exist** (`down -v` on it waits for
-  the supervisor's OK), worktree kept until then. Docs: `docs/report/notes/M6.md`, `CHANGELOG.md` (`m6-loop`),
+  `local/m6-gate-resume.sh`. Regress project removed with `down -v` on it only (supervisor's OK 2026-12-16), with
+  the worktree; real stack restarted (healthy in 115 s, doctor 58 OK, 1 WARN disk, 0 FAIL), its volumes untouched. Docs: `docs/report/notes/M6.md`, `CHANGELOG.md` (`m6-loop`),
   report kit (engineering log 6.4b, results index, report outline).
 - Task 6.4a — Full-loop scenario (M6, FR8–FR9; split of Task 6.4 accepted 2026-12-16: 6.4a the
   scenario command, 6.4b the regression gate, M6 note, release and tag `m6-loop`): **merged** 2026-12-16 (PR #69,
@@ -1140,8 +1140,7 @@ written; docs PR to `develop` open; then the release PR `develop` → `main` and
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
-- M6 release: merge of the docs PR, then of the release PR `develop` → `main`; OK to push tag `m6-loop`; OK for
-  `docker compose down -v` on the project `odoo-search-lost-demand-regress` only (M6 gate)
+- M6 release: merge of the docs PR, then of the release PR `develop` → `main`; OK to push tag `m6-loop`
 - Decide: detection thresholds from the dev data (hidden-dev) in ADR-010, planned "at M6" by `01` open question 4,
   not done in M6 (the defaults of `04` §8.2 are in use)
 - Decide whether to amend the evaluation protocol (v1.3, like PR #52 for v1.2) with the page-1 rule of the
@@ -1159,8 +1158,7 @@ written; docs PR to `develop` open; then the release PR `develop` → `main` and
 ## Next step (exact)
 - Task 6.4b: supervisor reviews the docs PR (`docs/m6-release`, gate results and M6 note) and merges it after CI;
   then the agent opens the release PR `develop` → `main` (merge commit, by the supervisor) and creates the annotated
-  tag `m6-loop` on the merge commit (pushed on the supervisor's OK). Also waiting: OK for `down -v` on the regress
-  project only, then the worktree `../worktrees/m6-gate` is removed. Run the scenario from the repository folder
+  tag `m6-loop` on the merge commit (pushed on the supervisor's OK). Run the scenario from the repository folder
   `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
