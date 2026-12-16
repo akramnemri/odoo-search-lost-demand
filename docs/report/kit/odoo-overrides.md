@@ -322,6 +322,23 @@ New model `lost_demand.detector` (`models.AbstractModel`, no table, no access ri
 runs the service through `EsService.admin_call` (hard deadline, outside the shoppers' circuit breaker) on
 `shop-events` and returns plain values. Private method: not callable over JSON-2.
 
+## Task 6.2 — lost-demand runs, signals and scheduled job (FR8)
+
+Module 19.0.0.10.0 (new models, views, menus, a cron and a data parameter; new dependency `purchase` for the
+buyer group and the Purchase menu; upgrade with `-u`). No Odoo method overridden. Used, read in Odoo 19.0:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `odoo/orm/models.py:5611`, `BaseModel.try_lock_for_update` | `SELECT ... FOR UPDATE SKIP LOCKED` on the records; returns those it could lock | the job's run lock: each run locks the row of the system parameter `website_sale_lost_demand.lost_demand_job_lock` (`data/ir_cron_data.xml`); a run that cannot lock it writes nothing ("Run now" says a run is in progress, the cron logs and skips). The lock lasts until the run's transaction ends |
+| `base/models/ir_cron.py:308`, `IrCron._acquire_one_job` | locks the cron's own row (`FOR NO KEY UPDATE SKIP LOCKED`) so the scheduler never runs the same cron twice | not enough here: "Run now" does not go through the scheduler, hence the lock above |
+| `base/models/ir_cron.py:150`, `IrCron.method_direct_trigger` | Odoo's "Run Manually" for a cron; needs write access on `ir.cron` | not used: "Run now" is our own button (`lost_demand.run.action_run_now`), for shop managers and administrators, that runs the same method as the cron |
+| `purchase/security/purchase_security.xml:11`, `purchase.group_purchase_user`; `purchase/views/purchase_views.xml:6`, `menu_purchase_root`; `website/views/website_views.xml:399`, `website.menu_reporting` | the standard buyer group and menus | buyers read signals (Purchase › Lost demand › Signals); shop managers read signals and runs and use "Run now" (Purchase › Lost demand, Website › Reporting › Lost demand); administrators may also delete runs and signals; nobody writes them by hand |
+
+New models: `lost_demand.run` (`running → done | failed`; window, thresholds, what was read, counts, duration,
+error) and `lost_demand.signal` (one per kind + key, database constraint `unique(kind, key)`; `active → resolved`
+when a run no longer detects it and its last event is before that run's window; active again if detected again).
+The whole run is one transaction: no intermediate commit, so a crash leaves nothing half written.
+
 ## Wake-up fix (between Task 4.6 and 4.7)
 
 No override. Calls and behaviour relied on, read in Odoo 19.0:

@@ -286,3 +286,12 @@ Found while building and testing:
 | A crafted test case gave a click an ID of a search shown two hours *after* it, which then counted as an answer | the hand-written scenario was impossible (a search ID exists only once its page is served); the rule accepts answers logged before their page on purpose (host clock steps back up to ~1.4 s) | the scenario's click got an ID of its own; the rule is documented | check by hand that a crafted event set could happen, not only that its expected answer is right |
 | The pure tests use an in-memory index; it could agree with the code and disagree with Elasticsearch | a fake can share the code's misunderstanding | the same scenario runs on a throwaway stream of the real cluster and must give the same signals as the fake (`test_lost_demand_es.py`); a deliberate mutation (weight 5 → 4, `<=` → `<` at 120 s) made the pure tests fail | test the fake against the real system once, then trust it for the edges |
 | The new Elasticsearch test was first not run by `shop test events` | the command lists its test files explicitly (`EVENT_TESTS`) | file added to the list (68 tests) | after adding an `es` test, check that the count of the command went up |
+
+## M6 — Task 6.2 (lost-demand job)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The plan had a commit after creating the run record (so a `running` run is visible), and a row lock for one run at a time | a commit ends the transaction and releases every row lock taken in it | one transaction per run, no intermediate commit; `running` is never seen from outside, a crash leaves nothing | a row lock and a mid-job commit do not mix: pick one |
+| Odoo's own cron lock looked sufficient | `IrCron._acquire_one_job` locks the cron's row for the scheduler only; "Run now" is not a cron run | the job locks its own row (system parameter) with `try_lock_for_update` | check every way a job can start, not only the scheduler |
+| The new test file did not run: still 128 tests | Odoo finds module tests through `tests/__init__.py` imports | import added: 134 tests | after adding a test file, check that the test count went up |
+| `HttpCase` page timeout in `test_events` (product page 8 s) | `shop test tools` ran on the host at the same time as the module tests | rerun alone: pass | run the module tests alone on this laptop |

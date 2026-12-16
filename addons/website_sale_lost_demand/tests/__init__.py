@@ -4,6 +4,7 @@ from . import (
     test_events,
     test_index_sync,
     test_lost_demand_detector,
+    test_lost_demand_job,
     test_product_brand,
     test_product_index,
     test_product_index_es,

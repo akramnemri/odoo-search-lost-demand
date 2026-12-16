@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 by agent session 17 — **M6**: Task 6.1a merged (PR #60, f9931be); Task 6.1b (detection service) implemented, PR open, waiting for the supervisor's manual test
+Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.1b merged (PR #62, c11738f); Task 6.2 (lost-demand job) implemented, PR open, waiting for the supervisor's manual test
 
 ## Current position
 - Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
@@ -10,7 +10,29 @@ Updated: 2026-12-16 by agent session 17 — **M6**: Task 6.1a merged (PR #60, f9
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **6.1b — detection service** (M6, FR8): implemented, waiting for the supervisor's manual test.
+- Current task: **6.2 — Odoo models and scheduled job** (M6, FR8): implemented, waiting for the supervisor's manual
+  test. Branch `feat/lost-demand-job`, module 19.0.0.10.0, new dependency `purchase` (supervisor's "go, with
+  purchase", 2026-12-16; already installed on `shop`). `lost_demand.run` (`running → done | failed`; window,
+  thresholds, what was read, counts, duration, error) and `lost_demand.signal` (one per kind + key, `unique(kind,
+  key)`; `active → resolved` when a run no longer detects it and its last event is before that run's window; active
+  again if detected again), `models/lost_demand_run.py`, `models/lost_demand_signal.py`. Hourly cron
+  (`_cron_detect`) and "Run now" (runs list, shop managers and administrators). Run lock: `try_lock_for_update` on
+  the system parameter `website_sale_lost_demand.lost_demand_job_lock` (data); a second run writes nothing. Views
+  and menus: Purchase › Lost demand (Signals for buyers and shop managers; Runs for shop managers), Website ›
+  Reporting › Lost demand (shop managers). Read-only for every group; administrators may delete. **Changes from the
+  plan** (to confirm): no intermediate commit (one transaction per run: a commit would release the lock, and a crash
+  leaves nothing half written), so `running` is never seen from outside; a signal not detected but not yet resolved
+  keeps the values of its last detection with "In the latest run" off (not value 0, which would read as "no
+  demand"); buyers may also read runs (the signal form links to them); the lock is a system parameter row, not a new
+  model. Checks 2026-12-16: `shop test module` 134 passed (6 new in `tests/test_lost_demand_job.py`; a first run had
+  1 error, an `HttpCase` page timeout in `test_events` while `shop test tools` ran at the same time, and did not
+  include the new file; both fixed, rerun alone); `shop test tools` 928 passed; compose config OK; doctor 58 OK, 1
+  WARN (free disk 33 GB, as before); module upgrade on `shop` passed (19.0.0.10.0), then `docker compose restart
+  odoo`. Informal reading (development database, not a reported result): the cron ran at once after the restart
+  (run 1, 13:27:28 UTC, 27 signals in 3.2 s: 6 zero-result, 15 unsatisfied, 6 out-of-stock); two runs by hand on
+  the same window gave 27 signals, 0 new, 0 resolved. Not run: `shop test module --es`, `shop test events` (no
+  Elasticsearch code changed), a browser check of the views (supervisor's manual test).
+- Task 6.1b — detection service (M6, FR8): **merged** 2026-12-16 (PR #62, squash commit c11738f on `develop`).
   Branch `feat/lost-demand-detection`, module 19.0.0.9.0. `services/lost_demand.py` (pure: composite aggregations,
   the three rules of `04` §8.2, trend against the previous window) and `lost_demand.detector` (no table;
   `_detect(end=None)` from `odoo shell`; `admin_call`, read only on `shop-events`; stock = the product index's
@@ -993,7 +1015,8 @@ Updated: 2026-12-16 by agent session 17 — **M6**: Task 6.1a merged (PR #60, f9
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.1b: supervisor's manual test (steps in the task report), then "merge". Then Task 6.2 (post its plan).
+- Task 6.2: supervisor's manual test (steps in the task report: Run now as a shop manager, the signals list as a
+  buyer and as a shop manager), then "merge". Then Task 6.3 (post its plan).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
 - M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).

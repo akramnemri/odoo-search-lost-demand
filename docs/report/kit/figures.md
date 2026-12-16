@@ -138,6 +138,8 @@ sequenceDiagram
 |---|---|---|---|
 | S6.1 | Odoo › Website › Settings, block "Lost-demand detection" (Task 6.1b) | the eight thresholds with their defaults (7 days, 2 shoppers, 3, 5, 0.60, 120 s, 10, 0.20) and the help text | to capture |
 | S6.2 | Terminal: `odoo shell`, `env["lost_demand.detector"]._detect()` after the 6.1b manual test (Task 6.1b) | the window and a zero-result signal for the query searched by hand (value, sessions, trend) | to capture |
+| S6.3 | Odoo › Purchase › Lost demand › Signals, as a buyer (Task 6.2) | active signals grouped by kind: query or product, value, distinct shoppers, trend badge, "In the latest run" | to capture |
+| S6.4 | Odoo › Purchase › Lost demand › Runs, as a shop manager, after "Run now" (Task 6.2) | the "Run now" button, a scheduled and a manual run, the window end, counts and duration; one run form with its thresholds and what was read | to capture |
 
 ## Screenshots to capture — M5
 
