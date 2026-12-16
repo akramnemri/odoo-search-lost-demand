@@ -49,3 +49,16 @@ machine). It prints the count, error rate, p50 and p95 per request, the search p
 failed. These are informal readings: the reported speed measurement (E3) is the `speed` profile of M8.
 
 The stack must be up (`uv run shop up` on Windows) and `data/processed/` built (`uv run shop data build-slice`).
+
+## Watching the database during a run
+
+```powershell
+uv run shop shoppers watch-db --seconds 760
+```
+
+Start it in a second terminal just before a profile run. Every 2 s it records what Odoo's database sessions are
+doing and waiting on (SQL with every value replaced by `?`), and asks the Odoo workers for their Python stacks
+(written to the Odoo log) when a transaction passes 45 s or the shop stops answering. It writes
+`results/pgwatch-<UTC time>/` (`samples.jsonl`, `summary.txt`, `run.json`) and prints the summary and the
+`docker compose logs` command for the same period. Written for the 4-worker stall of 2026-12-16
+(`docs/report/kit/engineering-log.md`).

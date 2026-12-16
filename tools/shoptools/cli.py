@@ -21,6 +21,7 @@ from shoptools import (
     moduletest,
     odoodb,
     odoosrc,
+    pg_watch,
     probe,
     probe_events,
     shoppers_run,
@@ -55,7 +56,7 @@ PLANNED_COMMANDS: dict[str, tuple[str, str]] = {
     "eval": ("run evaluation campaigns (baseline search, NDCG; later detection, speed)", "2.5"),
     "events": ("send a sample event to the event stream", "4.1"),
     "kibana": ("build and import Kibana dashboards and data views", "4.1"),
-    "shoppers": ("run Locust virtual shoppers", "5.3"),
+    "shoppers": ("run Locust virtual shoppers; watch the database during a run", "5.3"),
     "scenario": ("run scripted end-to-end scenarios", "6.4"),
     "replay": ("replay REES46 events into Elasticsearch", "7.3"),
 }
@@ -524,12 +525,26 @@ def _add_shoppers_arguments(parser: argparse.ArgumentParser) -> None:
         help="headless Locust run in WSL with a profile of loadtest/profiles.toml; writes results/<run-id>/",
     )
     action.add_argument("--profile", required=True, help="smoke or load (detection and speed come in M8)")
+    watch = actions.add_parser(
+        "watch-db",
+        help="sample what Odoo's database sessions wait on during a run; writes results/pgwatch-<time>/",
+    )
+    watch.add_argument("--seconds", type=int, required=True, help="how long to sample")
+    watch.add_argument("--interval", type=int, default=2, help="seconds between samples (default 2)")
+    watch.add_argument(
+        "--dump-after",
+        type=float,
+        default=45,
+        help="ask Odoo for its stacks when a transaction is this old, in seconds (default 45)",
+    )
 
 
 def _run_shoppers(namespace: argparse.Namespace) -> int:
     repo_root = _repo_root("shoppers")
     if repo_root is None:
         return 1
+    if namespace.shoppers_action == "watch-db":
+        return pg_watch.watch(repo_root, namespace.seconds, namespace.interval, namespace.dump_after)
     return shoppers_run.run_shoppers(repo_root, namespace.profile)
 
 

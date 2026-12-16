@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2, tag `protocol-v1.2`); Tasks 5.1–5.2 merged (PRs #53, #54); Task 5.3 (run profiles, `shop shoppers run`) implemented, PR open, **waiting for the supervisor's manual test**
+Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); **4-worker stall investigated** (spike `spike/workers-stall`, PR open): cause found, a configuration decision is waiting for the supervisor
 
 ## Current position
 - Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
@@ -8,8 +8,32 @@ Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **5.3 — Run profiles and reports** (M5, FR11) — state: **implemented, PR open, waiting for the
-  manual test**. Branch `feat/shoppers-profiles`. `uv run shop shoppers run --profile smoke|load` runs on Windows
+- Current task: **investigation of the 4-worker stall** (supervisor's request 2026-12-16, before Task 5.4) —
+  state: **done, PR open, waiting for the supervisor's decision**. Branch `spike/workers-stall`. New tool
+  `uv run shop shoppers watch-db --seconds N` (`tools/shoptools/pg_watch.py`, 13 tests): every 2 s, what Odoo's
+  database sessions wait on (`pg_stat_activity`, `pg_locks`, SQL with every literal replaced by `?`), and a SIGQUIT
+  stack dump of the Odoo workers when a transaction passes 45 s or `/web/health` misses twice (Odoo's own
+  `dumpstacks`; workers keep running, checked). Reproduction 2026-12-16, Odoo `--workers=4` (temporary override,
+  not committed; development setup restored after, one threaded process, shop 200): load
+  `shoppers-load-20261216T003905Z` with `pgwatch-20261216T003825Z`: 1,730 requests, 11 failures; search page
+  p50 0.70 s, **p95 133 s**; three stalls (00:43:40–00:45:40, 00:45:53–00:47:53, 00:48:11–00:50:11 UTC), each
+  ending with all 4 HTTP workers killed at 120 s. **Cause (established):** no lock waits at all (0 lock requests not
+  granted in 380 samples); the stuck sessions are `idle in transaction`, i.e. Odoo is busy outside the database.
+  The stack dumps show all 4 workers in `/payment/status/poll` → `_post_process` → `sale.order.action_confirm` →
+  `_send_order_confirmation_mail` (`.odoo-src/odoo/addons/sale/models/sale_order.py:1239`) → mail template PDF
+  attachment → `_run_wkhtmltopdf`. wkhtmltopdf loads the report CSS from Odoo itself (`127.0.0.1` →
+  `/web/assets/…`, 101 such requests in the log), which needs a free HTTP worker: when every worker renders a PDF at
+  the same time, none is left to serve the CSS, and they wait until the watchdog kills them (a known prefork
+  deadlock; threaded mode has no worker limit, so it never happens with `workers = 0`). The `mail_followers`
+  duplicate key of the first reading is a side effect (payment cron and a poll retried the same order; both check
+  `is_post_processed` without a row lock). 12 paid orders of this run were still `draft` after it (their
+  confirmation was killed); Odoo's payment cron retries them (`_cron_post_process`, 4 days). **Decision for the
+  supervisor:** set Odoo's own system parameter `sale.async_emails` = True in `configure_shop.py`, so the
+  confirmation e-mail (and its PDF) is sent by the `sale.send_pending_emails_cron` cron instead of inside the
+  shopper's request (`_send_order_notification_mail`, same file :1260); then measure again with 4 workers.
+  Alternatives: more workers (rarer, not gone); leave it (the speed measurement E3 in M8 would hit it).
+- Task 5.3 — Run profiles and reports (M5, FR11): **merged** 2026-12-16 after the supervisor's manual test (PR #55,
+  squash commit 019334e on `develop`). Branch `feat/shoppers-profiles`. `uv run shop shoppers run --profile smoke|load` runs on Windows
   and starts Locust in WSL (`wsl.exe --exec`, `wslpath`); profiles in `loadtest/profiles.toml` (smoke 5 × 2 min,
   load 50 × 10 min; detection and speed refused until M8); `results/shoppers-<profile>-<UTC time>/` with Locust's
   CSV, `report.html`, `stats.json`, `locust.log` and `run.json`. **Informal readings (2026-12-15/16, Odoo
@@ -29,8 +53,8 @@ Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2
     workers blocked, killed by Odoo's 120 s limit (`WorkerHTTP … timeout after 120s`), their replacements blocked and
     killed again, both cron workers too; the 10 failures are the dropped connections (8 status polls, 1 address
     submit, 1 cart add). At its end the payment cron (`_cron_post_process`) and a status poll confirmed the same
-    order S00795 (duplicate key in `mail_followers`). **Cause not established**; likely suspect: concurrent payment
-    post-processing (HTTP poll and cron on the same transactions) waiting on each other's locks. No data lost: all
+    order S00795 (duplicate key in `mail_followers`). Cause found on 2026-12-16 (see the current task above): PDF
+    rendering of the order confirmation e-mail deadlocks the workers; not lock waits as first suspected. No data lost: all
     174 recent payments have a confirmed order. Without the stall the search page median is under the 1 s target
     but its p95 is not. To investigate before the speed measurement (M8).
   - Locust's 600 s run time ended after ≈ 558 s by its own log (WSL clock under load?); `run.json` records the
@@ -912,14 +936,13 @@ Updated: 2026-12-15 by agent session 16 — E6 amendment merged (PR #52, 6088ce2
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Supervisor: manual test of Task 5.3** (stack up):
-  1. `uv run shop shoppers run --profile smoke` (≈ 2.5 min, no WSL terminal needed): the summary table, 0 errors,
-     exit code 0; open `results/shoppers-smoke-*/report.html`.
-  2. `uv run shop shoppers run --profile speed`: refused ("defined in M8").
-  3. Optional: `--profile load` (≈ 11 min, the laptop works hard; adds ≈ 120 orders); the agent's reading is above.
-  4. Say "merge" (or what to change). Screenshot S5.4.
-- Workers reading done 2026-12-16 (above). **Open:** the 4-minute stall with workers = 4 (cause not established),
-  to investigate before M8's speed measurement; ask the supervisor when to plan it.
+- **Supervisor: review the stall investigation** (PR from `spike/workers-stall`): optional check
+  `uv run shop shoppers watch-db --seconds 20` (stack up; prints a short summary, writes `results/pgwatch-*`).
+  Then decide: set `sale.async_emails` (Odoo's asynchronous order e-mails) and re-measure with 4 workers, or not.
+  Say "merge" (or what to change).
+- Task 5.3 merged 2026-12-16 (PR #55, 019334e). Screenshot S5.4 still to take.
+- The 12 paid but `draft` orders of the 2026-12-16 reproduction: check later that Odoo's payment cron confirmed
+  them (read-only query on `payment_transaction.is_post_processed`).
 - Then: Task 5.4 (milestone note, regression gate, promotion, tag `m5-shoppers`), planned only when asked.
 - E6 amendment done: PR #52 squash 6088ce2 on `develop`, annotated tag `protocol-v1.2` (→ 6088ce2) pushed
   2026-12-15. Screenshots S4.7–S4.17 can be taken any time.

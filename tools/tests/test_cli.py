@@ -88,3 +88,13 @@ def test_shoppers_run_passes_the_profile(monkeypatch: pytest.MonkeyPatch) -> Non
     )
     assert main(["shoppers", "run", "--profile", "smoke"]) == 0
     assert seen == ["smoke"]
+
+
+def test_shoppers_watch_db_passes_its_options(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[tuple[int, int, float]] = []
+    monkeypatch.setattr(
+        "shoptools.pg_watch.watch",
+        lambda repo_root, seconds, interval, dump_after: seen.append((seconds, interval, dump_after)) or 0,
+    )
+    assert main(["shoppers", "watch-db", "--seconds", "700", "--dump-after", "30"]) == 0
+    assert seen == [(700, 2, 30.0)]
