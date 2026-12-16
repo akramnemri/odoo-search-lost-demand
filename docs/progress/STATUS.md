@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); **4-worker stall fixed** (branch `spike/workers-stall`, PR #56 open): cause found; Odoo's asynchronous order e-mails turned on (supervisor's decision); re-measured, no stall
+Updated: 2026-12-16 by agent session 16 — 4-worker stall fixed and merged (PR #56, b7bc541); **Task 5.4: M5 regression gate passed**, milestone note and changelog written, PR open, waiting for the supervisor's review before the release
 
 ## Current position
 - Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
@@ -8,8 +8,15 @@ Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); *
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **investigation of the 4-worker stall** (supervisor's request 2026-12-16, before Task 5.4) —
-  state: **done, PR #56 open, waiting for the supervisor's review**. Branch `spike/workers-stall`. New tool
+- Current task: **5.4 — Milestone note and promotion** (M5) — state: **gate passed, PR open, waiting for the
+  supervisor's review**. Branch `docs/m5-checkpoint`. Regression gate 2026-12-16 (items 1–6, 9, 10) on an isolated
+  stack at develop b7bc541: **all pass** (clean start 204 s, module tests 131 of 131, restore 71 s, import and verify,
+  search and fallback, product and event freshness p95 about 1 s, dashboards, Locust smoke 0 errors, NDCG `es_tuned`
+  0.5321 vs 0.5320); details in `docs/report/notes/M5.md`. Two gate-script mistakes (verify without `--limit`,
+  searches without the load-test key) re-checked by hand after the gate; logged in the engineering log. Real stack
+  restarted after the gate, volumes untouched; regress project removed (`down -v` on it only) with its worktree.
+- Investigation of the 4-worker stall: **merged** 2026-12-16 (PR #56, squash commit b7bc541 on `develop`) after
+  the supervisor's manual test. Branch `spike/workers-stall`. New tool
   `uv run shop shoppers watch-db --seconds N` (`tools/shoptools/pg_watch.py`, 13 tests): every 2 s, what Odoo's
   database sessions wait on (`pg_stat_activity`, `pg_locks`, SQL with every literal replaced by `?`), and a SIGQUIT
   stack dump of the Odoo workers when a transaction passes 45 s or `/web/health` misses twice (Odoo's own
@@ -949,14 +956,12 @@ Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); *
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Supervisor: review the stall investigation** (PR from `spike/workers-stall`): optional check
-  `uv run shop shoppers watch-db --seconds 20` (stack up; prints a short summary, writes `results/pgwatch-*`).
-  `sale.async_emails` is on with the cron every minute (your decisions); manual test done 2026-12-16 (S01627,
-  S01628); merge requested by the supervisor once CI is green.
-- Task 5.3 merged 2026-12-16 (PR #55, 019334e). Screenshot S5.4 still to take.
-- The 12 paid but `draft` orders of the first 2026-12-16 reproduction were confirmed by Odoo's payment cron (checked:
-  54 of 54 `sale`).
-- Then: Task 5.4 (milestone note, regression gate, promotion, tag `m5-shoppers`), planned only when asked.
+- **Supervisor: review the Task 5.4 PR** (M5 note `docs/report/notes/M5.md`, CHANGELOG, gate table). Then say
+  "merge": the agent squash-merges it, opens the release PR `develop` → `main` (merge commit) and, after your
+  "merge" of that one, creates the annotated tag `m5-shoppers`.
+- Screenshots S5.1–S5.4 (`docs/report/kit/figures.md`), any time.
+- PR #56 merged 2026-12-16 (b7bc541); Task 5.3 merged (PR #55, 019334e). The 12 paid but `draft` orders of the first
+  reproduction were confirmed by Odoo's payment cron (54 of 54 `sale`).
 - E6 amendment done: PR #52 squash 6088ce2 on `develop`, annotated tag `protocol-v1.2` (→ 6088ce2) pushed
   2026-12-15. Screenshots S4.7–S4.17 can be taken any time.
 - `docs/report/poster/` (`m4-poster.html`, `recap-poster.html`, `HOW-TO-DISPLAY.md`) stays untracked on purpose:
