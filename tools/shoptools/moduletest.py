@@ -12,6 +12,11 @@ a missing database itself (odoo/cli/server.py::main) and starts its HTTP thread 
 enabled, even with --stop-after-init (odoo/service/server.py, ThreadedServer.start). That thread listens on
 port 8079 inside the container only, and `--db-filter` lets it serve `shop_test` (odoo.conf allows only
 the shop database). `shop_test` is dropped before and after each run (supervisor decision, 2026-11-06).
+
+The development server must run with `--database <shop database>`, or with no cron thread: otherwise its
+cron threads run every scheduled job of `shop_test` too, during the tests (odoo/service/server.py,
+cron_database_list ignores `dbfilter`). docker/odoo/server_database.py adds one of them at start (the second
+when the shop database does not exist yet, as in the CI); the run is refused otherwise.
 """
 
 from __future__ import annotations
@@ -68,6 +73,46 @@ def run_command(repo_root: Path, with_es: bool) -> list[str]:
     )
 
 
+def server_arguments_command(repo_root: Path) -> list[str]:
+    # PID 1 of the container is the development server: both entrypoints end with `exec`.
+    return stack.compose_command(repo_root, "exec", "-T", "odoo", "cat", "/proc/1/cmdline")
+
+
+def server_database(cmdline: str) -> str | None:
+    """The database named on the server's command line (NUL-separated, as /proc gives it), or None."""
+    arguments = [argument for argument in cmdline.split("\0") if argument]
+    for index, argument in enumerate(arguments):
+        if argument.startswith("--database="):
+            return argument.removeprefix("--database=")
+        if argument in ("-d", "--database") and index + 1 < len(arguments):
+            return arguments[index + 1]
+    return None
+
+
+def runs_no_cron(cmdline: str) -> bool:
+    arguments = [argument for argument in cmdline.split("\0") if argument]
+    for index, argument in enumerate(arguments):
+        if argument == "--max-cron-threads=0":
+            return True
+        if argument == "--max-cron-threads" and arguments[index + 1 : index + 2] == ["0"]:
+            return True
+    return False
+
+
+def require_isolated_server(repo_root: Path, shop_db: str) -> None:
+    """Refuse when the development server would run the crons of the test database (see the module doc)."""
+    result = stack._run(server_arguments_command(repo_root), capture=True)
+    if result is None or result.returncode != 0:
+        raise odoodb.SetupError(
+            "cannot read the command line of the development server in the odoo container"
+        )
+    if server_database(result.stdout) != shop_db and not runs_no_cron(result.stdout):
+        raise odoodb.SetupError(
+            f"the development server was started without --database {shop_db}, so its crons would also run "
+            f"on {TEST_DB!r} during the tests. Restart it (`docker compose restart odoo`), then run again."
+        )
+
+
 def parse_summary(log_text: str) -> tuple[int, int, int] | None:
     """(failed, errors, tests) of the last summary line Odoo printed, or None."""
     matches = _SUMMARY.findall(log_text)
@@ -94,9 +139,11 @@ def run_module_tests(repo_root: Path, with_es: bool, keep_db: bool = False) -> i
     log_path.parent.mkdir(parents=True, exist_ok=True)
     print(f"Odoo output: {log_path}")
     try:
-        if odoodb.read_settings(repo_root / ".env").db_name == TEST_DB:
+        settings = odoodb.read_settings(repo_root / ".env")
+        if settings.db_name == TEST_DB:
             raise odoodb.SetupError(f"ODOO_DB_NAME in .env is {TEST_DB!r}, the throwaway test database")
         odoodb.require_running_stack(repo_root)
+        require_isolated_server(repo_root, settings.db_name)
         with log_path.open("w", encoding="utf-8") as log:
             _drop_test_db(repo_root, log)
             label = "unit + es" if with_es else "unit (without `es`)"

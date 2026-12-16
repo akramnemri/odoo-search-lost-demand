@@ -97,6 +97,26 @@ def shell_command(repo_root: Path, db_name: str) -> list[str]:
     return _odoo(repo_root, "shell", "-c", ODOO_CONFIG, "-d", db_name, "--no-http")
 
 
+def restart_command(repo_root: Path) -> list[str]:
+    # docker/odoo/server_database.py decides at start: `--database <shop>` once it exists,
+    # else no cron at all.
+    return stack.compose_command(repo_root, "restart", "odoo")
+
+
+def wait_command(repo_root: Path) -> list[str]:
+    # `up` on the running service changes nothing and waits until its healthcheck passes.
+    return stack.compose_command(
+        repo_root,
+        "up",
+        "-d",
+        "--no-deps",
+        "--wait",
+        "--wait-timeout",
+        str(stack.WAIT_TIMEOUT_SECONDS),
+        "odoo",
+    )
+
+
 def drop_command(repo_root: Path, db_name: str) -> list[str]:
     return _odoo(repo_root, "db", "-c", ODOO_CONFIG, "drop", db_name)
 
@@ -249,7 +269,7 @@ def database_exists(repo_root: Path, db_name: str) -> bool:
 
 def create_database(repo_root: Path, settings: Settings, log: IO[str], started: float) -> dict[str, object]:
     def step(number: int, title: str) -> None:
-        print(f"[{number}/4] {title} ... ({time.monotonic() - started:.0f} s)", flush=True)
+        print(f"[{number}/5] {title} ... ({time.monotonic() - started:.0f} s)", flush=True)
 
     db = settings.db_name
     step(1, f"Creating database {db!r} ({LANGUAGE}, no demo data)")
@@ -264,6 +284,9 @@ def create_database(repo_root: Path, settings: Settings, log: IO[str], started: 
     step(4, "Checking the API key and the integration user's rights over JSON-2")
     result["json2_lang"] = check_json2(db, api_key).get("lang")
     check_write_access(db, api_key)
+    step(5, "Restarting odoo, so that it serves and runs the scheduled jobs of this database only")
+    _run("restart odoo", restart_command(repo_root), log)
+    _run("wait for odoo", wait_command(repo_root), log)
     return result
 
 

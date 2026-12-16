@@ -10,6 +10,23 @@ Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.2 merged (PR #64, c56
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
+- Follow-up of Task 6.3 — **crons of the throwaway test database** (2026-12-16, side session): implemented, PR open,
+  waiting for the supervisor's review and "merge". Branch `fix/cron-test-db`. Cause: Odoo 19's cron threads run the
+  jobs of `config['db_name'] or list_dbs(True)` (`odoo/service/server.py:99-100`), and `dbfilter` does not apply
+  to them, so the development server ran every cron of `shop_test` during the module tests. The real product
+  index, synonyms and event stream were never written from `shop_test` (`serves_the_shop`). Fix:
+  `docker/odoo/server_database.py` (via `entrypoint.sh`) starts the server with `--database <ODOO_DB_NAME>` once
+  that database exists and is initialized (never a blank auto-created one), and with `--max-cron-threads=0`
+  before (supervisor's decision 2026-12-16, after the first CI run failed: the CI has no shop database);
+  `shop db create`/`reset` restart odoo at the end (step 5/5); `shop test module` refuses to run when the
+  server has neither (`require_isolated_server`). Needs an image rebuild and a recreate of `odoo` (done on
+  this laptop 2026-12-16). Checks 2026-12-16: `shop test module` 143 passed three runs in a row
+  (226 s, 201 s, 201 s), 0 `shop_test` lines in the development server's log over the three runs, crons still
+  running on `shop`; after the CI change, one more run: 143 passed, 0 `shop_test` lines; `shop test tools` 968
+  passed, 1 skipped (`data/processed` absent in the worktree); compose config OK. In the container, the start
+  helper gives `--max-cron-threads=0` for a missing database. Not run here: `shop test module --es` (the CI
+  runs it), doctor; the restart step of `shop db create`/`reset` (unit-tested only: would need a missing or
+  dropped shop database).
 - Current task: **6.3 — Restock proposals and draft RFQs** (M6, FR9): implemented, manual test passed in the browser
   pane, waiting for the supervisor's "merge". Branch `feat/restock-proposals`, module 19.0.0.11.0, dependency
   `purchase_stock` (replaces `purchase`; already installed on `shop`). `lost_demand.proposal` (`draft → approved →

@@ -20,4 +20,9 @@ with open(target_path, "w", encoding="utf-8") as target:
 os.chmod(target_path, 0o600)
 PYTHON
 
-exec /entrypoint.sh "$@"
+# The development server serves (and runs the crons of) the shop database only, once it exists: without
+# a database name, Odoo's cron threads also run every job of the throwaway `shop_test` of the module tests
+# (server_database.py explains why the argument is conditional). Commands run with `docker compose exec`
+# (tests, shell, module install) do not pass through this script.
+mapfile -t SERVER_ARGS < <(python3 /usr/local/bin/lost-demand-server-database.py "$@")
+exec /entrypoint.sh "$@" "${SERVER_ARGS[@]}"
