@@ -37,8 +37,14 @@ Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); *
   page p50 0.10 s, p95 1.4 s; 187 paid orders, all `sale`. 1 lock wait in 390 samples. The cron hit 32
   `could not serialize access due to concurrent update` on the guest's `res_partner` (the shopper's next request
   writes it at the same time); Odoo rolls back and retries: all 187 e-mails made, queue empty after the run.
-  Informal reading, not E3. Odoo restored to `workers = 0` after (shop 200). In development mode the e-mails also
-  go by cron now (a few seconds later than before).
+  Informal reading, not E3. Odoo restored to `workers = 0` after (shop 200). **Manual test (agent, with the
+  supervisor, 2026-12-16)** found a gap: a lone guest order (S01627, browser pane) had its e-mail run fail on the
+  same conflict, and Odoo does not retry early (the cron is daily; a triggered run leaves a future `nextcall`,
+  `base/models/ir_cron.py::_reschedule_later`), so the e-mail would have waited until 19:33 UTC. **Fix
+  (supervisor's decision):** `configure_order_emails` also sets the cron to every minute with `nextcall` = now.
+  Retest S01628: first run failed on the conflict at 01:28 (before `nextcall` was set), e-mail with its PDF made
+  at 01:31:22 by the next minute run; the cron keeps running each minute (checked to 01:35). In development mode
+  too, order e-mails now go by cron, up to about a minute after the order.
 - Task 5.3 — Run profiles and reports (M5, FR11): **merged** 2026-12-16 after the supervisor's manual test (PR #55,
   squash commit 019334e on `develop`). Branch `feat/shoppers-profiles`. `uv run shop shoppers run --profile smoke|load` runs on Windows
   and starts Locust in WSL (`wsl.exe --exec`, `wslpath`); profiles in `loadtest/profiles.toml` (smoke 5 × 2 min,
@@ -945,8 +951,8 @@ Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); *
 ## Next step (exact)
 - **Supervisor: review the stall investigation** (PR from `spike/workers-stall`): optional check
   `uv run shop shoppers watch-db --seconds 20` (stack up; prints a short summary, writes `results/pgwatch-*`).
-  `sale.async_emails` is on (your decision); a checkout in the shop now gets its confirmation e-mail from the cron,
-  seconds later (Settings › Technical › Emails). Say "merge" (or what to change).
+  `sale.async_emails` is on with the cron every minute (your decisions); manual test done 2026-12-16 (S01627,
+  S01628); merge requested by the supervisor once CI is green.
 - Task 5.3 merged 2026-12-16 (PR #55, 019334e). Screenshot S5.4 still to take.
 - The 12 paid but `draft` orders of the first 2026-12-16 reproduction were confirmed by Odoo's payment cron (checked:
   54 of 54 `sale`).

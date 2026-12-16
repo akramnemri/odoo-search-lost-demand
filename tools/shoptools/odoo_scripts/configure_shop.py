@@ -42,14 +42,28 @@ INTEGRATION_GROUPS = (
 # decision the same day).
 ASYNC_EMAILS_PARAM = "sale.async_emails"
 ASYNC_EMAILS_CRON = "sale.send_pending_emails_cron"
+# Odoo schedules the cron once a day (sale/data/ir_cron.xml) and runs it early only when an order queues an
+# e-mail. A run that fails (the shopper's next page writes the same guest contact: serialization failure) is
+# not retried early, so a lone order's e-mail could wait a day: every minute instead (supervisor, 2026-12-16).
+ASYNC_EMAILS_EVERY_MINUTES = 1
 
 
 def configure_order_emails(env):
-    """Send order e-mails by cron. Idempotent; returns whether the cron is active."""
+    """Send order e-mails by cron, every minute. Idempotent; returns whether the cron is active."""
     env["ir.config_parameter"].sudo().set_param(ASYNC_EMAILS_PARAM, "True")
     cron = env.ref(ASYNC_EMAILS_CRON)
     if not cron.active:
         raise RuntimeError(f"{ASYNC_EMAILS_CRON} stayed inactive after setting {ASYNC_EMAILS_PARAM}")
+    # `nextcall` too: a new interval does not move a planned call, and runs started by a trigger (success or
+    # failure) leave a future `nextcall` as it is (base/models/ir_cron.py::_reschedule_later). Due now, the
+    # cron then moves `nextcall` one interval ahead after each run.
+    cron.write(
+        {
+            "interval_number": ASYNC_EMAILS_EVERY_MINUTES,
+            "interval_type": "minutes",
+            "nextcall": env.cr.now(),
+        }
+    )
     return cron.active
 
 

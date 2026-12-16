@@ -353,12 +353,18 @@ class _FakeParams:
             self.cron.active = value == "True"
 
 
+class _FakeCron(SimpleNamespace):
+    def write(self, values: dict[str, object]) -> None:
+        self.__dict__.update(values)
+
+
 class _FakeEnv(dict):
     def __init__(self, links_cron: bool) -> None:
-        self.cron = SimpleNamespace(active=False)
+        self.cron = _FakeCron(active=False, interval_number=1, interval_type="days", nextcall="tonight")
+        self.cr = SimpleNamespace(now=lambda: "now")
         super().__init__({"ir.config_parameter": _FakeParams(self.cron, links_cron)})
 
-    def ref(self, xml_id: str) -> SimpleNamespace:
+    def ref(self, xml_id: str) -> _FakeCron:
         assert xml_id == "sale.send_pending_emails_cron"
         return self.cron
 
@@ -367,6 +373,8 @@ def test_order_emails_go_to_the_cron() -> None:
     env = _FakeEnv(links_cron=True)
     assert configure_order_emails(env) is True
     assert env["ir.config_parameter"].values == {"sale.async_emails": "True"}
+    # Every minute from now, so a run that failed on a concurrent update is retried soon, not the next day.
+    assert (env.cron.interval_number, env.cron.interval_type, env.cron.nextcall) == (1, "minutes", "now")
 
 
 def test_order_emails_setting_fails_if_the_cron_stays_off() -> None:
