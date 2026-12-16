@@ -135,13 +135,41 @@ class TestLostDemandDetector(TransactionCase):
         )
 
     def test_the_settings_page_refuses_an_unusable_threshold(self):
-        for values in (
-            {"lost_demand_detect_window_days": 0},
-            {"lost_demand_detect_unsatisfied_min_rate": 1.5},
-            {"lost_demand_detect_min_sessions": -1},
+        for values, label in (
+            (
+                {"lost_demand_detect_window_days": 0},
+                '"Window (days)" must be a whole number of at least 1, not 0',
+            ),
+            (
+                {"lost_demand_detect_unsatisfied_min_rate": 1.5},
+                '"Unsatisfied: share at least" must be above 0',
+            ),
+            ({"lost_demand_detect_min_sessions": -1}, '"Distinct shoppers at least" must be a whole number'),
         ):
-            with self.subTest(values=values), self.assertRaises(ValidationError):
+            with self.subTest(values=values), self.assertRaises(ValidationError) as caught:
                 self.env["res.config.settings"].create(values)
+            self.assertIn(label, str(caught.exception))
+            self.assertNotIn("window_days", str(caught.exception))
+
+    def test_every_wrong_threshold_is_named(self):
+        with self.assertRaises(ValidationError) as caught:
+            self.env["res.config.settings"].create(
+                {"lost_demand_detect_window_days": 0, "lost_demand_detect_trend_band": -1.0}
+            )
+        self.assertIn('"Window (days)"', str(caught.exception))
+        self.assertIn('"Trend band"', str(caught.exception))
+
+    def test_every_threshold_field_matches_a_service_setting(self):
+        fields = {
+            name for name in self.env["res.config.settings"]._fields if name.startswith("lost_demand_detect_")
+        }
+        self.assertEqual(
+            fields,
+            {
+                settings_module.DETECTION_FIELD_PREFIX + name
+                for name in vars(settings_module.DETECTION_DEFAULTS)
+            },
+        )
 
     def test_an_unreadable_parameter_falls_back_to_its_default(self):
         self.env["ir.config_parameter"].sudo().set_param(

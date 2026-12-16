@@ -22,6 +22,7 @@ from ..services.product_index import PRODUCTS, IndexStatus, load_definition
 
 SYNONYMS_STATE_PARAM = "website_sale_lost_demand.synonyms_state"  # written by lost_demand.synonym
 DETECTION_DEFAULTS = DetectionSettings()
+DETECTION_FIELD_PREFIX = "lost_demand_detect_"  # + the DetectionSettings field name
 
 
 def get_es_service() -> EsService:
@@ -139,23 +140,23 @@ class ResConfigSettings(models.TransientModel):
         "lost_demand_detect_trend_band",
     )
     def _check_lost_demand_detection(self):
-        """Refuse a threshold the detection cannot use (the service checks the same rules)."""
+        """Refuse a threshold the detection cannot use (the service checks the same rules), naming each wrong
+        field by its label on the settings page."""
         for settings in self:
-            try:
-                DetectionSettings(
-                    window_days=settings.lost_demand_detect_window_days,
-                    zero_result_min_searches=settings.lost_demand_detect_zero_result_min_searches,
-                    unsatisfied_min_searches=settings.lost_demand_detect_unsatisfied_min_searches,
-                    unsatisfied_min_rate=settings.lost_demand_detect_unsatisfied_min_rate,
-                    out_of_stock_min_score=settings.lost_demand_detect_out_of_stock_min_score,
-                    min_sessions=settings.lost_demand_detect_min_sessions,
-                    answer_seconds=settings.lost_demand_detect_answer_seconds,
-                    trend_band=settings.lost_demand_detect_trend_band,
-                )
-            except ValueError as error:
+            problems = []
+            for name in vars(DETECTION_DEFAULTS):
+                field_name = DETECTION_FIELD_PREFIX + name
+                try:
+                    DetectionSettings(**{name: settings[field_name]})
+                except ValueError as error:
+                    # The service says "<name> must ..."; the administrator knows the field by its label.
+                    rule = str(error).removeprefix(f"{name} ")
+                    label = self._fields[field_name].string
+                    problems.append(self.env._('"%(label)s" %(rule)s', label=label, rule=rule))
+            if problems:
                 raise ValidationError(
-                    self.env._("Lost-demand detection: %(problem)s", problem=error)
-                ) from error
+                    self.env._("Lost-demand detection:\n%(problems)s", problems="\n".join(problems))
+                )
 
     @api.model
     def _lost_demand_es_status(self) -> tuple[ClusterStatus, str]:

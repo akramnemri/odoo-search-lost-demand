@@ -24,6 +24,11 @@ Updated: 2026-12-16 by agent session 17 — **M6**: Task 6.1a merged (PR #60, f9
   126 passed; `--es` 143 passed; compose config OK; module upgrade (`-u`) on `shop` passed (19.0.0.9.0). Informal
   reading (development database, 7 days ending 2026-12-16 04:39:55 UTC, mostly virtual traffic): 5,301 search pages
   and 1,920 products read in 4.4 s; 5 zero-result, 15 unsatisfied and 6 out-of-stock signals. Not a reported result.
+  Manual test run by the agent in the browser pane (supervisor signed in, 2026-12-16): settings block shows the 8
+  defaults; window 0 refused on Save (discarded, no parameter stored); `zqvortle` searched 3 times from 2 sessions →
+  `_detect()` gives a zero-result signal, value 3, sessions 2, trend `up`. All pass. At the supervisor's request the
+  refusal now names each wrong field by its label ("Window (days)" ...), not the service's name (`window_days`);
+  `shop test module` 128 passed after the change.
 - **6.1a — search ID on add-to-cart events** (M6, FR6 for FR8): **merged** 2026-12-16 (PR #60, squash commit
   f9931be on `develop`; branch deleted). Manual test run by the agent in the browser pane at the supervisor's
   request (after `docker compose restart odoo` to load the code): search `windex` → click result 2 → add:
