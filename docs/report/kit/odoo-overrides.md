@@ -243,8 +243,9 @@ and `:255-274` skip a database only while a module is being installed or upgrade
 as soon as its install commits. `odoo/cli/server.py:101-105` creates and initializes a missing `db_name` at start.
 What we add, outside Odoo: `docker/odoo/server_database.py`, called by `docker/odoo/entrypoint.sh`, appends
 `--database <ODOO_DB_NAME>` to the development server's command once that database exists and `base` is
-installed (otherwise nothing: no blank database is created); `tools/shoptools/moduletest.py`
-(`require_isolated_server`) refuses `shop test module` when the server runs without it.
+installed, and `--max-cron-threads=0` before (never a blank auto-created database; the CI has no shop
+database); `shop db create` and `reset` restart odoo at the end; `tools/shoptools/moduletest.py`
+(`require_isolated_server`) refuses `shop test module` when the server has neither.
 
 ## Task 4.1 — event data stream
 

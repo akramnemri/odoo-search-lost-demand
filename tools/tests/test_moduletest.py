@@ -103,6 +103,25 @@ def test_accepts_the_server_of_the_shop_database(monkeypatch: pytest.MonkeyPatch
     assert seen[0][-3:] == ["odoo", "cat", "/proc/1/cmdline"]
 
 
+@pytest.mark.parametrize(
+    "cmdline", ["/usr/bin/odoo\0--max-cron-threads=0\0", "/usr/bin/odoo\x00--max-cron-threads\x000\x00"]
+)
+def test_accepts_a_server_without_cron_threads(monkeypatch: pytest.MonkeyPatch, cmdline: str) -> None:
+    # the CI: no shop database, so docker/odoo/server_database.py turns the crons off
+    monkeypatch.setattr(stack, "_run", lambda command, capture=False: _completed(cmdline))
+
+    moduletest.require_isolated_server(Path("/repo"), "shop")
+
+
+def test_cron_threads_other_than_zero_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        stack, "_run", lambda command, capture=False: _completed("odoo\0--max-cron-threads=2\0")
+    )
+
+    with pytest.raises(odoodb.SetupError):
+        moduletest.require_isolated_server(Path("/repo"), "shop")
+
+
 def test_unreadable_server_command_line_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stack, "_run", lambda command, capture=False: _completed("", code=1))
 

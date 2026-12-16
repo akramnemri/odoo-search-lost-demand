@@ -35,9 +35,25 @@ def test_the_server_gets_the_shop_database_when_ready(argv: list[str]) -> None:
     assert server_database.extra_arguments(argv, "shop", ready) == ["--database", "shop"]
 
 
-def test_no_argument_while_the_database_is_missing_or_uninitialized() -> None:
-    # Odoo would create and initialize it at start (odoo/cli/server.py, main): a blank database.
-    assert server_database.extra_arguments(["odoo"], "shop", not_ready) == []
+def test_no_cron_while_the_database_is_missing_or_uninitialized() -> None:
+    # Never `--database`: Odoo would create and initialize it at start (odoo/cli/server.py, main), a blank
+    # database. Without the shop database (the CI) the server has no job to run, and none of `shop_test`.
+    assert server_database.extra_arguments(["odoo"], "shop", not_ready) == ["--max-cron-threads=0"]
+
+
+def test_unreachable_postgres_gives_no_argument(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def unreachable(_db: str) -> bool:
+        raise server_database.Unreachable("PostgreSQL unreachable: timeout")
+
+    monkeypatch.setenv("ODOO_DB_NAME", "shop")
+    monkeypatch.setattr(server_database, "database_ready", unreachable)
+
+    assert server_database.main(["odoo"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "crons run on every database" in captured.err
 
 
 @pytest.mark.parametrize(
