@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); **4-worker stall investigated** (spike `spike/workers-stall`, PR open): cause found, a configuration decision is waiting for the supervisor
+Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); **4-worker stall fixed** (branch `spike/workers-stall`, PR #56 open): cause found; Odoo's asynchronous order e-mails turned on (supervisor's decision); re-measured, no stall
 
 ## Current position
 - Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
@@ -9,7 +9,7 @@ Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); *
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - Current task: **investigation of the 4-worker stall** (supervisor's request 2026-12-16, before Task 5.4) —
-  state: **done, PR open, waiting for the supervisor's decision**. Branch `spike/workers-stall`. New tool
+  state: **done, PR #56 open, waiting for the supervisor's review**. Branch `spike/workers-stall`. New tool
   `uv run shop shoppers watch-db --seconds N` (`tools/shoptools/pg_watch.py`, 13 tests): every 2 s, what Odoo's
   database sessions wait on (`pg_stat_activity`, `pg_locks`, SQL with every literal replaced by `?`), and a SIGQUIT
   stack dump of the Odoo workers when a transaction passes 45 s or `/web/health` misses twice (Odoo's own
@@ -27,11 +27,18 @@ Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); *
   deadlock; threaded mode has no worker limit, so it never happens with `workers = 0`). The `mail_followers`
   duplicate key of the first reading is a side effect (payment cron and a poll retried the same order; both check
   `is_post_processed` without a row lock). 12 paid orders of this run were still `draft` after it (their
-  confirmation was killed); Odoo's payment cron retries them (`_cron_post_process`, 4 days). **Decision for the
-  supervisor:** set Odoo's own system parameter `sale.async_emails` = True in `configure_shop.py`, so the
-  confirmation e-mail (and its PDF) is sent by the `sale.send_pending_emails_cron` cron instead of inside the
-  shopper's request (`_send_order_notification_mail`, same file :1260); then measure again with 4 workers.
-  Alternatives: more workers (rarer, not gone); leave it (the speed measurement E3 in M8 would hit it).
+  confirmation was killed); Odoo's payment cron retries them (`_cron_post_process`, 4 days). **Fix (supervisor's decision 2026-12-16):** Odoo's own
+  system parameter `sale.async_emails` = True, set by `configure_shop.py` (`configure_order_emails`, 2 tests) for new
+  databases and applied once to the development database with `odoo shell` (checked: parameter True, cron
+  `sale.send_pending_emails_cron` active). The confirmation e-mail and its PDF are then made by that cron, not in
+  the shopper's request (`_send_order_notification_mail`, `sale_order.py:1260`). **Re-measured** with 4 workers,
+  same profile: `shoppers-load-20261216T005939Z` with `pgwatch-20261216T005918Z`: **6,011 requests, 0 failures, no
+  worker timeout; search page p50 0.32 s, p95 2.0 s** (before: 1,730 requests, p50 0.70 s, p95 133 s); product
+  page p50 0.10 s, p95 1.4 s; 187 paid orders, all `sale`. 1 lock wait in 390 samples. The cron hit 32
+  `could not serialize access due to concurrent update` on the guest's `res_partner` (the shopper's next request
+  writes it at the same time); Odoo rolls back and retries: all 187 e-mails made, queue empty after the run.
+  Informal reading, not E3. Odoo restored to `workers = 0` after (shop 200). In development mode the e-mails also
+  go by cron now (a few seconds later than before).
 - Task 5.3 — Run profiles and reports (M5, FR11): **merged** 2026-12-16 after the supervisor's manual test (PR #55,
   squash commit 019334e on `develop`). Branch `feat/shoppers-profiles`. `uv run shop shoppers run --profile smoke|load` runs on Windows
   and starts Locust in WSL (`wsl.exe --exec`, `wslpath`); profiles in `loadtest/profiles.toml` (smoke 5 × 2 min,
@@ -938,11 +945,11 @@ Updated: 2026-12-16 by agent session 16 — Task 5.3 merged (PR #55, 019334e); *
 ## Next step (exact)
 - **Supervisor: review the stall investigation** (PR from `spike/workers-stall`): optional check
   `uv run shop shoppers watch-db --seconds 20` (stack up; prints a short summary, writes `results/pgwatch-*`).
-  Then decide: set `sale.async_emails` (Odoo's asynchronous order e-mails) and re-measure with 4 workers, or not.
-  Say "merge" (or what to change).
+  `sale.async_emails` is on (your decision); a checkout in the shop now gets its confirmation e-mail from the cron,
+  seconds later (Settings › Technical › Emails). Say "merge" (or what to change).
 - Task 5.3 merged 2026-12-16 (PR #55, 019334e). Screenshot S5.4 still to take.
-- The 12 paid but `draft` orders of the 2026-12-16 reproduction: check later that Odoo's payment cron confirmed
-  them (read-only query on `payment_transaction.is_post_processed`).
+- The 12 paid but `draft` orders of the first 2026-12-16 reproduction were confirmed by Odoo's payment cron (checked:
+  54 of 54 `sale`).
 - Then: Task 5.4 (milestone note, regression gate, promotion, tag `m5-shoppers`), planned only when asked.
 - E6 amendment done: PR #52 squash 6088ce2 on `develop`, annotated tag `protocol-v1.2` (→ 6088ce2) pushed
   2026-12-15. Screenshots S4.7–S4.17 can be taken any time.
