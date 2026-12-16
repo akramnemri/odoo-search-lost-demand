@@ -418,6 +418,11 @@ when stock arrives the product is findable again.
 - Tests: grouping by vendor, quantities, no confirmation ever automatic, duplicate prevention, access rights.
 - Manual: approve two proposals for the same vendor → one draft RFQ with two lines.
 
+### Task 6.3b — Basic "customers asked for" entries (added by the supervisor, 2026-12-16)
+- Split from 6.3: out-of-stock products without a vendor (and the zero-result/unsatisfied queries of `01` §10) become a basic
+  `lost_demand.asked_for` entry instead of a proposal; the full FR10 list stays in M9. Until then 6.3 counts vendor-less
+  products on the run.
+
 ### Task 6.4 — Full-loop scenario and checkpoint
 - `uv run shop scenario full-loop`: make a product out of stock → virtual shoppers search for it → job → proposal → (human) approve →
   confirm RFQ → validate receipt → stock > 0 → reindex → search shows it in stock. Record timings.

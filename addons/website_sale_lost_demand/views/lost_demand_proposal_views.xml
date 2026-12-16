@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Restock proposals (Task 6.3, FR9): Purchase > Lost demand > Restock proposals. Buyers approve (draft RFQ per
+vendor, never confirmed here) or dismiss with a reason; the quantity can be changed while a proposal is to decide.
+Proposals are made by the lost-demand job (models/lost_demand_proposal.py), never by hand.
+-->
+<odoo>
+    <record id="lost_demand_proposal_view_list" model="ir.ui.view">
+        <field name="name">lost_demand.proposal.list</field>
+        <field name="model">lost_demand.proposal</field>
+        <field name="arch" type="xml">
+            <list string="Restock proposals" create="0" delete="0" editable="bottom"
+                  decoration-muted="state == 'dismissed'" decoration-success="state == 'ordered'">
+                <header>
+                    <button name="action_approve" type="object" string="Approve" class="btn-primary"
+                            groups="purchase.group_purchase_user"/>
+                    <button name="action_open_dismiss" type="object" string="Dismiss"
+                            groups="purchase.group_purchase_user"/>
+                </header>
+                <field name="product_tmpl_id" readonly="1"/>
+                <field name="partner_id" readonly="1"/>
+                <field name="add_to_cart" optional="show"/>
+                <field name="vendor_min_qty" optional="hide"/>
+                <field name="suggested_qty"/>
+                <field name="product_qty" readonly="state != 'draft'"/>
+                <field name="order_id" optional="show"/>
+                <field name="create_date" string="Proposed" optional="hide"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'" decoration-warning="state == 'approved'"
+                       decoration-success="state == 'ordered'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="lost_demand_proposal_view_form" model="ir.ui.view">
+        <field name="name">lost_demand.proposal.form</field>
+        <field name="model">lost_demand.proposal</field>
+        <field name="arch" type="xml">
+            <form string="Restock proposal" create="0" delete="0">
+                <header>
+                    <button name="action_approve" type="object" string="Approve" class="btn-primary"
+                            invisible="state != 'draft'" groups="purchase.group_purchase_user"/>
+                    <button name="action_open_dismiss" type="object" string="Dismiss"
+                            invisible="state != 'draft'" groups="purchase.group_purchase_user"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,approved,ordered"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="product_tmpl_id" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Proposal">
+                            <field name="partner_id" readonly="1"/>
+                            <field name="product_qty" readonly="state != 'draft'"/>
+                            <field name="suggested_qty"/>
+                            <field name="add_to_cart"/>
+                            <field name="window_days"/>
+                            <field name="vendor_min_qty"/>
+                        </group>
+                        <group string="Follow-up">
+                            <field name="order_id"/>
+                            <field name="order_state"/>
+                            <field name="is_open"/>
+                            <field name="signal_id"/>
+                            <field name="run_id"/>
+                            <field name="decided_by"/>
+                            <field name="decided_on"/>
+                            <field name="dismiss_reason" invisible="state != 'dismissed'"/>
+                            <field name="dismiss_note" invisible="state != 'dismissed'"/>
+                        </group>
+                    </group>
+                    <div class="text-muted">
+                        <p>
+                            Suggested quantity: a rule of thumb, not a forecast. Add-to-cart attempts in the
+                            detection window × 14 days / window days, rounded up, and at least the vendor's minimum.
+                            Approving puts the product on a draft request for quotation of its vendor; nothing is
+                            confirmed until you confirm the RFQ in Purchase.
+                        </p>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="lost_demand_proposal_view_search" model="ir.ui.view">
+        <field name="name">lost_demand.proposal.search</field>
+        <field name="model">lost_demand.proposal</field>
+        <field name="arch" type="xml">
+            <search string="Restock proposals">
+                <field name="product_tmpl_id"/>
+                <field name="partner_id"/>
+                <filter name="to_decide" string="To decide" domain="[('state', '=', 'draft')]"/>
+                <filter name="approved" string="Approved" domain="[('state', '=', 'approved')]"/>
+                <filter name="ordered" string="Ordered" domain="[('state', '=', 'ordered')]"/>
+                <filter name="dismissed" string="Dismissed" domain="[('state', '=', 'dismissed')]"/>
+                <separator/>
+                <filter name="open" string="Open" domain="[('is_open', '=', True)]"/>
+                <group>
+                    <filter name="group_vendor" string="Vendor" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_lost_demand_proposal" model="ir.actions.act_window">
+        <field name="name">Restock proposals</field>
+        <field name="res_model">lost_demand.proposal</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_to_decide': 1, 'search_default_group_vendor': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No restock proposal to decide</p>
+            <p>The lost-demand job proposes a restock when shoppers want a product that is out of stock.</p>
+        </field>
+    </record>
+
+    <record id="lost_demand_proposal_dismiss_view_form" model="ir.ui.view">
+        <field name="name">lost_demand.proposal.dismiss.form</field>
+        <field name="model">lost_demand.proposal.dismiss</field>
+        <field name="arch" type="xml">
+            <form string="Dismiss proposals">
+                <group>
+                    <field name="proposal_ids" widget="many2many_tags" readonly="1"/>
+                    <field name="reason"/>
+                    <field name="note" required="reason == 'other'"/>
+                </group>
+                <footer>
+                    <button name="action_dismiss" type="object" string="Dismiss" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <menuitem id="menu_lost_demand_proposal_purchase"
+              name="Restock proposals"
+              parent="menu_lost_demand_purchase"
+              action="action_lost_demand_proposal"
+              sequence="5"/>
+</odoo>

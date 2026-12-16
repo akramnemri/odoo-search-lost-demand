@@ -413,6 +413,13 @@ detects it and its last event is before that run's window (absent for a full win
 until then it keeps the values of its last detection with "In the latest run" off. Buyers (`purchase.group_purchase_user`)
 read signals; shop managers read signals and runs; nobody writes them by hand.
 
+As built (Task 6.3, `models/lost_demand_proposal.py`): after storing the signals, the job makes one draft proposal per
+out-of-stock signal unless the product has an open proposal (to decide, approved, or ordered and not received; an RFQ
+cancelled closes it) or one dismissed within the run's window (supervisor, 2026-12-16). Vendor from
+`_select_seller`; products without a vendor get no proposal and are counted on the run (asked-for entry: Task 6.3b).
+"Approve" puts the selected proposals on a draft RFQ per vendor (Origin "Lost demand"; only RFQs this module made are
+extended); `ordered` follows the buyer's confirmation of the RFQ. "Dismiss" asks for a reason.
+
 **Actions.**
 
 - Out-of-stock demand for a product with a vendor → `lost_demand.proposal` with a suggested quantity from a documented

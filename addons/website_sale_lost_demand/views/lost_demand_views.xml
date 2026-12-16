@@ -127,6 +127,7 @@ managers. "Run now" is a button of the runs list, for shop managers and administ
                 <field name="created_count"/>
                 <field name="reactivated_count" optional="hide"/>
                 <field name="resolved_count"/>
+                <field name="proposal_count" optional="show"/>
                 <field name="duration"/>
                 <field name="state" widget="badge"
                        decoration-success="state == 'done'" decoration-danger="state == 'failed'"/>
@@ -160,6 +161,8 @@ managers. "Run now" is a button of the runs list, for shop managers and administ
                             <field name="created_count"/>
                             <field name="reactivated_count"/>
                             <field name="resolved_count"/>
+                            <field name="proposal_count"/>
+                            <field name="no_vendor_count"/>
                         </group>
                     </group>
                     <group string="Error" invisible="state != 'failed'">

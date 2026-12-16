@@ -8,3 +8,7 @@ access_lost_demand_run_admin,lost_demand.run administrators,model_lost_demand_ru
 access_lost_demand_signal_buyer,lost_demand.signal buyers,model_lost_demand_signal,purchase.group_purchase_user,1,0,0,0
 access_lost_demand_signal_manager,lost_demand.signal shop managers,model_lost_demand_signal,group_lost_demand_manager,1,0,0,0
 access_lost_demand_signal_admin,lost_demand.signal administrators,model_lost_demand_signal,base.group_system,1,0,0,1
+access_lost_demand_proposal_buyer,lost_demand.proposal buyers,model_lost_demand_proposal,purchase.group_purchase_user,1,1,0,0
+access_lost_demand_proposal_manager,lost_demand.proposal shop managers,model_lost_demand_proposal,group_lost_demand_manager,1,0,0,0
+access_lost_demand_proposal_admin,lost_demand.proposal administrators,model_lost_demand_proposal,base.group_system,1,1,1,1
+access_lost_demand_proposal_dismiss_buyer,lost_demand.proposal.dismiss buyers,model_lost_demand_proposal_dismiss,purchase.group_purchase_user,1,1,1,0
