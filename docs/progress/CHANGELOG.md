@@ -3,6 +3,31 @@
 Milestone releases promoted from `develop` to `main` (`docs/ai/03_GIT_TESTING_PIPELINE.md` §2, §13). Details in the
 milestone notes (`docs/report/notes/`).
 
+## m5-shoppers — 2026-12-16
+
+### What works now
+- Virtual shoppers (Locust 2.47.0, run from WSL) replay real ESCI queries against the shop: search with typos and
+  retries, click by the ESCI labels, add to cart, guest checkout with the demo payment provider, through the
+  browser's own requests. Every request is tagged `traffic: virtual` with its run ID.
+- `uv run shop shoppers run --profile smoke|load` writes Locust's statistics, an HTML report and `run.json` to
+  `results/shoppers-<profile>-<time>/`; detection and speed profiles come in M8.
+- `uv run shop shoppers watch-db` samples what Odoo's database sessions wait on during a run and dumps the workers'
+  stacks when they hang.
+- Order e-mails are sent by Odoo's cron every minute (`sale.async_emails`): with 4 workers and 50 shoppers, 6,011
+  requests, 0 failures, search page p50 0.32 s, p95 2.0 s (informal; E3 is measured in M8).
+- Also in this release: the Kibana overview dashboard and redesign (Task 4.8) and protocol v1.2 (E6 by a
+  public-sources study; the interviews are cancelled). Milestone note: `docs/report/notes/M5.md`.
+
+### Known limitations
+- The shopper model's rates are assumptions; the speed readings are informal (one laptop, one run each).
+- Order e-mails arrive up to about a minute after the order; under load the e-mail cron retries after
+  serialization failures (nothing lost).
+- `run.json` marks a run dirty while untracked files exist; Locust's statistics can miss the last steps of a
+  checkout cut by the end of a run.
+- Regression gate 2026-12-16 (items 1–6, 9, 10): all pass; clean start 204 s, snapshot restore 71 s, NDCG dev
+  reproduced (`es_tuned` 0.5321 vs 0.5320); after an Elasticsearch restart the shop falls back for about 46 s.
+- No lost-demand logic or REES46 replay yet (M6–M7).
+
 ## m4-events — 2026-12-04
 
 ### What works now
