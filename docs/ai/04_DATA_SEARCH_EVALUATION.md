@@ -327,6 +327,9 @@ score (out-of-stock); a previous value of 0 gives `up` when the current one is a
 
 `qty = max(vendor_min_qty, ceil(add_to_cart_in_W × horizon_days / W_days))`, horizon 14 days (default).
 Documented as a heuristic in the UI tooltip and in the report.
+As built (Task 6.3, `services/restock.py`): `max(vendor_min_qty, ceil(add_to_cart_in_W × 14 / W_days), 1)`; the
+add-to-cart count is the out-of-stock signal's; the vendor minimum is the vendor line's `min_qty`; the horizon is a
+constant (14 days), not a setting.
 
 ## 9. Shopper model (Locust, FR11)
 

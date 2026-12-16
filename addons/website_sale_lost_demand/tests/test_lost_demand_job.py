@@ -53,6 +53,10 @@ class TestLostDemandJob(TransactionCase):
 
     def setUp(self):
         super().setUp()
+        # the development server's cron thread also runs this module's crons on the test database (Odoo's cron
+        # database list ignores dbfilter), so a real run may already be stored: start from empty tables
+        for model in ("lost_demand.proposal", "lost_demand.signal", "lost_demand.run"):
+            self.env[model].search([]).unlink()
         self.client = SwitchableClient({self.sold_out.id: 3})
         patcher = patch.object(
             settings_module, "get_es_service", return_value=FakeEsService(cluster=self.client)

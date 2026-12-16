@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.1b merged (PR #62, c11738f); Task 6.2 (lost-demand job) implemented, PR open, waiting for the supervisor's manual test
+Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.2 merged (PR #64, c56f37a); Task 6.3 (restock proposals) implemented, PR open, waiting for the supervisor's manual test and "merge"
 
 ## Current position
 - Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
@@ -10,8 +10,32 @@ Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.1b merged (PR #62, c1
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **6.2 — Odoo models and scheduled job** (M6, FR8): implemented, waiting for the supervisor's manual
-  test. Branch `feat/lost-demand-job`, module 19.0.0.10.0, new dependency `purchase` (supervisor's "go, with
+- Current task: **6.3 — Restock proposals and draft RFQs** (M6, FR9): implemented, manual test passed in the browser
+  pane, waiting for the supervisor's "merge". Branch `feat/restock-proposals`, module 19.0.0.11.0, dependency
+  `purchase_stock` (replaces `purchase`; already installed on `shop`). `lost_demand.proposal` (`draft → approved →
+  ordered`, `draft → dismissed`), wizard `lost_demand.proposal.dismiss`, `services/restock.py` (suggested quantity,
+  `04` §8.3: `max(vendor minimum, ceil(add-to-cart × 14 / window days), 1)`). The job proposes once per out-of-stock
+  product with a vendor (`_select_seller`); none while the product has an open proposal (to decide, approved, or
+  ordered and not received; a cancelled RFQ closes it) or one dismissed within the run's window. "Approve" (buyers)
+  puts proposals on a draft RFQ per vendor (Origin "Lost demand"; only RFQs this module made are extended), never
+  confirms; `ordered` follows the buyer's confirmation. "Dismiss" asks a reason ("Other" needs a note). Menu
+  Purchase › Lost demand › Restock proposals (grouped by vendor). **Supervisor's decisions 2026-12-16:** vendor-less
+  products get no proposal and are counted on the run (the asked-for entry is Task 6.3b); only module-made draft
+  RFQs are extended; "open" as above; a dismissal blocks the product for one detection window (found during the
+  manual test: without it the hourly job would propose a dismissed product again). Checks 2026-12-16: `shop test
+  module` 143 passed (9 new in `tests/test_lost_demand_proposal.py`); `shop test tools` 941 passed (13 new in
+  `tools/tests/test_restock.py`); module upgrade on `shop` passed (19.0.0.11.0). A first module-test run had 6
+  failures: the development server's cron thread runs crons on `shop_test` too (Odoo's cron database list ignores
+  `dbfilter`) and had stored a real run before the tests; the job tests now start from empty tables (the root cause
+  is a follow-up; it also makes `test_index_sync` fail now and then, seen once). **Manual test (agent, browser pane,
+  supervisor signed in as admin):** "Run now" → 6 proposals (6 vendors, one each), 0 without vendor; approve two
+  (vendors 02 and 03) → two draft RFQs P00001 (7 units, 25.04) and P00002 (10 units, 41.53), Origin "Lost demand",
+  status RFQ; dismiss without a reason refused ("Missing required fields"), with "Demand not credible" → dismissed;
+  a further run → 0 new proposals. Real records on the development database: 2 draft RFQs, 6 proposals (2 approved,
+  1 dismissed, 3 to decide). Not shown in the browser: two proposals of one vendor on one RFQ (no such pair in the
+  data; covered by a module test).
+- Task 6.2 — Odoo models and scheduled job (M6, FR8): **merged** 2026-12-16 (PR #64, squash commit c56f37a on
+  `develop`). Branch `feat/lost-demand-job`, module 19.0.0.10.0, new dependency `purchase` (supervisor's "go, with
   purchase", 2026-12-16; already installed on `shop`). `lost_demand.run` (`running → done | failed`; window,
   thresholds, what was read, counts, duration, error) and `lost_demand.signal` (one per kind + key, `unique(kind,
   key)`; `active → resolved` when a run no longer detects it and its last event is before that run's window; active
@@ -1027,8 +1051,7 @@ Updated: 2026-12-16 by agent session 18 — **M6**: Task 6.1b merged (PR #62, c1
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.2: manual test passed (agent, browser pane, 2026-12-16); supervisor's "merge" after CI. Then Task 6.3
-  (post its plan).
+- Task 6.3: supervisor's "merge" after CI. Then Task 6.3b (basic asked-for list; post its plan), then 6.4.
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
 - M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).

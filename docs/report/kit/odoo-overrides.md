@@ -339,6 +339,23 @@ error) and `lost_demand.signal` (one per kind + key, database constraint `unique
 when a run no longer detects it and its last event is before that run's window; active again if detected again).
 The whole run is one transaction: no intermediate commit, so a crash leaves nothing half written.
 
+## Task 6.3 — restock proposals and draft RFQs (FR9)
+
+Module 19.0.0.11.0 (new model, wizard, views and menu; dependency `purchase` replaced by `purchase_stock`, so a
+confirmed RFQ makes the receipt that brings the stock back; upgrade with `-u`). No Odoo method overridden. Used,
+read in Odoo 19.0:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `product/models/product_product.py:1067`, `ProductProduct._select_seller` (filters in `_get_filtered_sellers`, l.1038) | picks the vendor line for a quantity; with `quantity=None` the minimum-quantity filter is skipped | the proposal's vendor and the vendor minimum used by the suggested quantity |
+| `purchase/models/purchase_order_line.py:690`, `PurchaseOrderLine._prepare_purchase_order_line` | the values of an RFQ line: vendor price, taxes, description, planned date | "Approve" creates the line with them on a draft RFQ of the vendor (Origin "Lost demand"; one this module made is extended, never a hand-made one); nothing is confirmed |
+| `purchase/models/purchase_order.py:105`, `PurchaseOrder.state`; `purchase_order_line.py:72`, `qty_received` (stored) | the order's status; quantity received through the receipt | the proposal's `ordered` state follows the RFQ (computed, stored; no override of `purchase.order`); a proposal stays open until received or its RFQ is cancelled |
+
+New models: `lost_demand.proposal` (`draft → approved → ordered`, `draft → dismissed`; product, vendor, add-to-cart
+attempts, suggested quantity of `services/restock.py`, quantity editable while to decide, links to the signal, the
+run and the RFQ line) and the wizard `lost_demand.proposal.dismiss` (reason, note). The job makes one draft per
+out-of-stock signal unless the product has an open proposal or one dismissed within the run's window.
+
 ## Wake-up fix (between Task 4.6 and 4.7)
 
 No override. Calls and behaviour relied on, read in Odoo 19.0:
