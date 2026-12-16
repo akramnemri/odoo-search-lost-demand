@@ -1,8 +1,8 @@
 """Lost-demand detection from Odoo (Task 6.1b, FR8): the service of services/lost_demand.py, wired to the
 module's Elasticsearch client, its settings and Odoo's stock.
 
-No table: `lost_demand.detector` only computes. Task 6.2 stores the signals (`lost_demand.signal`) and the
-run (`lost_demand.run`) and calls it from a scheduled action. Until then, from `odoo shell`:
+No table: `lost_demand.detector` only computes. The lost-demand job (Task 6.2, models/lost_demand_run.py)
+calls it and stores the run and the signals. From `odoo shell`, without storing anything:
 
     env["lost_demand.detector"]._detect()            # window of the settings, ending now
     env["lost_demand.detector"]._detect(end=datetime(2026, 12, 16, 12, 0, tzinfo=UTC))

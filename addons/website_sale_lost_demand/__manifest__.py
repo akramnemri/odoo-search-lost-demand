@@ -22,20 +22,26 @@ the commit (ADR-008).
 Task 4.4: add_to_cart and remove_from_cart events from the cart routes (quantities before and after Odoo's
 change), the session stored on the order, and one purchase event per product line when a shop order is
 confirmed (same transaction as the confirmation).
+Task 6.1b: lost-demand detection service (zero-result, unsatisfied and out-of-stock signals; thresholds in
+Website settings).
+Task 6.2: lost-demand runs and signals stored in Odoo by an hourly job (and "Run now"), one run at a time;
+Purchase > Lost demand for buyers and shop managers.
 """,
-    "version": "19.0.0.9.0",
+    "version": "19.0.0.10.0",
     "category": "Website/Website",
     "author": "Lost Demand Project",
     "license": "LGPL-3",
     # Only what this version needs: website_sale_stock for stock quantities in the product index (Task 3.1);
-    # purchase_stock comes with the restock proposals (M6).
-    "depends": ["website_sale", "website_sale_stock"],
+    # purchase for the buyer group and the Purchase menu of the lost-demand signals (Task 6.2); purchase_stock
+    # comes with the restock proposals (Task 6.3).
+    "depends": ["website_sale", "website_sale_stock", "purchase"],
     "external_dependencies": {"python": ["elasticsearch"]},
     "data": [
         "security/website_sale_lost_demand_groups.xml",
         "security/ir.model.access.csv",
         "data/ir_cron_data.xml",
         "views/synonym_views.xml",
+        "views/lost_demand_views.xml",
         "views/res_config_settings_views.xml",
         "views/product_template_views.xml",
         "views/website_templates.xml",

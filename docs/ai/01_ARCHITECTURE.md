@@ -398,12 +398,20 @@ Rules:
    results but got no click within a time limit. Needed for a meaningful hidden-catalog detection score.
 
 **Detection service** (Task 6.1b): `services/lost_demand.py` (pure: queries, rules, trend) and `lost_demand.detector`
-(no table: settings, stock, the module's Elasticsearch client); 6.2 adds the stored records and the scheduled job.
+(no table: settings, stock, the module's Elasticsearch client); Task 6.2 adds the stored records and the scheduled job.
 
 **Job.** An Odoo scheduled action (default hourly, plus a "Run now" button) queries Elasticsearch aggregations on
 `source = shop` events only (REES46 products are not in the Odoo catalog), upserts `lost_demand.signal` records keyed by
 kind + normalized query or product, computes the trend (current window vs previous window), and records a `lost_demand.run`.
 Re-running the job with the same window gives the same result (idempotent).
+
+As built (Task 6.2, `models/lost_demand_run.py`, `models/lost_demand_signal.py`): hourly cron plus "Run now" (runs list,
+shop managers and administrators); one run at a time through a row lock (`try_lock_for_update` on the system parameter
+`website_sale_lost_demand.lost_demand_job_lock`; a second run writes nothing); one transaction per run; an Elasticsearch
+failure gives a `failed` run and leaves the signals untouched. A signal is `active → resolved` when a run no longer
+detects it and its last event is before that run's window (absent for a full window), and active again if detected again;
+until then it keeps the values of its last detection with "In the latest run" off. Buyers (`purchase.group_purchase_user`)
+read signals; shop managers read signals and runs; nobody writes them by hand.
 
 **Actions.**
 
