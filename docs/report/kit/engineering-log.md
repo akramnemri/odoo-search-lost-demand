@@ -270,3 +270,73 @@ Found while building and testing:
 |---|---|---|---|
 | The gate's first verify of the 500-product import exited 1 | the script ran `shop import verify` without `--limit 500`, so the products not yet imported counted as mismatches (the command says so) | re-run with `--limit 500`: 10 of 10; the full verify passed in the gate | a gate script must repeat the documented commands exactly; the tool's own message pointed at it |
 | The gate's search checks showed HTTP 200 but no engine, and "back on Elasticsearch" ran to its 300 s limit | the `X-Lost-Demand-Engine-Used` header is sent only to requests with the load-test key (by design, `shop_search.py`); the script sent none | repeated with the key: 4 of 4 `es_tuned_stock`, fallback while stopped, back on Elasticsearch 46 s after the restart | a check that never sees its signal should fail loudly, not wait out its timeout |
+
+## M6 — Task 6.1a (search ID on add-to-cart events)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The unsatisfied-query signal counts a search as answered by "a click or an add-to-cart with the same `search.id`", but add-to-cart events had no `search.id` (schema `04` §7) | the add is a JSON-RPC call from the product page (`/shop/cart/add`), which never sees the result link's `sid` | the click stores `[template ID, search ID]` in the shopper's Odoo session (server side, at most 20 products); the add route reads it back. No mapping change: `search.id` was already in the event template and the pipeline does not tie it to an event type | check that every field a rule needs is really captured before building the rule; found while planning Task 6.1 |
+| A dictionary keyed by product ID would come back with string keys | Odoo stores session values as JSON (`odoo/http.py`, `Session.__setitem__`) | a list of `[int, str]` pairs, validated on read (anything malformed is ignored) | values that cross a serialisation boundary come back in the boundary's types |
+
+## M6 — Task 6.1b (detection service)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Every result page is its own `search` event with its own `search.id`, so a shopper who clicks on page 2 would leave page 1 "unsatisfied" | page events were chosen in Task 4.3 (one event per page viewed) before the unsatisfied rule was built | the supervisor's decision: a search is its page 1; later pages of the same session and query belong to it, and an answer on any of its pages counts (`04` §8.2) | a unit of counting chosen for one purpose (dashboards) must be checked again for the next (detection) |
+| A crafted test case gave a click an ID of a search shown two hours *after* it, which then counted as an answer | the hand-written scenario was impossible (a search ID exists only once its page is served); the rule accepts answers logged before their page on purpose (host clock steps back up to ~1.4 s) | the scenario's click got an ID of its own; the rule is documented | check by hand that a crafted event set could happen, not only that its expected answer is right |
+| The pure tests use an in-memory index; it could agree with the code and disagree with Elasticsearch | a fake can share the code's misunderstanding | the same scenario runs on a throwaway stream of the real cluster and must give the same signals as the fake (`test_lost_demand_es.py`); a deliberate mutation (weight 5 → 4, `<=` → `<` at 120 s) made the pure tests fail | test the fake against the real system once, then trust it for the edges |
+| The new Elasticsearch test was first not run by `shop test events` | the command lists its test files explicitly (`EVENT_TESTS`) | file added to the list (68 tests) | after adding an `es` test, check that the count of the command went up |
+
+## M6 — Task 6.2 (lost-demand job)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The plan had a commit after creating the run record (so a `running` run is visible), and a row lock for one run at a time | a commit ends the transaction and releases every row lock taken in it | one transaction per run, no intermediate commit; `running` is never seen from outside, a crash leaves nothing | a row lock and a mid-job commit do not mix: pick one |
+| Odoo's own cron lock looked sufficient | `IrCron._acquire_one_job` locks the cron's row for the scheduler only; "Run now" is not a cron run | the job locks its own row (system parameter) with `try_lock_for_update` | check every way a job can start, not only the scheduler |
+| The new test file did not run: still 128 tests | Odoo finds module tests through `tests/__init__.py` imports | import added: 134 tests | after adding a test file, check that the test count went up |
+| `HttpCase` page timeout in `test_events` (product page 8 s) | `shop test tools` ran on the host at the same time as the module tests | rerun alone: pass | run the module tests alone on this laptop |
+| "Run now" failed in the browser with `takes 1 positional argument but 2 were given`, while its unit test passed | a list header button sends the selected record IDs as the first argument (`odoo/service/model.py::call_kw`); an `@api.model` method gets them as an extra argument; the test called the method directly | no `@api.model` on the button method; the test calls it through `call_kw`, as the web client does | test a button through the same entry point as the web client |
+| Group rows of the signals list showed sums of values and shoppers | numeric fields aggregate with `sum` by default (`orm/fields_numeric.py`) | `aggregator=None` on value, shoppers and previous value | a sum over different queries or products is not a number to show |
+
+## M6 — Task 6.3 (restock proposals)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The job tests found a real run and signals ("24 rims 6 lug") in the throwaway test database | the development server's cron thread runs every database's crons: Odoo's cron database list ignores `dbfilter`, so it ran the detection on `shop_test` right after the module was installed there (52 cron jobs on `shop_test` in 5 minutes) | the job and proposal tests start from empty tables; root cause fixed in the follow-up below (a product-sync test also failed once; the "same lock" explanation first given here was wrong, see below) | a throwaway database next to a running server is not isolated from that server's crons |
+| A dismissed proposal would have come back at the next hourly run | the agreed "open" rule (draft, approved, ordered until received) does not cover dismissed proposals | supervisor's decision: a dismissal blocks new proposals for that product for one detection window | follow a rule through the next run of the job, not only through one action |
+| `Form` refused to save the dismiss wizard without a note | the view's `required="reason == 'other'"` is enforced by the test `Form` as by the web client | the model check is tested on the model, the view rule through `Form` | a view rule is part of the behaviour: test both layers |
+| Group totals of the proposals list summed quantities of different products | numeric fields aggregate with `sum` by default; the change needs a module upgrade, a restart is not enough | `aggregator=None`; module upgraded | after changing a field's attributes, upgrade, not only restart |
+
+## M6 — Task 6.3b (basic "customers asked for" entries)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| A module change made in a git worktree was not what `shop test module` tested | the `odoo` container mounts `./addons` of the folder it was last started from; `docker compose exec` does not change mounts | recreate `odoo` from the worktree (`docker compose up -d --no-build --wait odoo`) before testing; back from the main folder afterwards | check `docker inspect` mounts before trusting a module-test run from another folder |
+| The first trend expectation of a new test was wrong ("up") | the detector's fake answers the previous window like the current one, so the trend is "flat", as on the signal | the test compares the entry's trend with its signal's | derive expectations from the fake, not from the scenario one has in mind |
+
+## M6 — Task 6.4a (full-loop scenario)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Planned order "product out of stock → shoppers search for it" failed: 0 of 30 products were found within 3 result pages of their own name once sold out | the shop's stock rule (FR3, tiered, Task 3.3/3.5) keeps the 1,000 best hits, then puts every in-stock hit before every sold-out one: a sold-out product sits behind hundreds of in-stock matches | supervisor's decision: shoppers click the product while it is in stock, then it sells out; the detection rule wants exactly this (demand in the window, free stock <= 0 now) | the in-stock rule and the out-of-stock signal pull in opposite directions: search alone produces little demand for a product once it is sold out |
+| The first passed run took 20.6 s to see the stock-out in the index (usually ~2 s) | Elasticsearch had node failures at that moment (Odoo log: node failed, then alive, circuit opened once) | the scenario records the engine of every search page (`es_*` or `odoo_fallback`) in `run.json` and in the shoppers' stage | record which engine answered whenever a timing may include a fallback |
+| `product_variant_count` in a JSON-2 search domain: HTTP 500 | computed, not stored, no search method in Odoo 19 | filtered after `read` | check a field is stored or searchable before putting it in a domain |
+| Index `free_qty` 3 while Odoo's stock was 6 after the first receipt | 3 units went to waiting deliveries (`outgoing_qty` 3): `free_qty` = on hand − reserved | none needed; the scenario waits for `free_qty > 0`, not for the received quantity | in-stock means free quantity, not on-hand quantity |
+
+## M6 — Task 6.4b (milestone gate)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Items 3–10 of the gate's first pass failed (`Invalid field 'brand' on 'product.template'`, model `lost_demand.proposal` missing, no product index) | the new gate script ran `shop db create` and never installed `website_sale_lost_demand` in `shop` (`db create` installs only Odoo's standard modules; the M5 script had a separate install step) | resumed on the same stack from `odoo module install -c /etc/odoo/odoo.conf -d shop website_sale_lost_demand`; items 2–10 then passed | keep the gate script of the last milestone and extend it, instead of writing it again from the note |
+| `snapshot restore` cancelled itself in the script ("Type the database name (shop) to confirm") | the command asks for a typed confirmation, and the script gave it no input | the confirmation piped in (`echo shop \|`); because the first pass had already renamed the company, the resumed snapshot held the changed name, so the restore was checked again after the gate with a new change (back in 47 s) | a check must change something that the snapshot does not hold, or it proves nothing |
+| The first shop search after the full import and index rebuild answered HTTP 500 after 172 s; the development server reloaded and refused the next three requests | the request was stuck in Odoo's own price-range query (`website_sale/controllers/main.py:390`, `env.execute_query`) past Odoo's 120 s limit (`virtual real time limit (150/120s)`); at the same time Elasticsearch answered nothing for about 90 s (product sync: no answer within 30 s). Not reproduced; the machine stalling (C: 94 % full, Elasticsearch at 2.7 of 3 GB) or a cold database after 19,369 inserts are both possible, not established | none; every search afterwards passed (4 of 4 `es_tuned_stock` in about 0.3 s, repeated after the gate) | the Elasticsearch timeout protects the search call only: an Odoo query of the same page can still hang; watch the first search after a bulk import at the next gate |
+
+## M6 — follow-up of Task 6.3 (crons of the throwaway test database)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| While `shop test module` ran, the development server ran every cron on `shop_test` too (52 jobs in 5 minutes, among them the lost-demand detection reading the real `shop-events`) | Odoo 19's cron threads take `config['db_name'] or list_dbs(True)` (`odoo/service/server.py:99-100`); `list_dbs(True)` lists every database of the PostgreSQL user and `dbfilter` only filters web requests (`odoo/http.py:389`). `odoo.conf` has no `db_name` on purpose (a missing `db_name` is created blank at start, `odoo/cli/server.py:101-105`) | `docker/odoo/server_database.py` (called by `entrypoint.sh`) adds `--database <ODOO_DB_NAME>` to the server's command once that database exists and `base` is installed, and `--max-cron-threads=0` before; `shop db create`/`reset` restart odoo at the end; `shop test module` refuses to run when the server has neither | `dbfilter` restricts web requests, not the crons; to isolate a database on a shared server, name the database |
+| Was the real index written from `shop_test`? | — | no: the product-sync and event-flush jobs return at once outside the shop database (`serves_the_shop`, `models/index_queue.py:60-64`, since Tasks 3.2/4.3); the detection only reads `shop-events` and writes into `shop_test` | a guard written for a hypothetical case caught the real one |
+| `test_index_sync` failed once while the crons ran on `shop_test`; the Task 6.3 row blamed a shared lock | not that: PostgreSQL advisory locks are per database, and the sync job returns before taking `REBUILD_LOCK` on `shop_test`. The run's log was overwritten, so the exact cause stays unknown (other crons were writing to `shop_test` at the same time) | with no cron on `shop_test`, three module-test runs in a row passed (143 tests each) and the server logged no `shop_test` line | write down the failing log before explaining a flaky test |
+| The first CI run of the fix failed (`module` job: the new check refused to run) | the CI starts the stack without the shop database, so the server could not be given `--database`, and its crons ran on `shop_test` there too | without the shop database the server runs no cron thread at all (`--max-cron-threads=0`), which the check accepts | a guard written for the laptop must also hold on the CI's stack |
+| The first local lint passed, the CI lint failed (3 long lines) | pre-commit checks only tracked files: the two new files were not added yet | wrapped the lines | `git add` new files before the local lint |

@@ -1,5 +1,7 @@
 """Shop events: build `search`, `click` and `product_view` events (Task 4.3, FR6), `add_to_cart`,
-`remove_from_cart` and `purchase` events (Task 4.4).
+`remove_from_cart` and `purchase` events (Task 4.4). An `add_to_cart` carries the `search.id` of the search
+that led the shopper to the product, when there is one (Task 6.1a): the unsatisfied-query signal (04 §8.2)
+counts a search as answered when a click or an add-to-cart carries its ID.
 
 Pure Python, no `odoo` import: the controllers (controllers/main.py, controllers/cart.py) and the order
 confirmation (models/sale_order.py) gather the values and call these builders; models/event_outbox.py stores
@@ -50,6 +52,12 @@ MAX_POSITION = 10_000
 # Cart events: the direction is the event type, `cart.quantity` the size of the change (always > 0).
 ADD_TO_CART = "add_to_cart"
 REMOVE_FROM_CART = "remove_from_cart"
+
+# Searches remembered for the cart (Task 6.1a): an add-to-cart request carries no `sid`, so a click on a
+# search result stores [template ID, search ID] in the shopper's Odoo session (server side), and the add of
+# that product reads it back. One pair per product, the newest last; the oldest are dropped past the limit.
+CLICKED_SEARCHES_KEY = "lost_demand_clicked_searches"
+MAX_REMEMBERED_SEARCHES = 20
 
 # Email: something@domain.tld. Phone: 7 to 15 digits, maybe a leading +, with spaces, dots, dashes or
 # brackets between them. Long plain numbers (13-digit barcodes) are masked too: privacy before detail.
@@ -159,6 +167,53 @@ def parse_click(sid: Any, pos: Any) -> tuple[str, int] | None:
         return None
     position = int(pos)
     return (search_id, position) if 1 <= position <= MAX_POSITION else None
+
+
+# --- searches remembered for the cart (Task 6.1a) ---
+
+
+def _search_id(value: Any) -> str | None:
+    """`value` when it is a UUID written the way our links write it (lower case, with dashes), else None."""
+    if not isinstance(value, str) or len(value) != 36:
+        return None
+    try:
+        return value if str(uuid.UUID(value)) == value else None
+    except ValueError:
+        return None
+
+
+def _remembered_pairs(remembered: Any) -> list[tuple[int, str]]:
+    """The well-formed (template ID, search ID) pairs of a session value, oldest first. The value comes from
+    the session file, so anything else (another shape, a bool, a malformed ID) is dropped, never raised."""
+    if not isinstance(remembered, list):
+        return []
+    pairs = []
+    for item in remembered:
+        if not isinstance(item, list | tuple) or len(item) != 2:
+            continue
+        template_id, search_id = item
+        if isinstance(template_id, int) and not isinstance(template_id, bool) and _search_id(search_id):
+            pairs.append((template_id, search_id))
+    return pairs
+
+
+def remember_clicked_search(remembered: Any, template_id: int, search_id: str) -> list[list[Any]]:
+    """The session value after a click on product `template_id` from search `search_id`: this pair becomes the
+    newest, replacing an older one for the same product; at most MAX_REMEMBERED_SEARCHES pairs are kept.
+    Lists, not tuples: Odoo stores session values as JSON (odoo/http.py, `Session.__setitem__`)."""
+    if _search_id(search_id) is None:
+        raise ValueError("a remembered search needs a search ID written as a UUID")
+    kept = [[tid, sid] for tid, sid in _remembered_pairs(remembered) if tid != template_id]
+    kept.append([template_id, search_id])
+    return kept[-MAX_REMEMBERED_SEARCHES:]
+
+
+def clicked_search(remembered: Any, template_id: int) -> str | None:
+    """The search ID of the last click on product `template_id` remembered in the session, else None."""
+    for tid, search_id in reversed(_remembered_pairs(remembered)):
+        if tid == template_id:
+            return search_id
+    return None
 
 
 # --- builders ---
@@ -319,14 +374,20 @@ def cart_event(
     event_type: str,
     quantity: int,
     product: ProductFacts,
+    search_id: str | None = None,
     moment: datetime | None = None,
 ) -> dict[str, Any]:
-    """A product added to or removed from the cart; `quantity` is the size of the change."""
+    """A product added to or removed from the cart; `quantity` is the size of the change. `search_id`: the
+    search that led to the product (add_to_cart only); absent when it was not reached from a search."""
     if event_type not in (ADD_TO_CART, REMOVE_FROM_CART):
         raise ValueError(f"not a cart event type: {event_type!r}")
     if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
         raise ValueError("a cart event needs a whole quantity above 0")
+    if search_id is not None and (event_type != ADD_TO_CART or _search_id(search_id) is None):
+        raise ValueError("only an add_to_cart carries a search ID, written as a UUID")
     event = _base(origin, event_type, moment)
+    if search_id is not None:
+        event["search"] = {"id": search_id}
     event["product"] = _product(product)
     event["cart"] = {"quantity": quantity}
     return event

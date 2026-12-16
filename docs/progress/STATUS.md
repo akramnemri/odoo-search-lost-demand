@@ -1,15 +1,205 @@
 # STATUS
 
-Updated: 2026-12-16 by agent session 16 — 4-worker stall fixed and merged (PR #56, b7bc541); **Task 5.4: M5 regression gate passed**, milestone note and changelog written, PR open, waiting for the supervisor's review before the release
+Updated: 2026-12-16 — **M6**: Task 6.4b regression gate run (items 2–3, 5–7, 9, 10 pass; 2 points not clean), M6 note
+written; docs PR to `develop` open; then the release PR `develop` → `main` and tag `m6-loop"
 
 ## Current position
-- Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
+- Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
+  `develop` → `main` merge commit aea610b; annotated tag `m5-shoppers` (tag object 19ebb38 → aea610b, checked on
+  GitHub 2026-12-16). M4 released 2026-12-04: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
   `develop` → `main` merge commit a6065df; annotated tag `m4-events` (tag object 3506e73 → a6065df, checked on
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **5.4 — Milestone note and promotion** (M5) — state: **gate passed, PR open, waiting for the
-  supervisor's review**. Branch `docs/m5-checkpoint`. Regression gate 2026-12-16 (items 1–6, 9, 10) on an isolated
+- Current task: **6.4b — Regression gate, M6 note, release, tag `m6-loop`** (M6; plan "go" 2026-12-16, defaults
+  accepted: item 7 by `shop scenario full-loop --auto`, gate and docs in one PR, item 8 not run (M7)). Branch
+  `docs/m6-release`. Regression gate 2026-12-16 (items 1–7, 9, 10) on an isolated stack at develop 65210b6
+  (worktree `../worktrees/m6-gate`, Compose project `odoo-search-lost-demand-regress`, empty volumes; real stack
+  stopped meanwhile, volumes untouched, restarted after): **pass** — module tests 168 of 168 (`--es`), snapshot
+  restore 47 s, import 500 twice (2nd unchanged) and full 866 s, verify 10/10 twice, index 19,869 in 72 s, fallback
+  with Elasticsearch stopped (back on it at 104 s), product freshness p95 4.47 s, event freshness p95 1.22 s,
+  dashboards imported, **full loop 9 of 9 stages in 19.06 s** (proposal → draft RFQ P00001 → received; run
+  `scenario-full-loop-20261216T211631Z`), Locust smoke 139 requests 0 errors, NDCG `es_tuned` 0.5323 vs 0.5320.
+  **Not clean:** clean start 309 s (target 300 s); the first search after the full import and index rebuild
+  answered HTTP 500 after 172 s (stuck in Odoo's price-range query past the 120 s limit, Elasticsearch silent at the
+  same time; the server reloaded; all later searches passed; cause not established). Two gate-script mistakes (no
+  module install after `db create`; the restore's typed confirmation) made the first pass fail from item 3: resumed
+  on the same stack; details in `docs/report/notes/M6.md` and the engineering log. Logs (not in git):
+  `local/logs/m6-gate-20261216.log`, `...-resume.log`, `m6-gate-test-module.log`, script `local/m6-gate.sh` and
+  `local/m6-gate-resume.sh`. Regress project removed with `down -v` on it only (supervisor's OK 2026-12-16), with
+  the worktree; real stack restarted (healthy in 115 s, doctor 58 OK, 1 WARN disk, 0 FAIL), its volumes untouched. Docs: `docs/report/notes/M6.md`, `CHANGELOG.md` (`m6-loop`),
+  report kit (engineering log 6.4b, results index, report outline).
+- Task 6.4a — Full-loop scenario (M6, FR8–FR9; split of Task 6.4 accepted 2026-12-16: 6.4a the
+  scenario command, 6.4b the regression gate, M6 note, release and tag `m6-loop`): **merged** 2026-12-16 (PR #69,
+  squash commit 65210b6 on `develop`); manual test passed. Branch `feat/full-loop-scenario`;
+  module unchanged (19.0.0.12.0); no dependency, index, schema or `.env` change. `uv run shop scenario full-loop
+  [--auto] [--shoppers 6] [--wait 1800] [--seed]` (`tools/shoptools/scenario.py`,
+  `tools/shoptools/odoo_scripts/run_lost_demand_job.py`): choose a product (published, storable, one variant,
+  with a vendor, stock >= 1, never proposed; seeded draw) that its name's first 6 words find within 3 result
+  pages → 6 scripted virtual shoppers (`traffic: virtual`, run ID in `labels.run_id`) search and click it →
+  clicks searchable → it sells out (inventory adjustment to 0, index `free_qty <= 0`) → the job runs once
+  through `odoo shell` (`_run_job(trigger="manual")`, so the integration user needs no new rights) → proposal
+  → approve → confirm RFQ → validate receipt (the buyer in Odoo, the command polls; or `--auto` over JSON-2:
+  `action_approve`, `purchase.order.button_confirm`, `stock.picking.button_validate`) → stock > 0 in Odoo and
+  in the index → a probe search finds it and its page sells it. Each stage timed; `run.json` in
+  `results/scenario-full-loop-<time>/` (also on failure), table `results/summary/scenario-full-loop.md`.
+  **Supervisor's decision 2026-12-16: shoppers click while the product is in stock, then it sells out** (not
+  the roadmap's order "out of stock → shoppers search"): sold out, a product comes after every in-stock hit of
+  the 1,000 best (FR3 tiered rule), and 0 of 30 products were found within 3 result pages of their own name
+  (runs `scenario-full-loop-20261216T192002Z`, `...T192147Z`, failed, stock put back). The detection rule
+  needs exactly this order (demand in the window, free stock <= 0 now).
+  Checks 2026-12-16: `shop test tools` 985 passed (16 new in `tools/tests/test_scenario.py`); lint passed;
+  six real `--auto` runs on `shop`: 1 passed with the first design (`...T191621Z`, 43.6 s, product 10480, its
+  first stage 20.6 s while Elasticsearch had node failures), 3 failed (above), then 2 passed with the final
+  design (`...T192610Z` 20.6 s; reference `scenario-full-loop-20261216T193209Z` on 2e7007d, **17.9 s**, buyer steps 0.7 s; "-dirty" only
+  from the untracked poster folder, see Open issues). Records left on `shop` by the passed runs: runs 15, 16,
+  18, proposals 7–9 (ordered), purchase orders P00003–P00005 confirmed, receipts WH/IN/00001–00003 done
+  (products 10480, 10481, 10482). Not run: `shop test module` (module unchanged), doctor.
+  **Manual test (supervisor, human mode, 2026-12-16): passed.** Run `scenario-full-loop-20261216T193803Z` (git 564a7f9, "-dirty" from the
+  poster folder only): product 10483 (stock 5, position 1), 6 shoppers, sold out → beyond page 3, run 19
+  proposal 10 (1 unit, Synthetic Vendor 04; 0 add-to-cart, so the heuristic's minimum of 1) → approved
+  (P00006), confirmed, receipt WH/IN/00004 validated → stock 1, position 1 again, page sells it. **Loop closed
+  in 371.91 s: buyer 353.65 s, the rest 18.26 s**; table `results/summary/scenario-full-loop.md` (now this
+  run). Screenshots S6.9–S6.12 taken. The supervisor approved the three other open proposals with it (from
+  the Task 6.3 manual test), so draft RFQs P00007–P00009 also exist on `shop` (not confirmed).
+- Task 6.3b — Basic "customers asked for" entries (M6, basic FR10): **merged** 2026-12-16 (PR #68, squash commit
+  736cf4d on `develop`); manual test passed in the browser pane; `odoo` runs from the main folder again. Branch
+  `feat/asked-for-basic`, module
+  19.0.0.12.0, no new dependency. `lost_demand.asked_for` (`new → handled | ignored`, `handled → new`), wizard
+  `lost_demand.asked_for.handle`; menu Purchase › Lost demand › Customers asked for. Last in each run
+  (`lost_demand.asked_for._upsert`): one `query` entry per query with a zero-result or unsatisfied signal (counts
+  summed, most distinct shoppers, trend by the detection's rule), one `product` entry per out-of-stock product
+  without a vendor (`_propose` now returns their IDs); keyed by kind + key, idempotent; an entry not detected keeps
+  its values with "In the latest run" off. Buyers: "Mark handled" (what was done; "Other" needs a note), "Ignore"
+  (final in this version), "Reopen" (handled only); a run whose window starts after the handling and detects it
+  again sets it back to new (as for dismissals). Run fields "Asked for: new" and "Asked for: back". Access: buyers
+  read/write (actions only, no create), shop managers read, administrators delete. Checks 2026-12-16: `shop test
+  module` 151 passed three runs in a row (8 new in `tests/test_lost_demand_asked_for.py`; a first run had 1
+  failure, a wrong trend expectation in the new test, fixed); `shop test tools` 968 passed, 1 skipped
+  (`data/processed` absent in the worktree); compose config OK; module upgrade on `shop` passed (19.0.0.12.0),
+  then `docker compose restart odoo`; 0 entries on `shop` until the next run. The `odoo` container was recreated
+  from the worktree (`../worktrees/asked-for`) to mount its `addons`: start it again from the main folder after
+  the merge. Not run: `shop test module --es`, `shop test events` (no Elasticsearch code changed; the CI runs
+  `--es`), doctor.
+  **Manual test (agent, browser pane, supervisor signed in as admin, 2026-12-16):** "Run now" → run 12: 27
+  signals, 0 proposals, 0 without vendor, "Asked for: new" 20 (21 query signals, one query with both kinds
+  merged); the list shows 20 new query entries (count, shoppers, trend, last seen; grouped by status, folded by
+  Odoo's default); "zqvortle" → Ignore → Ignored, no button left; "theottle cable" → Mark handled, "Other"
+  without a note refused (field required), with a note → Handled, "Reopen" offered; a further "Run now" (run
+  14) → 0 new, 0 back, the handled entry stays handled. Database: 18 new, 1 handled, 1 ignored. Found and fixed:
+  an empty "Action taken" label on ignored entries (form only; module upgraded again, `shop test module` 151
+  passed). Not shown in the browser: a vendor-less product entry (none on `shop`: all 6 out-of-stock products
+  have a vendor; covered by module tests) and a handled entry coming back (needs a later window; module test).
+- Follow-up of Task 6.3 — **crons of the throwaway test database** (2026-12-16, side session): **merged**
+  2026-12-16 (PR #66, squash commit d63b389 on `develop`; CI green, all 6 checks). Branch `fix/cron-test-db`
+  (deleted). Other machines: `docker compose build odoo`, then `docker compose up -d odoo`, once. Cause: Odoo 19's cron threads run the
+  jobs of `config['db_name'] or list_dbs(True)` (`odoo/service/server.py:99-100`), and `dbfilter` does not apply
+  to them, so the development server ran every cron of `shop_test` during the module tests. The real product
+  index, synonyms and event stream were never written from `shop_test` (`serves_the_shop`). Fix:
+  `docker/odoo/server_database.py` (via `entrypoint.sh`) starts the server with `--database <ODOO_DB_NAME>` once
+  that database exists and is initialized (never a blank auto-created one), and with `--max-cron-threads=0`
+  before (supervisor's decision 2026-12-16, after the first CI run failed: the CI has no shop database);
+  `shop db create`/`reset` restart odoo at the end (step 5/5); `shop test module` refuses to run when the
+  server has neither (`require_isolated_server`). Needs an image rebuild and a recreate of `odoo` (done on
+  this laptop 2026-12-16). Checks 2026-12-16: `shop test module` 143 passed three runs in a row
+  (226 s, 201 s, 201 s), 0 `shop_test` lines in the development server's log over the three runs, crons still
+  running on `shop`; after the CI change, one more run: 143 passed, 0 `shop_test` lines; `shop test tools` 968
+  passed, 1 skipped (`data/processed` absent in the worktree); compose config OK. In the container, the start
+  helper gives `--max-cron-threads=0` for a missing database. Not run here: `shop test module --es` (the CI
+  runs it), doctor; the restart step of `shop db create`/`reset` (unit-tested only: would need a missing or
+  dropped shop database).
+- Task 6.3 — Restock proposals and draft RFQs (M6, FR9): **merged** 2026-12-16 (PR #65, squash commit 3b8e19b on
+  `develop`); manual test passed in the browser pane. Branch `feat/restock-proposals`, module 19.0.0.11.0, dependency
+  `purchase_stock` (replaces `purchase`; already installed on `shop`). `lost_demand.proposal` (`draft → approved →
+  ordered`, `draft → dismissed`), wizard `lost_demand.proposal.dismiss`, `services/restock.py` (suggested quantity,
+  `04` §8.3: `max(vendor minimum, ceil(add-to-cart × 14 / window days), 1)`). The job proposes once per out-of-stock
+  product with a vendor (`_select_seller`); none while the product has an open proposal (to decide, approved, or
+  ordered and not received; a cancelled RFQ closes it) or one dismissed within the run's window. "Approve" (buyers)
+  puts proposals on a draft RFQ per vendor (Origin "Lost demand"; only RFQs this module made are extended), never
+  confirms; `ordered` follows the buyer's confirmation. "Dismiss" asks a reason ("Other" needs a note). Menu
+  Purchase › Lost demand › Restock proposals (grouped by vendor). **Supervisor's decisions 2026-12-16:** vendor-less
+  products get no proposal and are counted on the run (the asked-for entry is Task 6.3b); only module-made draft
+  RFQs are extended; "open" as above; a dismissal blocks the product for one detection window (found during the
+  manual test: without it the hourly job would propose a dismissed product again). Checks 2026-12-16: `shop test
+  module` 143 passed (9 new in `tests/test_lost_demand_proposal.py`); `shop test tools` 941 passed (13 new in
+  `tools/tests/test_restock.py`); module upgrade on `shop` passed (19.0.0.11.0). A first module-test run had 6
+  failures: the development server's cron thread runs crons on `shop_test` too (Odoo's cron database list ignores
+  `dbfilter`) and had stored a real run before the tests; the job tests now start from empty tables (the root cause
+  is a follow-up; it also makes `test_index_sync` fail now and then, seen once). **Manual test (agent, browser pane,
+  supervisor signed in as admin):** "Run now" → 6 proposals (6 vendors, one each), 0 without vendor; approve two
+  (vendors 02 and 03) → two draft RFQs P00001 (7 units, 25.04) and P00002 (10 units, 41.53), Origin "Lost demand",
+  status RFQ; dismiss without a reason refused ("Missing required fields"), with "Demand not credible" → dismissed;
+  a further run → 0 new proposals. Real records on the development database: 2 draft RFQs, 6 proposals (2 approved,
+  1 dismissed, 3 to decide). Not shown in the browser: two proposals of one vendor on one RFQ (no such pair in the
+  data; covered by a module test).
+- Task 6.2 — Odoo models and scheduled job (M6, FR8): **merged** 2026-12-16 (PR #64, squash commit c56f37a on
+  `develop`). Branch `feat/lost-demand-job`, module 19.0.0.10.0, new dependency `purchase` (supervisor's "go, with
+  purchase", 2026-12-16; already installed on `shop`). `lost_demand.run` (`running → done | failed`; window,
+  thresholds, what was read, counts, duration, error) and `lost_demand.signal` (one per kind + key, `unique(kind,
+  key)`; `active → resolved` when a run no longer detects it and its last event is before that run's window; active
+  again if detected again), `models/lost_demand_run.py`, `models/lost_demand_signal.py`. Hourly cron
+  (`_cron_detect`) and "Run now" (runs list, shop managers and administrators). Run lock: `try_lock_for_update` on
+  the system parameter `website_sale_lost_demand.lost_demand_job_lock` (data); a second run writes nothing. Views
+  and menus: Purchase › Lost demand (Signals for buyers and shop managers; Runs for shop managers), Website ›
+  Reporting › Lost demand (shop managers). Read-only for every group; administrators may delete. **Changes from the
+  plan** (accepted by the supervisor 2026-12-16): no intermediate commit (one transaction per run: a commit would release the lock, and a crash
+  leaves nothing half written), so `running` is never seen from outside; a signal not detected but not yet resolved
+  keeps the values of its last detection with "In the latest run" off (not value 0, which would read as "no
+  demand"); buyers may also read runs (the signal form links to them); the lock is a system parameter row, not a new
+  model. Checks 2026-12-16: `shop test module` 134 passed (6 new in `tests/test_lost_demand_job.py`; a first run had
+  1 error, an `HttpCase` page timeout in `test_events` while `shop test tools` ran at the same time, and did not
+  include the new file; both fixed, rerun alone); `shop test tools` 928 passed; compose config OK; doctor 58 OK, 1
+  WARN (free disk 33 GB, as before); module upgrade on `shop` passed (19.0.0.10.0), then `docker compose restart
+  odoo`. Informal reading (development database, not a reported result): the cron ran at once after the restart
+  (run 1, 13:27:28 UTC, 27 signals in 3.2 s: 6 zero-result, 15 unsatisfied, 6 out-of-stock); two runs by hand on
+  the same window gave 27 signals, 0 new, 0 resolved. Not run: `shop test module --es`, `shop test events` (no
+  Elasticsearch code changed).
+  **Manual test run by the agent in the browser pane** (supervisor signed in as admin, 2026-12-16): "Run now" first
+  failed ("Oops", `TypeError: action_run_now() takes 1 positional argument but 2 were given`): a list header button
+  sends the selected IDs as the first argument (`odoo/service/model.py::call_kw`), and the method was `@api.model`;
+  the unit test had called it directly. Fixed (no decorator; the test now calls it through `call_kw` like the web
+  client). Retest: "Run now" opens the run's form, Done, 27 signals, window Dec 9 → Dec 16; signals list read-only
+  (no New), grouped by kind with Active on; signal form links its product and runs. Two cosmetic fixes found there:
+  run names were in UTC while the fields show local time (now `format_datetime` in the user's time zone), and group
+  rows summed values and shoppers across signals (now no aggregate). Menus and read access per user, checked in
+  `odoo shell` with temporary users rolled back: buyer → Purchase › Lost demand › Signals only, reads signals;
+  shop manager (with or without other rights) → Website › Reporting › Lost demand (Signals, Runs), reads both;
+  plain employee → no menu, no read. All pass. After the fixes: module upgrade on `shop`, Odoo restarted, `shop
+  test module` 134 passed. Not changed: run thresholds and "read from Elasticsearch" show as raw JSON on the run form.
+- Task 6.1b — detection service (M6, FR8): **merged** 2026-12-16 (PR #62, squash commit c11738f on `develop`).
+  Branch `feat/lost-demand-detection`, module 19.0.0.9.0. `services/lost_demand.py` (pure: composite aggregations,
+  the three rules of `04` §8.2, trend against the previous window) and `lost_demand.detector` (no table;
+  `_detect(end=None)` from `odoo shell`; `admin_call`, read only on `shop-events`; stock = the product index's
+  `free_qty`, storable products only); eight thresholds in Website › Settings › "Lost-demand detection" (system
+  parameters `website_sale_lost_demand.detect_*`, checked by a constraint). **Supervisor's decision 2026-12-16:** a
+  search is its page 1 for the unsatisfied signal (later pages of the same session and query belong to it; an
+  answer on any page within 120 s of that page counts); recorded in `04` §8.2, not yet in the protocol (see
+  "Waiting"). Tests: 40 pure (`tools/tests/test_lost_demand.py`, crafted scenario `lost_demand_cases.py`), 2 on
+  the real cluster (`test_lost_demand_es.py`, same signals as the in-memory index; added to `shop test events`), 6
+  module tests. Checks 2026-12-16: `shop test tools` 928 passed; `shop test events` 68 passed; `shop test module`
+  126 passed; `--es` 143 passed; compose config OK; module upgrade (`-u`) on `shop` passed (19.0.0.9.0). Informal
+  reading (development database, 7 days ending 2026-12-16 04:39:55 UTC, mostly virtual traffic): 5,301 search pages
+  and 1,920 products read in 4.4 s; 5 zero-result, 15 unsatisfied and 6 out-of-stock signals. Not a reported result.
+  Manual test run by the agent in the browser pane (supervisor signed in, 2026-12-16): settings block shows the 8
+  defaults; window 0 refused on Save (discarded, no parameter stored); `zqvortle` searched 3 times from 2 sessions →
+  `_detect()` gives a zero-result signal, value 3, sessions 2, trend `up`. All pass. At the supervisor's request the
+  refusal now names each wrong field by its label ("Window (days)" ...), not the service's name (`window_days`);
+  `shop test module` 128 passed after the change.
+- **6.1a — search ID on add-to-cart events** (M6, FR6 for FR8): **merged** 2026-12-16 (PR #60, squash commit
+  f9931be on `develop`; branch deleted). Manual test run by the agent in the browser pane at the supervisor's
+  request (after `docker compose restart odoo` to load the code): search `windex` → click result 2 → add:
+  `add_to_cart` carries the search's `search.id`; product from a category page → add: no `search`; quantity
+  raised on the cart page: no `search`. All pass. CI's first `lint` failed (extra blank line at the end of
+  `engineering-log.md`, edited after the local lint run); fixed in 77c015a. Supervisor's decision 2026-12-16 (Task 6.1 plan): add
+  `search.id` to cart events so the unsatisfied signal can count "no click **or add-to-cart**" (`04` §8.2); Task 6.1
+  split into 6.1a (this) and 6.1b (detection service). A click stores `[template ID, search ID]` in the shopper's
+  Odoo session (at most 20 products); `/shop/cart/add` (and `quick_add`) reads it into each `add_to_cart`. No
+  mapping or pipeline change (`search.id` already in the template); module version unchanged (controllers only).
+  Docs: `04` §7, `01` §9, report kit (`odoo-overrides.md`, `engineering-log.md`, `report-outline.md` 6.1a).
+  Limits: cart events before this change have no ID; adds from the cart page, reorder and the shop grid without
+  a product-page click carry none.
+- Task 5.4 — Milestone note and promotion: **done** 2026-12-16 (PR #57, e732b8b; release PR #58, aea610b; tag
+  `m5-shoppers`). Branch `docs/m5-checkpoint`. Regression gate 2026-12-16 (items 1–6, 9, 10) on an isolated
   stack at develop b7bc541: **all pass** (clean start 204 s, module tests 131 of 131, restore 71 s, import and verify,
   search and fallback, product and event freshness p95 about 1 s, dashboards, Locust smoke 0 errors, NDCG `es_tuned`
   0.5321 vs 0.5320); details in `docs/report/notes/M5.md`. Two gate-script mistakes (verify without `--limit`,
@@ -894,6 +1084,10 @@ Updated: 2026-12-16 by agent session 16 — 4-worker stall fixed and merged (PR 
   `pyproject.toml`); ruff ignores F401 in addon `__init__.py` and B018 in manifests (Odoo conventions)
 
 ## Open issues / risks
+- **First shop search after a full import and index rebuild hung 172 s** (M6 gate, 2026-12-16): HTTP 500 at Odoo's
+  120 s limit inside `website_sale`'s price-range query, Elasticsearch silent at the same time, server reloaded;
+  not reproduced, cause not established. Watch it at the next gate. Clean start 309 s at the same gate (target 300 s).
+- **Free disk on C: 26–29 GB** (2026-12-16, down from 37 GB at M5): the doctor's minimum is 20 GB.
 - **Every run is marked `git_dirty`** (found 2026-12-15): `snapshot.git_sha` counts untracked files, and
   `docs/report/poster/` stays untracked on purpose, so every `run.json` on this machine says dirty (also the 4
   December NDCG run). To decide: ignore untracked files in the check, or keep it strict.
@@ -946,6 +1140,12 @@ Updated: 2026-12-16 by agent session 16 — 4-worker stall fixed and merged (PR 
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
+- M6 release: merge of the docs PR, then of the release PR `develop` → `main`; OK to push tag `m6-loop`
+- Decide: detection thresholds from the dev data (hidden-dev) in ADR-010, planned "at M6" by `01` open question 4,
+  not done in M6 (the defaults of `04` §8.2 are in use)
+- Decide whether to amend the evaluation protocol (v1.3, like PR #52 for v1.2) with the page-1 rule of the
+  unsatisfied signal before any detection result: `docs/evaluation/protocol.md` §5.1 still says only "the same
+  `search.id`" (the rule is in `04` §8.2 since Task 6.1b)
 - Screenshots S3.1–S3.14 not done
 - Calendar of milestone dates in `docs/ai/05_ROADMAP.md` (optional, helps warn about delays)
 - Screenshots S4.1–S4.16 (`docs/report/kit/figures.md`); S4.7–S4.16 after the Task 4.8 manual test
@@ -956,9 +1156,13 @@ Updated: 2026-12-16 by agent session 16 — 4-worker stall fixed and merged (PR 
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Supervisor: review the Task 5.4 PR** (M5 note `docs/report/notes/M5.md`, CHANGELOG, gate table). Then say
-  "merge": the agent squash-merges it, opens the release PR `develop` → `main` (merge commit) and, after your
-  "merge" of that one, creates the annotated tag `m5-shoppers`.
+- Task 6.4b: supervisor reviews the docs PR (`docs/m6-release`, gate results and M6 note) and merges it after CI;
+  then the agent opens the release PR `develop` → `main` (merge commit, by the supervisor) and creates the annotated
+  tag `m6-loop` on the merge commit (pushed on the supervisor's OK). Run the scenario from the repository folder
+  `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
+- Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
+  (PR #60's first CI lint failed on a doc edited after the local lint run).
+- M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
 - Screenshots S5.1–S5.4 (`docs/report/kit/figures.md`), any time.
 - PR #56 merged 2026-12-16 (b7bc541); Task 5.3 merged (PR #55, 019334e). The 12 paid but `draft` orders of the first
   reproduction were confirmed by Odoo's payment cron (54 of 54 `sale`).

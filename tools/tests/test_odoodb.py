@@ -380,3 +380,25 @@ def test_order_emails_go_to_the_cron() -> None:
 def test_order_emails_setting_fails_if_the_cron_stays_off() -> None:
     with pytest.raises(RuntimeError, match="stayed inactive"):
         configure_order_emails(_FakeEnv(links_cron=False))
+
+
+def test_create_restarts_odoo_last(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The server names the shop database (and runs its jobs) only from a start after the database exists.
+    steps: list[tuple[str, list[str]]] = []
+
+    def fake_step(step: str, command: list[str], log: object, *args: object, **kwargs: object) -> str:
+        steps.append((step, command))
+        return ""
+
+    monkeypatch.setattr(odoodb, "_run", fake_step)
+    monkeypatch.setattr(odoodb, "parse_result", lambda stdout: {"api_key": "k"})  # pragma: allowlist secret
+    monkeypatch.setattr(odoodb, "check_json2", lambda db, key: {"lang": "en_US"})
+    monkeypatch.setattr(odoodb, "check_write_access", lambda db, key: None)
+    monkeypatch.setattr(odoodb, "set_env_value", lambda *args: None)
+    settings = odoodb.read_settings(write_env(tmp_path))
+
+    odoodb.create_database(tmp_path, settings, log=None, started=0.0)  # type: ignore[arg-type]
+
+    assert [step for step, _ in steps][-2:] == ["restart odoo", "wait for odoo"]
+    assert steps[-2][1][-2:] == ["restart", "odoo"]
+    assert "--wait" in steps[-1][1] and steps[-1][1][-1] == "odoo"

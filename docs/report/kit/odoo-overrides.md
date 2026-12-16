@@ -233,6 +233,20 @@ The ranking side (typed words, then synonyms, then the rest) is in our query cod
 The scheduled job acts only in the shop's own database (`serves_the_shop`): Odoo's server runs the jobs of
 every database it owns (`odoo/service/server.py`, `cron_database_list`).
 
+## Follow-up of Task 6.3 — crons of the test database (no Odoo code)
+
+No Odoo method or view inherited, module version unchanged. What Odoo does (19.0 source):
+`odoo/service/server.py:99-100` `cron_database_list()` returns `config['db_name'] or list_dbs(True)`;
+`odoo/service/db.py:445-464` `list_dbs(force=True)` lists every database of the PostgreSQL user, and `dbfilter`
+is applied only to web requests (`odoo/http.py:389`, `db_filter`). `odoo/addons/base/models/ir_cron.py:187-206`
+and `:255-274` skip a database only while a module is being installed or upgraded, so a database's crons start
+as soon as its install commits. `odoo/cli/server.py:101-105` creates and initializes a missing `db_name` at start.
+What we add, outside Odoo: `docker/odoo/server_database.py`, called by `docker/odoo/entrypoint.sh`, appends
+`--database <ODOO_DB_NAME>` to the development server's command once that database exists and `base` is
+installed, and `--max-cron-threads=0` before (never a blank auto-created database; the CI has no shop
+database); `shop db create` and `reset` restart odoo at the end; `tools/shoptools/moduletest.py`
+(`require_isolated_server`) refuses `shop test module` when the server has neither.
+
 ## Task 4.1 — event data stream
 
 No Odoo code: no method or view inherited, module version unchanged (19.0.0.6.0).
@@ -291,6 +305,93 @@ New fields on `sale.order` (`lost_demand_session_id`, `lost_demand_traffic`, `lo
 group `base.group_system`): a module upgrade only adds three columns. New method on `sale.order.line`:
 `_lost_demand_sells_product()`. `lost_demand.product.index._event_product_facts()` gives the same product facts to
 click, cart and purchase events (services/events.py `product_facts`).
+
+## Task 6.1a — search ID on add-to-cart events (FR6, for FR8)
+
+Module version unchanged (controllers only: no model, view or data change). The unsatisfied-query signal (`04` §8.2)
+needs to know whether a search was followed by a click **or an add-to-cart**; an add-to-cart request carries no
+search parameter, so the click remembers it. Read in Odoo 19.0 before using:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `odoo/http.py:1137`, `Session` (`__setitem__` l.1154; saved in `Request._save_session`, l.2160) | a per-visitor dictionary kept server side; every value goes through `json.loads(json.dumps(...))` and marks the session dirty; a dirty session is saved with the response | on a `click` (product page with valid `sid`/`pos`, our `WebsiteSale.product()` override from Task 4.3), the key `lost_demand_clicked_searches` gets `[template ID, search ID]` pairs, one per product, newest last, at most 20 (`services/events.py` `remember_clicked_search`) |
+| `website_sale/controllers/cart.py:75`, `Cart.add_to_cart()` (already wrapped in Task 4.4) | adds the product (and linked products) to the cart | each `add_to_cart` event of this route reads the pair of its product (`clicked_search`) and sends `search.id`; `quick_add` goes through it; `update_cart`, `clear_cart` and reorder carry no search ID |
+| `website_sale/controllers/main.py:808`, `WebsiteSale._prepare_product_values()` | puts the `product.template` in the page values (`'product': product`, l.864) | read only: the remembered ID is the template's, as in the events |
+
+A malformed session value is ignored, never raised; a failure to remember only costs the next add its search ID
+(the click event is already logged). Whether the add came within 120 s of the search is decided by the detection
+job from the timestamps, not here.
+
+## Task 6.1b — lost-demand detection service (FR8)
+
+Module 19.0.0.9.0 (new settings fields and view; upgrade with `-u`). No Odoo method overridden. Used, read in Odoo 19.0:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `base/models/res_config.py:221`, `ResConfigSettings` fields with `config_parameter=` (`get_values` l.264, `set_values` l.330) | Odoo reads and writes such a field as an `ir.config_parameter` itself, converting it to the field's type | eight threshold fields (`lost_demand_detect_*`, parameters `website_sale_lost_demand.detect_*`), defaults from the service's `DetectionSettings`, an `@api.constrains` that refuses values the service cannot use; a block "Lost-demand detection" in Website settings (`views/res_config_settings_views.xml`) |
+| `base/models/ir_config_parameter.py:60`, `IrConfigParameter.get_param` | returns the stored string, or the default (`False`) | `lost_demand.detector` reads the thresholds with it; an unreadable value keeps its default and is logged |
+| `stock/models/product.py`, `ProductProduct.free_qty` (via our `lost_demand.product.index._free_quantities`, Task 3.1) | free quantity in a warehouse | the out-of-stock rule uses the same stock figure as the product index; only `is_storable` templates can be out of stock |
+
+New model `lost_demand.detector` (`models.AbstractModel`, no table, no access rights needed): `_detect(end=None)`
+runs the service through `EsService.admin_call` (hard deadline, outside the shoppers' circuit breaker) on
+`shop-events` and returns plain values. Private method: not callable over JSON-2.
+
+## Task 6.2 — lost-demand runs, signals and scheduled job (FR8)
+
+Module 19.0.0.10.0 (new models, views, menus, a cron and a data parameter; new dependency `purchase` for the
+buyer group and the Purchase menu; upgrade with `-u`). No Odoo method overridden. Used, read in Odoo 19.0:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `odoo/orm/models.py:5611`, `BaseModel.try_lock_for_update` | `SELECT ... FOR UPDATE SKIP LOCKED` on the records; returns those it could lock | the job's run lock: each run locks the row of the system parameter `website_sale_lost_demand.lost_demand_job_lock` (`data/ir_cron_data.xml`); a run that cannot lock it writes nothing ("Run now" says a run is in progress, the cron logs and skips). The lock lasts until the run's transaction ends |
+| `base/models/ir_cron.py:308`, `IrCron._acquire_one_job` | locks the cron's own row (`FOR NO KEY UPDATE SKIP LOCKED`) so the scheduler never runs the same cron twice | not enough here: "Run now" does not go through the scheduler, hence the lock above |
+| `base/models/ir_cron.py:150`, `IrCron.method_direct_trigger` | Odoo's "Run Manually" for a cron; needs write access on `ir.cron` | not used: "Run now" is our own button (`lost_demand.run.action_run_now`), for shop managers and administrators, that runs the same method as the cron |
+| `purchase/security/purchase_security.xml:11`, `purchase.group_purchase_user`; `purchase/views/purchase_views.xml:6`, `menu_purchase_root`; `website/views/website_views.xml:399`, `website.menu_reporting` | the standard buyer group and menus | buyers read signals (Purchase › Lost demand › Signals); shop managers read signals and runs and use "Run now" (Purchase › Lost demand, Website › Reporting › Lost demand); administrators may also delete runs and signals; nobody writes them by hand |
+
+New models: `lost_demand.run` (`running → done | failed`; window, thresholds, what was read, counts, duration,
+error) and `lost_demand.signal` (one per kind + key, database constraint `unique(kind, key)`; `active → resolved`
+when a run no longer detects it and its last event is before that run's window; active again if detected again).
+The whole run is one transaction: no intermediate commit, so a crash leaves nothing half written.
+
+## Task 6.3 — restock proposals and draft RFQs (FR9)
+
+Module 19.0.0.11.0 (new model, wizard, views and menu; dependency `purchase` replaced by `purchase_stock`, so a
+confirmed RFQ makes the receipt that brings the stock back; upgrade with `-u`). No Odoo method overridden. Used,
+read in Odoo 19.0:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `product/models/product_product.py:1067`, `ProductProduct._select_seller` (filters in `_get_filtered_sellers`, l.1038) | picks the vendor line for a quantity; with `quantity=None` the minimum-quantity filter is skipped | the proposal's vendor and the vendor minimum used by the suggested quantity |
+| `purchase/models/purchase_order_line.py:690`, `PurchaseOrderLine._prepare_purchase_order_line` | the values of an RFQ line: vendor price, taxes, description, planned date | "Approve" creates the line with them on a draft RFQ of the vendor (Origin "Lost demand"; one this module made is extended, never a hand-made one); nothing is confirmed |
+| `purchase/models/purchase_order.py:105`, `PurchaseOrder.state`; `purchase_order_line.py:72`, `qty_received` (stored) | the order's status; quantity received through the receipt | the proposal's `ordered` state follows the RFQ (computed, stored; no override of `purchase.order`); a proposal stays open until received or its RFQ is cancelled |
+
+New models: `lost_demand.proposal` (`draft → approved → ordered`, `draft → dismissed`; product, vendor, add-to-cart
+attempts, suggested quantity of `services/restock.py`, quantity editable while to decide, links to the signal, the
+run and the RFQ line) and the wizard `lost_demand.proposal.dismiss` (reason, note). The job makes one draft per
+out-of-stock signal unless the product has an open proposal or one dismissed within the run's window.
+
+## Task 6.3b — basic "customers asked for" entries (FR10, basic)
+
+Module 19.0.0.12.0 (new model, wizard, views and menu; no new dependency; upgrade with `-u`). No Odoo method or
+view inherited. New models: `lost_demand.asked_for` (`new → handled | ignored`, `handled → new`; kind `query` or
+`product`, key, counts summed over the query's zero-result and unsatisfied signals, most distinct shoppers,
+trend by the detection's own rule `services/lost_demand.py` `trend`, links to the signals and runs, action taken)
+and the wizard `lost_demand.asked_for.handle` (what was done, note). The job (`_run_job`) calls
+`lost_demand.asked_for._upsert` after the proposals; `_propose` now returns the vendor-less product IDs. A handled
+entry is reopened only by a run whose window starts after the handling (as for dismissed proposals).
+
+## Task 6.4a — full-loop scenario (`shop scenario full-loop`, FR8–FR9)
+
+No override, module unchanged (19.0.0.12.0). Odoo calls the host tool makes over JSON-2 (as the integration
+user), read in Odoo 19.0:
+
+| Odoo (file, method) | Odoo's behaviour | What we do |
+|---|---|---|
+| `purchase/models/purchase_order.py`, `button_confirm` (l.625) | for a draft or sent RFQ: checks, adds the vendor to the product, then `button_approve` (state `purchase`), or `to approve` under double validation | `--auto` confirms the scenario's RFQ; the human mode waits for state `purchase` |
+| `purchase_stock/models/purchase_order.py`, `button_approve` (l.179) / `_create_picking` (l.377) | approving a purchase order creates its receipt | the scenario reads the order's `picking_ids` |
+| `stock/models/stock_picking.py`, `button_validate` (l.1438), `_pre_action_done_hook` (l.1513) | fills each move's quantity with its demand when nothing is set, marks the moves picked, then may answer a wizard (backorder, reception report) instead of `True` | `--auto` validates the receipt and stops on any answer other than `True` |
+| `stock/models/stock_quant.py`, `action_apply_inventory` (l.433) | applies a counted quantity (inventory mode) | the stock-out, as `shop probe products` does |
+| `odoo/cli/shell.py` | the shell rolls back at the end unless the script commits | `run_lost_demand_job.py` commits the run of `_run_job(trigger="manual")` |
 
 ## Wake-up fix (between Task 4.6 and 4.7)
 

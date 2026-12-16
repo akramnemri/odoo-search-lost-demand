@@ -25,5 +25,21 @@
             <field name="interval_type">minutes</field>
             <field name="active" eval="True"/>
         </record>
+        <!-- Task 6.2: the lost-demand job (models/lost_demand_run.py), hourly; "Run now" on the runs list.
+             The parameter is the job's run lock: a row that each run locks (FOR UPDATE SKIP LOCKED), so the
+             scheduled run and "Run now" never run at the same time. Its value means nothing. -->
+        <record id="ir_config_parameter_lost_demand_job_lock" model="ir.config_parameter">
+            <field name="key">website_sale_lost_demand.lost_demand_job_lock</field>
+            <field name="value">row lock of the job, keep</field>
+        </record>
+        <record id="ir_cron_lost_demand_detect" model="ir.cron">
+            <field name="name">Lost-demand search: detect lost demand</field>
+            <field name="model_id" ref="model_lost_demand_run"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_detect()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">hours</field>
+            <field name="active" eval="True"/>
+        </record>
     </data>
 </odoo>

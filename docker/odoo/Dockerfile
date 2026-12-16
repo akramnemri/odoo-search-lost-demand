@@ -20,6 +20,7 @@ RUN pip3 install --no-cache-dir --break-system-packages --no-deps --ignore-insta
 
 COPY odoo.conf /etc/odoo/odoo.conf.template
 COPY --chmod=755 entrypoint.sh /usr/local/bin/lost-demand-entrypoint.sh
+COPY --chmod=755 server_database.py /usr/local/bin/lost-demand-server-database.py
 
 USER odoo
 

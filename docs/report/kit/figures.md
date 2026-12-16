@@ -132,6 +132,23 @@ sequenceDiagram
     J->>DB: delete settled rows (every minute if no wake-up)
 ```
 
+## Screenshots to capture — M6
+
+| # | Screen | What it must show | State |
+|---|---|---|---|
+| S6.1 | Odoo › Website › Settings, block "Lost-demand detection" (Task 6.1b) | the eight thresholds with their defaults (7 days, 2 shoppers, 3, 5, 0.60, 120 s, 10, 0.20) and the help text | to capture |
+| S6.2 | Terminal: `odoo shell`, `env["lost_demand.detector"]._detect()` after the 6.1b manual test (Task 6.1b) | the window and a zero-result signal for the query searched by hand (value, sessions, trend) | to capture |
+| S6.3 | Odoo › Purchase › Lost demand › Signals, as a buyer (Task 6.2) | active signals grouped by kind: query or product, value, distinct shoppers, trend badge, "In the latest run" | to capture |
+| S6.4 | Odoo › Purchase › Lost demand › Runs, as a shop manager, after "Run now" (Task 6.2) | the "Run now" button, a scheduled and a manual run, the window end, counts and duration; one run form with its thresholds and what was read | to capture |
+| S6.5 | Odoo › Purchase › Lost demand › Restock proposals, grouped by vendor (Task 6.3) | proposals to decide with add-to-cart attempts, suggested quantity and quantity; two selected with "Approve" and "Dismiss" | to capture |
+| S6.6 | Odoo › Purchase › RFQ made by "Approve" (Task 6.3) | a draft RFQ, Origin "Lost demand", the product, quantity and vendor price; status RFQ (not confirmed) | to capture |
+| S6.7 | Odoo › Purchase › Lost demand › Customers asked for, as a buyer (Task 6.3b) | entries grouped by status: queries and vendor-less products, count, shoppers, trend; "Mark handled" and "Ignore" | to capture |
+| S6.8 | Odoo › "Mark handled" wizard on an asked-for entry (Task 6.3b) | the action taken list ("Synonym added", …), the note required for "Other" | to capture |
+| S6.9 | Terminal: `uv run shop scenario full-loop` (human mode) waiting at "YOUR TURN" (Task 6.4a) | the chosen product, the shoppers and events stages, "sold out … not in the first 3 pages any more", the job's run and proposal, the instruction to approve | taken 2026-12-16 (manual test of Task 6.4a, run scenario-full-loop-20261216T193803Z) |
+| S6.10 | Odoo › Purchase › Lost demand › Restock proposals, the scenario's proposal selected, then the draft RFQ it made (Task 6.4a) | product, vendor, suggested quantity; after Approve the RFQ (Origin "Lost demand", status RFQ) | taken 2026-12-16 (manual test of Task 6.4a, run scenario-full-loop-20261216T193803Z) |
+| S6.11 | Odoo › the RFQ confirmed (Purchase Order) and its receipt validated (Done) (Task 6.4a) | order status, the Receipt smart button, the receipt with the received quantity | taken 2026-12-16 (manual test of Task 6.4a, run scenario-full-loop-20261216T193803Z) |
+| S6.12 | Terminal: the scenario's final timings, and the shop search page showing the product in stock again (Task 6.4a) | the nine stages with times, "Loop closed in …"; the product on the first result page, its page with "Add to cart" | taken 2026-12-16 (manual test of Task 6.4a, run scenario-full-loop-20261216T193803Z) |
+
 ## Screenshots to capture — M5
 
 | # | Screen | What it must show | State |

@@ -343,7 +343,7 @@ searches use their own worker pool (8 threads), separate from background jobs. D
 | `search` | Search override | `search.id`, raw query (masked, capped), normalized query, result count, page, filters, `took_ms`, engine |
 | `click` | Product page request carrying `sid` (search ID) and `pos` (position) parameters added to result links | `search.id`, product, position |
 | `product_view` | Product page without search context | product |
-| `add_to_cart`, `remove_from_cart` | Cart route overrides (add, quick add, update, clear, reorder): the cart's quantity per product before and after Odoo's change | product, size of the change (`cart.quantity` > 0) |
+| `add_to_cart`, `remove_from_cart` | Cart route overrides (add, quick add, update, clear, reorder): the cart's quantity per product before and after Odoo's change | product, size of the change (`cart.quantity` > 0); on `/shop/cart/add`, `search.id` of the last click on that product from a search, remembered in the Odoo session (Task 6.1a) |
 | `purchase` | Order confirmation (`sale.order.action_confirm`), shop orders only, inside the same transaction | order reference, product, line total; one event per product line (no delivery, section or note line) |
 
 Rules:
@@ -397,10 +397,43 @@ Rules:
 3. **Unsatisfied queries** (approved 2026-11-14, `docs/evaluation/protocol.md` §5): queries whose searches returned
    results but got no click within a time limit. Needed for a meaningful hidden-catalog detection score.
 
+**Detection service** (Task 6.1b): `services/lost_demand.py` (pure: queries, rules, trend) and `lost_demand.detector`
+(no table: settings, stock, the module's Elasticsearch client); Task 6.2 adds the stored records and the scheduled job.
+
 **Job.** An Odoo scheduled action (default hourly, plus a "Run now" button) queries Elasticsearch aggregations on
 `source = shop` events only (REES46 products are not in the Odoo catalog), upserts `lost_demand.signal` records keyed by
 kind + normalized query or product, computes the trend (current window vs previous window), and records a `lost_demand.run`.
 Re-running the job with the same window gives the same result (idempotent).
+
+As built (Task 6.2, `models/lost_demand_run.py`, `models/lost_demand_signal.py`): hourly cron plus "Run now" (runs list,
+shop managers and administrators); one run at a time through a row lock (`try_lock_for_update` on the system parameter
+`website_sale_lost_demand.lost_demand_job_lock`; a second run writes nothing); one transaction per run; an Elasticsearch
+failure gives a `failed` run and leaves the signals untouched. A signal is `active → resolved` when a run no longer
+detects it and its last event is before that run's window (absent for a full window), and active again if detected again;
+until then it keeps the values of its last detection with "In the latest run" off. Buyers (`purchase.group_purchase_user`)
+read signals; shop managers read signals and runs; nobody writes them by hand.
+
+As built (Task 6.3, `models/lost_demand_proposal.py`): after storing the signals, the job makes one draft proposal per
+out-of-stock signal unless the product has an open proposal (to decide, approved, or ordered and not received; an RFQ
+cancelled closes it) or one dismissed within the run's window (supervisor, 2026-12-16). Vendor from
+`_select_seller`; products without a vendor get no proposal and are counted on the run (asked-for entry: Task 6.3b).
+"Approve" puts the selected proposals on a draft RFQ per vendor (Origin "Lost demand"; only RFQs this module made are
+extended); `ordered` follows the buyer's confirmation of the RFQ. "Dismiss" asks for a reason.
+
+As built (Task 6.3b, `models/lost_demand_asked_for.py`; basic version, the full FR10 list is Task 9.3): last in
+each run, the queries with a zero-result or unsatisfied signal (one entry per query) and the out-of-stock products
+without a vendor become `lost_demand.asked_for` entries (Purchase › Lost demand › Customers asked for), keyed by
+kind + key, idempotent. Buyers mark them handled (what was done: synonym, published, restocked, product created,
+other with a note), ignore them (final in this version) or reopen a handled one; a run whose window starts after
+the handling and detects the entry again sets it back to new. No candidate products yet (Task 9.3).
+
+As built (Task 6.4a, `tools/shoptools/scenario.py`): `uv run shop scenario full-loop [--auto]` runs the loop on
+the real stack and times each stage: scripted virtual shoppers search for a product and click it while it is in
+stock, it sells out, the job runs (through `odoo shell`), the buyer approves, confirms and receives (or the
+command does it over JSON-2 with `--auto`), and a search shows the product in stock again. Demand comes before
+the stock-out (supervisor, 2026-12-16): sold out, a product comes after every in-stock hit of the 1,000 best
+(§7, tiered rule), so shoppers practically cannot find it by search; out-of-stock demand is therefore demand
+recorded while the product was still findable, or reaching its page another way.
 
 **Actions.**
 
