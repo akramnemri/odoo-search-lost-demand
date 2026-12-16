@@ -307,6 +307,13 @@ Found while building and testing:
 | `Form` refused to save the dismiss wizard without a note | the view's `required="reason == 'other'"` is enforced by the test `Form` as by the web client | the model check is tested on the model, the view rule through `Form` | a view rule is part of the behaviour: test both layers |
 | Group totals of the proposals list summed quantities of different products | numeric fields aggregate with `sum` by default; the change needs a module upgrade, a restart is not enough | `aggregator=None`; module upgraded | after changing a field's attributes, upgrade, not only restart |
 
+## M6 — Task 6.3b (basic "customers asked for" entries)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| A module change made in a git worktree was not what `shop test module` tested | the `odoo` container mounts `./addons` of the folder it was last started from; `docker compose exec` does not change mounts | recreate `odoo` from the worktree (`docker compose up -d --no-build --wait odoo`) before testing; back from the main folder afterwards | check `docker inspect` mounts before trusting a module-test run from another folder |
+| The first trend expectation of a new test was wrong ("up") | the detector's fake answers the previous window like the current one, so the trend is "flat", as on the signal | the test compares the entry's trend with its signal's | derive expectations from the fake, not from the scenario one has in mind |
+
 ## M6 — follow-up of Task 6.3 (crons of the throwaway test database)
 
 | Problem | Cause | Fix | Lesson |

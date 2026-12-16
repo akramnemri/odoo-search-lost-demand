@@ -1,6 +1,7 @@
 from . import (
     event_outbox,
     index_queue,
+    lost_demand_asked_for,
     lost_demand_detector,
     lost_demand_proposal,
     lost_demand_run,

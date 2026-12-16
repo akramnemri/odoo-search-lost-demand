@@ -142,6 +142,8 @@ sequenceDiagram
 | S6.4 | Odoo › Purchase › Lost demand › Runs, as a shop manager, after "Run now" (Task 6.2) | the "Run now" button, a scheduled and a manual run, the window end, counts and duration; one run form with its thresholds and what was read | to capture |
 | S6.5 | Odoo › Purchase › Lost demand › Restock proposals, grouped by vendor (Task 6.3) | proposals to decide with add-to-cart attempts, suggested quantity and quantity; two selected with "Approve" and "Dismiss" | to capture |
 | S6.6 | Odoo › Purchase › RFQ made by "Approve" (Task 6.3) | a draft RFQ, Origin "Lost demand", the product, quantity and vendor price; status RFQ (not confirmed) | to capture |
+| S6.7 | Odoo › Purchase › Lost demand › Customers asked for, as a buyer (Task 6.3b) | entries grouped by status: queries and vendor-less products, count, shoppers, trend; "Mark handled" and "Ignore" | to capture |
+| S6.8 | Odoo › "Mark handled" wizard on an asked-for entry (Task 6.3b) | the action taken list ("Synonym added", …), the note required for "Other" | to capture |
 
 ## Screenshots to capture — M5
 

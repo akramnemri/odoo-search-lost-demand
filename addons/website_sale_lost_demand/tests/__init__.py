@@ -3,6 +3,7 @@ from . import (
     test_es_integration,
     test_events,
     test_index_sync,
+    test_lost_demand_asked_for,
     test_lost_demand_detector,
     test_lost_demand_job,
     test_lost_demand_proposal,
