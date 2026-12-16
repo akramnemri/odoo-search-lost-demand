@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 — **M6**: Task 6.3b (basic "customers asked for") implemented, manual test passed, PR open, waiting for the supervisor's "merge"
+Updated: 2026-12-16 — **M6**: Task 6.4a (`shop scenario full-loop`) implemented, PR open, waiting for the supervisor's manual test
 
 ## Current position
 - Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
@@ -10,8 +10,35 @@ Updated: 2026-12-16 — **M6**: Task 6.3b (basic "customers asked for") implemen
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **6.3b — Basic "customers asked for" entries** (M6, basic FR10; plan accepted 2026-12-16 "go"):
-  implemented, manual test passed in the browser pane, PR open, waiting for the supervisor's "merge". Branch
+- Current task: **6.4a — Full-loop scenario** (M6, FR8–FR9; split of Task 6.4 accepted 2026-12-16: 6.4a the
+  scenario command, 6.4b the regression gate, M6 note, release and tag `m6-loop`; plan "go" 2026-12-16):
+  implemented, PR open, waiting for the supervisor's manual test (human steps). Branch `feat/full-loop-scenario`;
+  module unchanged (19.0.0.12.0); no dependency, index, schema or `.env` change. `uv run shop scenario full-loop
+  [--auto] [--shoppers 6] [--wait 1800] [--seed]` (`tools/shoptools/scenario.py`,
+  `tools/shoptools/odoo_scripts/run_lost_demand_job.py`): choose a product (published, storable, one variant,
+  with a vendor, stock >= 1, never proposed; seeded draw) that its name's first 6 words find within 3 result
+  pages → 6 scripted virtual shoppers (`traffic: virtual`, run ID in `labels.run_id`) search and click it →
+  clicks searchable → it sells out (inventory adjustment to 0, index `free_qty <= 0`) → the job runs once
+  through `odoo shell` (`_run_job(trigger="manual")`, so the integration user needs no new rights) → proposal
+  → approve → confirm RFQ → validate receipt (the buyer in Odoo, the command polls; or `--auto` over JSON-2:
+  `action_approve`, `purchase.order.button_confirm`, `stock.picking.button_validate`) → stock > 0 in Odoo and
+  in the index → a probe search finds it and its page sells it. Each stage timed; `run.json` in
+  `results/scenario-full-loop-<time>/` (also on failure), table `results/summary/scenario-full-loop.md`.
+  **Supervisor's decision 2026-12-16: shoppers click while the product is in stock, then it sells out** (not
+  the roadmap's order "out of stock → shoppers search"): sold out, a product comes after every in-stock hit of
+  the 1,000 best (FR3 tiered rule), and 0 of 30 products were found within 3 result pages of their own name
+  (runs `scenario-full-loop-20261216T192002Z`, `...T192147Z`, failed, stock put back). The detection rule
+  needs exactly this order (demand in the window, free stock <= 0 now).
+  Checks 2026-12-16: `shop test tools` 985 passed (16 new in `tools/tests/test_scenario.py`); lint passed;
+  six real `--auto` runs on `shop`: 1 passed with the first design (`...T191621Z`, 43.6 s, product 10480, its
+  first stage 20.6 s while Elasticsearch had node failures), 3 failed (above), then 2 passed with the final
+  design (`...T192610Z` 20.6 s; reference `scenario-full-loop-20261216T193209Z` on 2e7007d, **17.9 s**, buyer steps 0.7 s; "-dirty" only
+  from the untracked poster folder, see Open issues). Records left on `shop` by the passed runs: runs 15, 16,
+  18, proposals 7–9 (ordered), purchase orders P00003–P00005 confirmed, receipts WH/IN/00001–00003 done
+  (products 10480, 10481, 10482). Not run: `shop test module` (module unchanged), doctor, the human mode
+  against the real stack (the supervisor's manual test).
+- Task 6.3b — Basic "customers asked for" entries (M6, basic FR10): **merged** 2026-12-16 (PR #68, squash commit
+  736cf4d on `develop`); manual test passed in the browser pane; `odoo` runs from the main folder again. Branch
   `feat/asked-for-basic`, module
   19.0.0.12.0, no new dependency. `lost_demand.asked_for` (`new → handled | ignored`, `handled → new`), wizard
   `lost_demand.asked_for.handle`; menu Purchase › Lost demand › Customers asked for. Last in each run
@@ -1097,8 +1124,11 @@ Updated: 2026-12-16 — **M6**: Task 6.3b (basic "customers asked for") implemen
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.3b: supervisor's "merge" after CI; then start `odoo` again from the main folder (it mounts the
-  worktree's `addons` now). Then Task 6.4 (post its plan).
+- Task 6.4a: supervisor's manual test, human mode: `uv run shop scenario full-loop` (no `--auto`), then in
+  Odoo as admin: approve the proposal it names (Purchase › Lost demand › Restock proposals), confirm the RFQ,
+  validate its receipt; the command waits for each step and prints the timings. Screenshots S6.9–S6.12
+  (`docs/report/kit/figures.md`). Then "merge", then Task 6.4b (post its plan: regression gate items 1–7, 9,
+  10; M6 note; release; tag `m6-loop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
 - M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).

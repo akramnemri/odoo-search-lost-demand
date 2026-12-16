@@ -380,6 +380,19 @@ and the wizard `lost_demand.asked_for.handle` (what was done, note). The job (`_
 `lost_demand.asked_for._upsert` after the proposals; `_propose` now returns the vendor-less product IDs. A handled
 entry is reopened only by a run whose window starts after the handling (as for dismissed proposals).
 
+## Task 6.4a — full-loop scenario (`shop scenario full-loop`, FR8–FR9)
+
+No override, module unchanged (19.0.0.12.0). Odoo calls the host tool makes over JSON-2 (as the integration
+user), read in Odoo 19.0:
+
+| Odoo (file, method) | Odoo's behaviour | What we do |
+|---|---|---|
+| `purchase/models/purchase_order.py`, `button_confirm` (l.625) | for a draft or sent RFQ: checks, adds the vendor to the product, then `button_approve` (state `purchase`), or `to approve` under double validation | `--auto` confirms the scenario's RFQ; the human mode waits for state `purchase` |
+| `purchase_stock/models/purchase_order.py`, `button_approve` (l.179) / `_create_picking` (l.377) | approving a purchase order creates its receipt | the scenario reads the order's `picking_ids` |
+| `stock/models/stock_picking.py`, `button_validate` (l.1438), `_pre_action_done_hook` (l.1513) | fills each move's quantity with its demand when nothing is set, marks the moves picked, then may answer a wizard (backorder, reception report) instead of `True` | `--auto` validates the receipt and stops on any answer other than `True` |
+| `stock/models/stock_quant.py`, `action_apply_inventory` (l.433) | applies a counted quantity (inventory mode) | the stock-out, as `shop probe products` does |
+| `odoo/cli/shell.py` | the shell rolls back at the end unless the script commits | `run_lost_demand_job.py` commits the run of `_run_job(trigger="manual")` |
+
 ## Wake-up fix (between Task 4.6 and 4.7)
 
 No override. Calls and behaviour relied on, read in Odoo 19.0:

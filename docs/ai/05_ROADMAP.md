@@ -428,6 +428,9 @@ when stock arrives the product is findable again.
   confirm RFQ → validate receipt → stock > 0 → reindex → search shows it in stock. Record timings.
 - Human: perform the approval and confirmation steps in the backend; capture screenshots for the report.
 - Milestone note; regression gate items 1–7, 9 and 10; promotion; tag `m6-loop`.
+- Split by the supervisor (2026-12-16): **6.4a** the scenario command (shoppers click the product while it is in
+  stock, then it sells out: sold out, it is not findable by search, FR3 tiered rule); **6.4b** the regression gate,
+  milestone note, promotion and tag.
 
 ---
 

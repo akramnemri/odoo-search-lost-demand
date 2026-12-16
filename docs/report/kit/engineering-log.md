@@ -314,6 +314,15 @@ Found while building and testing:
 | A module change made in a git worktree was not what `shop test module` tested | the `odoo` container mounts `./addons` of the folder it was last started from; `docker compose exec` does not change mounts | recreate `odoo` from the worktree (`docker compose up -d --no-build --wait odoo`) before testing; back from the main folder afterwards | check `docker inspect` mounts before trusting a module-test run from another folder |
 | The first trend expectation of a new test was wrong ("up") | the detector's fake answers the previous window like the current one, so the trend is "flat", as on the signal | the test compares the entry's trend with its signal's | derive expectations from the fake, not from the scenario one has in mind |
 
+## M6 — Task 6.4a (full-loop scenario)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Planned order "product out of stock → shoppers search for it" failed: 0 of 30 products were found within 3 result pages of their own name once sold out | the shop's stock rule (FR3, tiered, Task 3.3/3.5) keeps the 1,000 best hits, then puts every in-stock hit before every sold-out one: a sold-out product sits behind hundreds of in-stock matches | supervisor's decision: shoppers click the product while it is in stock, then it sells out; the detection rule wants exactly this (demand in the window, free stock <= 0 now) | the in-stock rule and the out-of-stock signal pull in opposite directions: search alone produces little demand for a product once it is sold out |
+| The first passed run took 20.6 s to see the stock-out in the index (usually ~2 s) | Elasticsearch had node failures at that moment (Odoo log: node failed, then alive, circuit opened once) | the scenario records the engine of every search page (`es_*` or `odoo_fallback`) in `run.json` and in the shoppers' stage | record which engine answered whenever a timing may include a fallback |
+| `product_variant_count` in a JSON-2 search domain: HTTP 500 | computed, not stored, no search method in Odoo 19 | filtered after `read` | check a field is stored or searchable before putting it in a domain |
+| Index `free_qty` 3 while Odoo's stock was 6 after the first receipt | 3 units went to waiting deliveries (`outgoing_qty` 3): `free_qty` = on hand − reserved | none needed; the scenario waits for `free_qty > 0`, not for the received quantity | in-stock means free quantity, not on-hand quantity |
+
 ## M6 — follow-up of Task 6.3 (crons of the throwaway test database)
 
 | Problem | Cause | Fix | Lesson |
