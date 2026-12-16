@@ -233,6 +233,19 @@ The ranking side (typed words, then synonyms, then the rest) is in our query cod
 The scheduled job acts only in the shop's own database (`serves_the_shop`): Odoo's server runs the jobs of
 every database it owns (`odoo/service/server.py`, `cron_database_list`).
 
+## Follow-up of Task 6.3 — crons of the test database (no Odoo code)
+
+No Odoo method or view inherited, module version unchanged. What Odoo does (19.0 source):
+`odoo/service/server.py:99-100` `cron_database_list()` returns `config['db_name'] or list_dbs(True)`;
+`odoo/service/db.py:445-464` `list_dbs(force=True)` lists every database of the PostgreSQL user, and `dbfilter`
+is applied only to web requests (`odoo/http.py:389`, `db_filter`). `odoo/addons/base/models/ir_cron.py:187-206`
+and `:255-274` skip a database only while a module is being installed or upgraded, so a database's crons start
+as soon as its install commits. `odoo/cli/server.py:101-105` creates and initializes a missing `db_name` at start.
+What we add, outside Odoo: `docker/odoo/server_database.py`, called by `docker/odoo/entrypoint.sh`, appends
+`--database <ODOO_DB_NAME>` to the development server's command once that database exists and `base` is
+installed (otherwise nothing: no blank database is created); `tools/shoptools/moduletest.py`
+(`require_isolated_server`) refuses `shop test module` when the server runs without it.
+
 ## Task 4.1 — event data stream
 
 No Odoo code: no method or view inherited, module version unchanged (19.0.0.6.0).

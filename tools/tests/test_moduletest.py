@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from shoptools import moduletest
+from shoptools import moduletest, odoodb, stack
 from shoptools.cli import main
 
 
@@ -56,6 +57,57 @@ def test_refuses_when_the_shop_database_is_the_test_database(
 
     assert moduletest.run_module_tests(tmp_path, with_es=False) == 1
     assert "throwaway test database" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("cmdline", "expected"),
+    [
+        ("/usr/bin/python3\0/usr/bin/odoo\0--database\0shop\0", "shop"),
+        ("/usr/bin/python3\0/usr/bin/odoo\0--database=shop\0", "shop"),
+        ("/usr/bin/python3\0/usr/bin/odoo\0-d\0shop\0", "shop"),
+        ("/usr/bin/python3\0/usr/bin/odoo\0", None),
+        ("/usr/bin/python3\0/usr/bin/odoo\0--database\0", None),
+    ],
+)
+def test_server_database_reads_the_command_line(cmdline: str, expected: str | None) -> None:
+    assert moduletest.server_database(cmdline) == expected
+
+
+def _completed(stdout: str, code: int = 0) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(args=[], returncode=code, stdout=stdout, stderr="")
+
+
+def test_refuses_a_server_that_runs_every_database_crons(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stack, "_run", lambda command, capture=False: _completed("/usr/bin/odoo\0"))
+
+    with pytest.raises(odoodb.SetupError, match="docker compose restart odoo"):
+        moduletest.require_isolated_server(Path("/repo"), "shop")
+
+
+def test_refuses_a_server_of_another_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stack, "_run", lambda command, capture=False: _completed("odoo\0-d\0other\0"))
+
+    with pytest.raises(odoodb.SetupError):
+        moduletest.require_isolated_server(Path("/repo"), "shop")
+
+
+def test_accepts_the_server_of_the_shop_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[list[str]] = []
+    monkeypatch.setattr(
+        stack,
+        "_run",
+        lambda command, capture=False: seen.append(command) or _completed("odoo\0--database\0shop\0"),
+    )
+
+    moduletest.require_isolated_server(Path("/repo"), "shop")
+    assert seen[0][-3:] == ["odoo", "cat", "/proc/1/cmdline"]
+
+
+def test_unreadable_server_command_line_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stack, "_run", lambda command, capture=False: _completed("", code=1))
+
+    with pytest.raises(odoodb.SetupError, match="command line"):
+        moduletest.require_isolated_server(Path("/repo"), "shop")
 
 
 def test_cli_passes_arguments_to_pytest(monkeypatch: pytest.MonkeyPatch) -> None:
