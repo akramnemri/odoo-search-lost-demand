@@ -85,6 +85,10 @@ def module_events() -> list[dict[str, Any]]:
         # Task 4.4
         shop_events.cart_event(ORIGIN, event_type="add_to_cart", quantity=2, product=FACTS),
         shop_events.cart_event(ORIGIN, event_type="remove_from_cart", quantity=1, product=FACTS),
+        # Task 6.1a: an add reached from a search carries its ID
+        shop_events.cart_event(
+            ORIGIN, event_type="add_to_cart", quantity=1, product=FACTS, search_id=search_id
+        ),
         shop_events.purchase_event(ORIGIN, order_ref="S00042", line_amount=39.98, product=FACTS),
     ]
 

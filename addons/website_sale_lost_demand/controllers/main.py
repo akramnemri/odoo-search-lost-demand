@@ -33,7 +33,9 @@ template is rendered after the controller returns, so the values can still be ch
   each result link (views/website_templates.xml). A redirect or an error page logs nothing.
 - `WebsiteSale.product()` (l.559) with the product page rendered: `click` when `sid` is a UUID and `pos` an
   integer 1-10,000, else `product_view`. The 301 redirects of that method log nothing (the page they lead to
-  does).
+  does). A `click` also stores [template ID, search ID] in the shopper's Odoo session (`request.session`,
+  odoo/http.py `Session`: JSON values, saved with the response when changed), so that adding this product to
+  the cart can carry the search ID (controllers/cart.py, Task 6.1a). At most 20 pairs, one per product.
 
 Any error while building an event is caught and counted (models/event_outbox.py `LOST`): the page is served.
 """
@@ -251,6 +253,20 @@ class WebsiteSaleLostDemand(WebsiteSale):
             request.env["lost_demand.event.outbox"]._log_event(event)
         except Exception as error:  # an event never breaks the product page
             LOST.record("product", error)
+            return
+        if click:
+            self._lost_demand_remember_search(product, click[0])
+
+    def _lost_demand_remember_search(self, product, search_id):
+        """Remember in the session that `product` was reached from search `search_id`, for the cart's
+        `add_to_cart` event (Task 6.1a). Never raises: a failure only costs a later add its search ID."""
+        try:
+            key = shop_events.CLICKED_SEARCHES_KEY
+            request.session[key] = shop_events.remember_clicked_search(
+                request.session.get(key), product.id, search_id
+            )
+        except Exception as error:  # the click event is already logged: nothing lost, the page is served
+            _logger.warning("Search ID not remembered for the cart: %s", type(error).__name__)
 
     def _lost_demand_product_facts(self, product, category):
         """sudo: the event describes the product as the shop knows it (stock, brand), not what the visitor may
