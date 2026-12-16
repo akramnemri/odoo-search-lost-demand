@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 by agent session 17 — **M6 started**: Task 6.1 split (supervisor) into 6.1a (search ID on add-to-cart events, PR open, waiting for the manual test) and 6.1b (detection service, not started)
+Updated: 2026-12-16 by agent session 17 — **M6 started**: Task 6.1a merged (PR #60, squash commit f9931be on `develop`); next: 6.1b (detection service), plan to re-post
 
 ## Current position
 - Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
@@ -10,8 +10,12 @@ Updated: 2026-12-16 by agent session 17 — **M6 started**: Task 6.1 split (supe
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **6.1a — search ID on add-to-cart events** (M6, FR6 for FR8): implemented, waiting for the
-  supervisor's manual test. Branch `feat/cart-search-id`. Supervisor's decision 2026-12-16 (Task 6.1 plan): add
+- Current task: none. **6.1a — search ID on add-to-cart events** (M6, FR6 for FR8): **merged** 2026-12-16 (PR
+  #60, squash commit f9931be on `develop`; branch deleted). Manual test run by the agent in the browser pane at the
+  supervisor's request (2026-12-16, after `docker compose restart odoo` to load the code): search `windex` → click
+  result 2 → add: `add_to_cart` carries the search's `search.id`; a product opened from a category page → add:
+  no `search`; quantity raised on the cart page: no `search`. All pass. CI's first `lint` failed (an extra blank
+  line at the end of `engineering-log.md`, edited after the local lint run); fixed in 77c015a. Supervisor's decision 2026-12-16 (Task 6.1 plan): add
   `search.id` to cart events so the unsatisfied signal can count "no click **or add-to-cart**" (`04` §8.2); Task 6.1
   split into 6.1a (this) and 6.1b (detection service). A click stores `[template ID, search ID]` in the shopper's
   Odoo session (at most 20 products); `/shop/cart/add` (and `quick_add`) reads it into each `add_to_cart`. No
@@ -969,7 +973,9 @@ Updated: 2026-12-16 by agent session 17 — **M6 started**: Task 6.1 split (supe
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.1a: supervisor's manual test (steps in the task report), then "merge". Then Task 6.1b (re-post its plan).
+- Task 6.1b — detection service: re-post its plan and wait for "go".
+- Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
+  (PR #60's first CI lint failed on a doc edited after the local lint run).
 - M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
 - Screenshots S5.1–S5.4 (`docs/report/kit/figures.md`), any time.
 - PR #56 merged 2026-12-16 (b7bc541); Task 5.3 merged (PR #55, 019334e). The 12 paid but `draft` orders of the first
