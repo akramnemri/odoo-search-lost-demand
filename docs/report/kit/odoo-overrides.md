@@ -308,6 +308,20 @@ A malformed session value is ignored, never raised; a failure to remember only c
 (the click event is already logged). Whether the add came within 120 s of the search is decided by the detection
 job from the timestamps, not here.
 
+## Task 6.1b — lost-demand detection service (FR8)
+
+Module 19.0.0.9.0 (new settings fields and view; upgrade with `-u`). No Odoo method overridden. Used, read in Odoo 19.0:
+
+| Odoo (file, line) | Odoo's behaviour | What we add |
+|---|---|---|
+| `base/models/res_config.py:221`, `ResConfigSettings` fields with `config_parameter=` (`get_values` l.264, `set_values` l.330) | Odoo reads and writes such a field as an `ir.config_parameter` itself, converting it to the field's type | eight threshold fields (`lost_demand_detect_*`, parameters `website_sale_lost_demand.detect_*`), defaults from the service's `DetectionSettings`, an `@api.constrains` that refuses values the service cannot use; a block "Lost-demand detection" in Website settings (`views/res_config_settings_views.xml`) |
+| `base/models/ir_config_parameter.py:60`, `IrConfigParameter.get_param` | returns the stored string, or the default (`False`) | `lost_demand.detector` reads the thresholds with it; an unreadable value keeps its default and is logged |
+| `stock/models/product.py`, `ProductProduct.free_qty` (via our `lost_demand.product.index._free_quantities`, Task 3.1) | free quantity in a warehouse | the out-of-stock rule uses the same stock figure as the product index; only `is_storable` templates can be out of stock |
+
+New model `lost_demand.detector` (`models.AbstractModel`, no table, no access rights needed): `_detect(end=None)`
+runs the service through `EsService.admin_call` (hard deadline, outside the shoppers' circuit breaker) on
+`shop-events` and returns plain values. Private method: not callable over JSON-2.
+
 ## Wake-up fix (between Task 4.6 and 4.7)
 
 No override. Calls and behaviour relied on, read in Odoo 19.0:

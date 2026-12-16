@@ -132,6 +132,13 @@ sequenceDiagram
     J->>DB: delete settled rows (every minute if no wake-up)
 ```
 
+## Screenshots to capture — M6
+
+| # | Screen | What it must show | State |
+|---|---|---|---|
+| S6.1 | Odoo › Website › Settings, block "Lost-demand detection" (Task 6.1b) | the eight thresholds with their defaults (7 days, 2 shoppers, 3, 5, 0.60, 120 s, 10, 0.20) and the help text | to capture |
+| S6.2 | Terminal: `odoo shell`, `env["lost_demand.detector"]._detect()` after the 6.1b manual test (Task 6.1b) | the window and a zero-result signal for the query searched by hand (value, sessions, trend) | to capture |
+
 ## Screenshots to capture — M5
 
 | # | Screen | What it must show | State |

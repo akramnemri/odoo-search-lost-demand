@@ -304,13 +304,24 @@ campaign uses a window covering its run).
 | Signal | Definition (default) |
 |---|---|
 | Zero-result query | `count(search, result_count = 0, query_normalized = q) ≥ 3` **and** distinct sessions ≥ 2 |
-| Unsatisfied query (approved 2026-11-14) | Searches with results but no click/add-to-cart carrying the same `search.id` within 120 s: count ≥ 5, unsatisfied rate ≥ 0.6, distinct sessions ≥ 2 |
+| Unsatisfied query (approved 2026-11-14) | Searches with results but no click/add-to-cart carrying the same `search.id` within 120 s: count ≥ 5, unsatisfied rate ≥ 0.6, distinct sessions ≥ 2. **A search is its first page** (supervisor, 2026-12-16, Task 6.1b): every result page is its own `search` event with its own ID, so only page-1 searches are counted; a later page belongs to the latest page-1 search of the same session and query before it, and a click or add-to-cart carrying the ID of any of its pages within 120 s of that page answers the search. Count = unsatisfied page-1 searches; rate = unsatisfied / page-1 searches with results; sessions = sessions of the unsatisfied ones |
 | Out-of-stock demand | Per product: `score = 1·views + 2·clicks + 5·add_to_cart` ≥ 10 with distinct sessions ≥ 2, **and** current Odoo stock ≤ 0 |
 
 Implementation notes: aggregations (`terms`/`composite` with `cardinality` sub-aggregations); for the unsatisfied signal,
 compute search IDs with and without follow-up interaction in Python from composite aggregations, or use a continuous
 transform if it is available on Basic (verify). Trend = count in W vs count in the previous W
 (`up` > +20 %, `down` < −20 %, else `flat`).
+
+As built (Task 6.1b, `services/lost_demand.py`; no transform): the window is [end − W, end), end to the second;
+`composite` aggregations, 1,000 buckets a page, for every signal; `cardinality` (`precision_threshold` 1000) for the
+sessions of the zero-result and out-of-stock signals; the unsatisfied signal reads every page-1 search with results
+and the first click/add-to-cart per `search.id`, and judges them in Python (exact session counts). A page-1 search
+less than 120 s before the end is not judged yet; an interaction logged before its page (host clock steps) answers it;
+interactions after the window's end are not read. Out-of-stock: the product's free quantity now (as the product index:
+`free_qty` in the website's warehouse, summed over variants), storable products only; products the stock lookup does
+not know (deleted, not storable) are never out of stock. Trend value: searches (zero-result), unsatisfied searches,
+score (out-of-stock); a previous value of 0 gives `up` when the current one is above 0. Thresholds are settings
+(Website › Settings › "Lost-demand detection", system parameters `website_sale_lost_demand.detect_*`).
 
 ### 8.3 Suggested restock quantity (heuristic, not a forecast)
 

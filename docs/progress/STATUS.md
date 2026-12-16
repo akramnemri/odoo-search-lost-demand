@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 by agent session 17 — **M6 started**: Task 6.1 split (supervisor) into 6.1a (search ID on add-to-cart events, PR open, waiting for the manual test) and 6.1b (detection service, not started)
+Updated: 2026-12-16 by agent session 17 — **M6**: Task 6.1a merged (PR #60, f9931be); Task 6.1b (detection service) implemented, PR open, waiting for the supervisor's manual test
 
 ## Current position
 - Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
@@ -10,8 +10,31 @@ Updated: 2026-12-16 by agent session 17 — **M6 started**: Task 6.1 split (supe
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **6.1a — search ID on add-to-cart events** (M6, FR6 for FR8): implemented, waiting for the
-  supervisor's manual test. Branch `feat/cart-search-id`. Supervisor's decision 2026-12-16 (Task 6.1 plan): add
+- Current task: **6.1b — detection service** (M6, FR8): implemented, waiting for the supervisor's manual test.
+  Branch `feat/lost-demand-detection`, module 19.0.0.9.0. `services/lost_demand.py` (pure: composite aggregations,
+  the three rules of `04` §8.2, trend against the previous window) and `lost_demand.detector` (no table;
+  `_detect(end=None)` from `odoo shell`; `admin_call`, read only on `shop-events`; stock = the product index's
+  `free_qty`, storable products only); eight thresholds in Website › Settings › "Lost-demand detection" (system
+  parameters `website_sale_lost_demand.detect_*`, checked by a constraint). **Supervisor's decision 2026-12-16:** a
+  search is its page 1 for the unsatisfied signal (later pages of the same session and query belong to it; an
+  answer on any page within 120 s of that page counts); recorded in `04` §8.2, not yet in the protocol (see
+  "Waiting"). Tests: 40 pure (`tools/tests/test_lost_demand.py`, crafted scenario `lost_demand_cases.py`), 2 on
+  the real cluster (`test_lost_demand_es.py`, same signals as the in-memory index; added to `shop test events`), 6
+  module tests. Checks 2026-12-16: `shop test tools` 928 passed; `shop test events` 68 passed; `shop test module`
+  126 passed; `--es` 143 passed; compose config OK; module upgrade (`-u`) on `shop` passed (19.0.0.9.0). Informal
+  reading (development database, 7 days ending 2026-12-16 04:39:55 UTC, mostly virtual traffic): 5,301 search pages
+  and 1,920 products read in 4.4 s; 5 zero-result, 15 unsatisfied and 6 out-of-stock signals. Not a reported result.
+  Manual test run by the agent in the browser pane (supervisor signed in, 2026-12-16): settings block shows the 8
+  defaults; window 0 refused on Save (discarded, no parameter stored); `zqvortle` searched 3 times from 2 sessions →
+  `_detect()` gives a zero-result signal, value 3, sessions 2, trend `up`. All pass. At the supervisor's request the
+  refusal now names each wrong field by its label ("Window (days)" ...), not the service's name (`window_days`);
+  `shop test module` 128 passed after the change.
+- **6.1a — search ID on add-to-cart events** (M6, FR6 for FR8): **merged** 2026-12-16 (PR #60, squash commit
+  f9931be on `develop`; branch deleted). Manual test run by the agent in the browser pane at the supervisor's
+  request (after `docker compose restart odoo` to load the code): search `windex` → click result 2 → add:
+  `add_to_cart` carries the search's `search.id`; product from a category page → add: no `search`; quantity
+  raised on the cart page: no `search`. All pass. CI's first `lint` failed (extra blank line at the end of
+  `engineering-log.md`, edited after the local lint run); fixed in 77c015a. Supervisor's decision 2026-12-16 (Task 6.1 plan): add
   `search.id` to cart events so the unsatisfied signal can count "no click **or add-to-cart**" (`04` §8.2); Task 6.1
   split into 6.1a (this) and 6.1b (detection service). A click stores `[template ID, search ID]` in the shopper's
   Odoo session (at most 20 products); `/shop/cart/add` (and `quick_add`) reads it into each `add_to_cart`. No
@@ -19,8 +42,6 @@ Updated: 2026-12-16 by agent session 17 — **M6 started**: Task 6.1 split (supe
   Docs: `04` §7, `01` §9, report kit (`odoo-overrides.md`, `engineering-log.md`, `report-outline.md` 6.1a).
   Limits: cart events before this change have no ID; adds from the cart page, reorder and the shop grid without
   a product-page click carry none.
-- Next: **6.1b — detection service** (plan posted 2026-12-16 in the chat: `services/lost_demand.py`, settings,
-  `lost_demand.detector` without tables, fake-ES and `shop-events-test-*` tests), only after 6.1a is merged.
 - Task 5.4 — Milestone note and promotion: **done** 2026-12-16 (PR #57, e732b8b; release PR #58, aea610b; tag
   `m5-shoppers`). Branch `docs/m5-checkpoint`. Regression gate 2026-12-16 (items 1–6, 9, 10) on an isolated
   stack at develop b7bc541: **all pass** (clean start 204 s, module tests 131 of 131, restore 71 s, import and verify,
@@ -959,6 +980,9 @@ Updated: 2026-12-16 by agent session 17 — **M6 started**: Task 6.1 split (supe
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
+- Decide whether to amend the evaluation protocol (v1.3, like PR #52 for v1.2) with the page-1 rule of the
+  unsatisfied signal before any detection result: `docs/evaluation/protocol.md` §5.1 still says only "the same
+  `search.id`" (the rule is in `04` §8.2 since Task 6.1b)
 - Screenshots S3.1–S3.14 not done
 - Calendar of milestone dates in `docs/ai/05_ROADMAP.md` (optional, helps warn about delays)
 - Screenshots S4.1–S4.16 (`docs/report/kit/figures.md`); S4.7–S4.16 after the Task 4.8 manual test
@@ -969,7 +993,9 @@ Updated: 2026-12-16 by agent session 17 — **M6 started**: Task 6.1 split (supe
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.1a: supervisor's manual test (steps in the task report), then "merge". Then Task 6.1b (re-post its plan).
+- Task 6.1b: supervisor's manual test (steps in the task report), then "merge". Then Task 6.2 (post its plan).
+- Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
+  (PR #60's first CI lint failed on a doc edited after the local lint run).
 - M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
 - Screenshots S5.1–S5.4 (`docs/report/kit/figures.md`), any time.
 - PR #56 merged 2026-12-16 (b7bc541); Task 5.3 merged (PR #55, 019334e). The 12 paid but `draft` orders of the first

@@ -29,13 +29,14 @@ MODULE = "website_sale_lost_demand"
 TEST_DB = "shop_test"
 TEST_HTTP_PORT = 8079  # inside the container only; 8069 is the development server
 # `shop test events`: the stream rules (Task 4.1), the module's events and sender (Task 4.3), and the
-# queries of the Vega funnel and the Canvas wall screen (Task 4.8)
+# queries of the Vega funnel and the Canvas wall screen (Task 4.8), the lost-demand detection (Task 6.1b)
 EVENT_TESTS = (
     "-m",
     "es",
     "tools/tests/test_events_es.py",
     "tools/tests/test_module_events_es.py",
     "tools/tests/test_kibana_es.py",
+    "tools/tests/test_lost_demand_es.py",
 )
 LOG_FILE = Path("local") / "logs" / "test-module.log"
 _SUMMARY = re.compile(r"(\d+) failed, (\d+) error\(s\) of (\d+) tests")

@@ -103,6 +103,43 @@
                             </div>
                         </div>
                     </setting>
+                    <setting id="lost_demand_detection" string="Lost-demand detection"
+                             help="Thresholds of the lost-demand signals, over shop searches and visits of the last window (human and virtual shoppers only). Zero-result query: searches with no result. Unsatisfied query: first result pages with no click or add-to-cart within the answer time. Out-of-stock demand: 1 x views + 2 x clicks + 5 x add-to-cart, for a product out of stock now. Trend band 0.20 = up above +20 %, down below -20 % against the window before.">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="lost_demand_detect_window_days" class="col-lg-6 o_light_label"/>
+                                <field name="lost_demand_detect_window_days" class="col-lg-3"/>
+                            </div>
+                            <div class="row">
+                                <label for="lost_demand_detect_min_sessions" class="col-lg-6 o_light_label"/>
+                                <field name="lost_demand_detect_min_sessions" class="col-lg-3"/>
+                            </div>
+                            <div class="row">
+                                <label for="lost_demand_detect_zero_result_min_searches" class="col-lg-6 o_light_label"/>
+                                <field name="lost_demand_detect_zero_result_min_searches" class="col-lg-3"/>
+                            </div>
+                            <div class="row">
+                                <label for="lost_demand_detect_unsatisfied_min_searches" class="col-lg-6 o_light_label"/>
+                                <field name="lost_demand_detect_unsatisfied_min_searches" class="col-lg-3"/>
+                            </div>
+                            <div class="row">
+                                <label for="lost_demand_detect_unsatisfied_min_rate" class="col-lg-6 o_light_label"/>
+                                <field name="lost_demand_detect_unsatisfied_min_rate" class="col-lg-3"/>
+                            </div>
+                            <div class="row">
+                                <label for="lost_demand_detect_answer_seconds" class="col-lg-6 o_light_label"/>
+                                <field name="lost_demand_detect_answer_seconds" class="col-lg-3"/>
+                            </div>
+                            <div class="row">
+                                <label for="lost_demand_detect_out_of_stock_min_score" class="col-lg-6 o_light_label"/>
+                                <field name="lost_demand_detect_out_of_stock_min_score" class="col-lg-3"/>
+                            </div>
+                            <div class="row">
+                                <label for="lost_demand_detect_trend_band" class="col-lg-6 o_light_label"/>
+                                <field name="lost_demand_detect_trend_band" class="col-lg-3"/>
+                            </div>
+                        </div>
+                    </setting>
                 </block>
             </xpath>
         </field>
