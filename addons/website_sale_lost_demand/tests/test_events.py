@@ -214,6 +214,96 @@ class TestShopEvents(HttpCase):
         events = self.events()
         self.assertEqual([event["event"]["type"] for event in events], ["product_view"] * len(cases))
 
+    # --- search ID on cart adds (Task 6.1a) ---
+
+    def add(self, template, quantity=1):
+        return self.make_jsonrpc_request(
+            "/shop/cart/add",
+            {
+                "product_template_id": template.id,
+                "product_id": template.product_variant_id.id,
+                "quantity": quantity,
+            },
+        )
+
+    def adds(self):
+        return [event for event in self.events() if event["event"]["type"] == "add_to_cart"]
+
+    def kettle(self, product_id):
+        return self.env["product.template"].browse(product_id)
+
+    def test_an_add_after_a_click_carries_the_search_id(self):
+        product_id, url, sid, _position = self.links(self.search())[1]
+        self.get(url)
+
+        self.add(self.kettle(product_id), 2)
+
+        [add] = self.adds()
+        self.assertEqual(add["search"], {"id": sid})
+        self.assertEqual((add["product"]["id"], add["cart"]), (str(product_id), {"quantity": 2}))
+
+    def test_an_add_without_a_click_carries_no_search_id(self):
+        self.get(self.kettles[0].website_url)  # a product_view: not reached from a search
+
+        self.add(self.kettles[0])
+
+        [add] = self.adds()
+        self.assertNotIn("search", add)
+
+    def test_a_click_on_another_product_is_not_carried(self):
+        product_id, url, _sid, _position = self.links(self.search())[0]
+        self.get(url)
+        other = next(kettle for kettle in self.kettles if kettle.id != product_id)
+
+        self.add(other)
+
+        [add] = self.adds()
+        self.assertNotIn("search", add)
+
+    def test_the_latest_click_on_a_product_wins(self):
+        first = self.links(self.search())[0]
+        self.get(first[1])
+        second = next(link for link in self.links(self.search()) if link[0] == first[0])
+        self.get(second[1])
+
+        self.add(self.kettle(first[0]))
+
+        [add] = self.adds()
+        self.assertNotEqual(first[2], second[2])
+        self.assertEqual(add["search"], {"id": second[2]})
+
+    def test_raising_a_quantity_on_the_cart_page_carries_no_search_id(self):
+        product_id, url, _sid, _position = self.links(self.search())[0]
+        self.get(url)
+        self.add(self.kettle(product_id))
+        self.env.invalidate_all()
+        cart = self.env["sale.order"].sudo().search([("website_id", "!=", False)], order="id desc", limit=1)
+
+        self.make_jsonrpc_request(
+            "/shop/cart/update", {"line_id": cart.order_line[0].id, "quantity": 3, "product_id": None}
+        )
+
+        first, second = self.adds()
+        self.assertIn("search", first)
+        self.assertEqual(second["cart"], {"quantity": 2})
+        self.assertNotIn("search", second)
+
+    def test_a_session_error_never_breaks_the_product_page_or_the_cart(self):
+        def broken(*_args):
+            raise RuntimeError("session store broken")
+
+        self.patch(controller.shop_events, "remember_clicked_search", broken)
+        lost = LOST.total
+        product_id, url, _sid, _position = self.links(self.search())[0]
+
+        self.get(url)
+        self.add(self.kettle(product_id))
+
+        types = [event["event"]["type"] for event in self.events()]
+        self.assertEqual(types, ["search", "click", "add_to_cart"])
+        self.assertNotIn("search", self.adds()[0])
+        self.assertEqual(LOST.total, lost)  # the click event was logged: nothing lost
+
     # --- the page never breaks ---
 
     def test_a_missing_outbox_table_never_breaks_the_page(self):

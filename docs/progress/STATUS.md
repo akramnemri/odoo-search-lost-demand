@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-16 by agent session 16 — **M5 released**: Task 5.4 PR #57 (e732b8b), release PR #58 merge commit aea610b on `main`, annotated tag `m5-shoppers`; next: M6, planned only when asked
+Updated: 2026-12-16 by agent session 17 — **M6 started**: Task 6.1 split (supervisor) into 6.1a (search ID on add-to-cart events, PR open, waiting for the manual test) and 6.1b (detection service, not started)
 
 ## Current position
 - Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
@@ -10,7 +10,17 @@ Updated: 2026-12-16 by agent session 16 — **M5 released**: Task 5.4 PR #57 (e7
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: none; **next: M6 (lost-demand loop)**, planned only when the supervisor asks.
+- Current task: **6.1a — search ID on add-to-cart events** (M6, FR6 for FR8): implemented, waiting for the
+  supervisor's manual test. Branch `feat/cart-search-id`. Supervisor's decision 2026-12-16 (Task 6.1 plan): add
+  `search.id` to cart events so the unsatisfied signal can count "no click **or add-to-cart**" (`04` §8.2); Task 6.1
+  split into 6.1a (this) and 6.1b (detection service). A click stores `[template ID, search ID]` in the shopper's
+  Odoo session (at most 20 products); `/shop/cart/add` (and `quick_add`) reads it into each `add_to_cart`. No
+  mapping or pipeline change (`search.id` already in the template); module version unchanged (controllers only).
+  Docs: `04` §7, `01` §9, report kit (`odoo-overrides.md`, `engineering-log.md`, `report-outline.md` 6.1a).
+  Limits: cart events before this change have no ID; adds from the cart page, reorder and the shop grid without
+  a product-page click carry none.
+- Next: **6.1b — detection service** (plan posted 2026-12-16 in the chat: `services/lost_demand.py`, settings,
+  `lost_demand.detector` without tables, fake-ES and `shop-events-test-*` tests), only after 6.1a is merged.
 - Task 5.4 — Milestone note and promotion: **done** 2026-12-16 (PR #57, e732b8b; release PR #58, aea610b; tag
   `m5-shoppers`). Branch `docs/m5-checkpoint`. Regression gate 2026-12-16 (items 1–6, 9, 10) on an isolated
   stack at develop b7bc541: **all pass** (clean start 204 s, module tests 131 of 131, restore 71 s, import and verify,
@@ -959,7 +969,8 @@ Updated: 2026-12-16 by agent session 16 — **M5 released**: Task 5.4 PR #57 (e7
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- M5 released 2026-12-16 (tag `m5-shoppers` → aea610b). Next: plan M6 Task 6.1 when the supervisor asks.
+- Task 6.1a: supervisor's manual test (steps in the task report), then "merge". Then Task 6.1b (re-post its plan).
+- M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
 - Screenshots S5.1–S5.4 (`docs/report/kit/figures.md`), any time.
 - PR #56 merged 2026-12-16 (b7bc541); Task 5.3 merged (PR #55, 019334e). The 12 paid but `draft` orders of the first
   reproduction were confirmed by Odoo's payment cron (54 of 54 `sale`).

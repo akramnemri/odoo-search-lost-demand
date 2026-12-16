@@ -285,6 +285,80 @@ def test_a_cart_event_needs_a_cart_type_and_a_positive_whole_quantity(event_type
         events.cart_event(ORIGIN, event_type=event_type, quantity=quantity, product=ProductFacts(7))
 
 
+def test_an_add_to_cart_can_carry_the_search_id() -> None:
+    added = events.cart_event(
+        ORIGIN, event_type="add_to_cart", quantity=1, product=ProductFacts(7), search_id=SID, moment=MOMENT
+    )
+    plain = events.cart_event(ORIGIN, event_type="add_to_cart", quantity=1, product=ProductFacts(7))
+    assert added["search"] == {"id": SID}
+    assert "search" not in plain
+
+
+@pytest.mark.parametrize(
+    ("event_type", "search_id"),
+    [
+        ("remove_from_cart", SID),  # only an add comes from a search
+        ("add_to_cart", SID.upper()),
+        ("add_to_cart", SID.replace("-", "")),
+        ("add_to_cart", "not-a-uuid"),
+        ("add_to_cart", ""),
+    ],
+)
+def test_a_cart_search_id_is_a_uuid_on_an_add_only(event_type: str, search_id: str) -> None:
+    with pytest.raises(ValueError):
+        events.cart_event(
+            ORIGIN, event_type=event_type, quantity=1, product=ProductFacts(7), search_id=search_id
+        )
+
+
+SID2 = "1c8f8d1b-7b9f-4b7f-8b5a-4d4d2d1f6e22"
+
+
+def test_a_clicked_search_is_remembered_per_product_newest_last() -> None:
+    remembered = events.remember_clicked_search(None, 7, SID)
+    remembered = events.remember_clicked_search(remembered, 8, SID)
+    remembered = events.remember_clicked_search(remembered, 7, SID2)  # replaces product 7's pair
+    assert remembered == [[8, SID], [7, SID2]]
+    assert events.clicked_search(remembered, 7) == SID2
+    assert events.clicked_search(remembered, 8) == SID
+    assert events.clicked_search(remembered, 9) is None
+    assert events.clicked_search(None, 7) is None
+
+
+def test_remembered_searches_are_bounded_oldest_dropped() -> None:
+    remembered = None
+    limit = events.MAX_REMEMBERED_SEARCHES
+    for template_id in range(1, limit + 6):
+        remembered = events.remember_clicked_search(remembered, template_id, SID)
+    assert len(remembered) == limit
+    assert [pair[0] for pair in remembered] == list(range(6, limit + 6))
+    assert events.clicked_search(remembered, 5) is None
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        "not a list",
+        {"7": SID},
+        [[7]],
+        [[7, SID, 1]],
+        [["7", SID]],  # template IDs stay integers through JSON; a string is not ours
+        [[True, SID]],
+        [[7, "not-a-uuid"]],
+        [[7, SID.upper()]],
+        [None, 3, "x"],
+    ],
+)
+def test_a_malformed_session_value_is_ignored_never_raised(stored: Any) -> None:
+    assert events.clicked_search(stored, 7) is None
+    assert events.remember_clicked_search(stored, 8, SID) == [[8, SID]]
+
+
+def test_remembering_needs_a_uuid_search_id() -> None:
+    with pytest.raises(ValueError):
+        events.remember_clicked_search(None, 7, "not-a-uuid")
+
+
 def test_purchase_event() -> None:
     facts = ProductFacts(template_id=7, ref="B00X", category="Shoes", price=19.99, in_stock=True)
     event = events.purchase_event(

@@ -343,7 +343,7 @@ searches use their own worker pool (8 threads), separate from background jobs. D
 | `search` | Search override | `search.id`, raw query (masked, capped), normalized query, result count, page, filters, `took_ms`, engine |
 | `click` | Product page request carrying `sid` (search ID) and `pos` (position) parameters added to result links | `search.id`, product, position |
 | `product_view` | Product page without search context | product |
-| `add_to_cart`, `remove_from_cart` | Cart route overrides (add, quick add, update, clear, reorder): the cart's quantity per product before and after Odoo's change | product, size of the change (`cart.quantity` > 0) |
+| `add_to_cart`, `remove_from_cart` | Cart route overrides (add, quick add, update, clear, reorder): the cart's quantity per product before and after Odoo's change | product, size of the change (`cart.quantity` > 0); on `/shop/cart/add`, `search.id` of the last click on that product from a search, remembered in the Odoo session (Task 6.1a) |
 | `purchase` | Order confirmation (`sale.order.action_confirm`), shop orders only, inside the same transaction | order reference, product, line total; one event per product line (no delivery, section or note line) |
 
 Rules:
