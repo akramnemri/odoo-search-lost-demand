@@ -279,7 +279,7 @@ def test_dashboards_of_the_repository_are_in_kibana(context: DoctorContext, with
     _repo_dashboards_file(with_env, context)
 
     result = by_name(check_kibana(context))["dashboards"]
-    assert (result.status, result.found) == (Status.OK, "6 imported")
+    assert (result.status, result.found) == (Status.OK, f"{len(REPO_DASHBOARDS)} imported")
     assert with_env.http_auth[DASHBOARDS_URL] == ("supervisor", "kibana-value")
 
 
@@ -291,7 +291,7 @@ def test_a_missing_dashboard_is_a_warning(context: DoctorContext, with_env: Fake
     result = by_name(check_kibana(context))["dashboards"]
     assert (result.status, result.found, result.hint) == (
         Status.WARN,
-        "5 missing",
+        f"{len(REPO_DASHBOARDS) - 1} missing",
         "uv run shop kibana import",
     )
 

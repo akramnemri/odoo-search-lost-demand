@@ -6,13 +6,14 @@ import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from shoptools import odoodb, stack
 from shoptools.cli import main
 from shoptools.envfile import parse_env, set_env_value
-from shoptools.odoo_scripts.configure_shop import INTEGRATION_GROUPS, RESULT_PREFIX
+from shoptools.odoo_scripts.configure_shop import INTEGRATION_GROUPS, RESULT_PREFIX, configure_order_emails
 from shoptools.odoodb import (
     Settings,
     SetupError,
@@ -335,3 +336,47 @@ def test_reset_without_an_answer_cancels(tmp_path: Path, fake_stack: dict[str, o
 
     assert odoodb.run_reset(tmp_path, ask=end_of_input) == 1
     assert fake_stack["steps"] == []
+
+
+class _FakeParams:
+    def __init__(self, cron: SimpleNamespace, links_cron: bool) -> None:
+        self.values: dict[str, str] = {}
+        self.cron = cron
+        self.links_cron = links_cron
+
+    def sudo(self) -> _FakeParams:
+        return self
+
+    def set_param(self, key: str, value: str) -> None:
+        self.values[key] = value
+        if self.links_cron:  # what sale's ir.config_parameter override does
+            self.cron.active = value == "True"
+
+
+class _FakeCron(SimpleNamespace):
+    def write(self, values: dict[str, object]) -> None:
+        self.__dict__.update(values)
+
+
+class _FakeEnv(dict):
+    def __init__(self, links_cron: bool) -> None:
+        self.cron = _FakeCron(active=False, interval_number=1, interval_type="days", nextcall="tonight")
+        self.cr = SimpleNamespace(now=lambda: "now")
+        super().__init__({"ir.config_parameter": _FakeParams(self.cron, links_cron)})
+
+    def ref(self, xml_id: str) -> _FakeCron:
+        assert xml_id == "sale.send_pending_emails_cron"
+        return self.cron
+
+
+def test_order_emails_go_to_the_cron() -> None:
+    env = _FakeEnv(links_cron=True)
+    assert configure_order_emails(env) is True
+    assert env["ir.config_parameter"].values == {"sale.async_emails": "True"}
+    # Every minute from now, so a run that failed on a concurrent update is retried soon, not the next day.
+    assert (env.cron.interval_number, env.cron.interval_type, env.cron.nextcall) == (1, "minutes", "now")
+
+
+def test_order_emails_setting_fails_if_the_cron_stays_off() -> None:
+    with pytest.raises(RuntimeError, match="stayed inactive"):
+        configure_order_emails(_FakeEnv(links_cron=False))

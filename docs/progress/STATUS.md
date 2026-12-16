@@ -1,18 +1,128 @@
 # STATUS
 
-Updated: 2026-12-04 by agent session 15 — wake-up fix merged (PR #48, bb8a99c); Task 4.7 gate done, docs PR open (`docs/m4-checkpoint`)
+Updated: 2026-12-16 by agent session 16 — 4-worker stall fixed and merged (PR #56, b7bc541); **Task 5.4: M5 regression gate passed**, milestone note and changelog written, PR open, waiting for the supervisor's review before the release
 
 ## Current position
-- Milestone: M4 — Events & dashboards (FR6, FR7). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on
-  `main`, annotated tag `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag
-  `m2-catalog`); M1 released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- M4 order: **4.1** → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → 4.7. Task 1.6 (interview) still open, in parallel
-- Task: **4.7 — Milestone note and promotion** — state: **in progress** on `docs/m4-checkpoint` (from `develop`
-  bb8a99c; plan approved 2026-12-04: "go", with stopping the real stack and the `upwilling-*` containers during the
-  gate and `down -v` on the regress project only): gate run, note and changelog written, **docs PR open to
-  `develop`, waiting for the checks and the supervisor's "merge"**; then the release PR `develop` → `main` and the tag
-  `m4-events`. Decision 2026-12-04 (agent's recommendation in the plan, not objected to): the open limits (slow return
-  after an Elasticsearch restart, slow restore) do not block the release; they are listed as known limits
+- Milestone: **M4 released 2026-12-04**: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
+  `develop` → `main` merge commit a6065df; annotated tag `m4-events` (tag object 3506e73 → a6065df, checked on
+  GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
+  `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
+  released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
+- Current task: **5.4 — Milestone note and promotion** (M5) — state: **gate passed, PR open, waiting for the
+  supervisor's review**. Branch `docs/m5-checkpoint`. Regression gate 2026-12-16 (items 1–6, 9, 10) on an isolated
+  stack at develop b7bc541: **all pass** (clean start 204 s, module tests 131 of 131, restore 71 s, import and verify,
+  search and fallback, product and event freshness p95 about 1 s, dashboards, Locust smoke 0 errors, NDCG `es_tuned`
+  0.5321 vs 0.5320); details in `docs/report/notes/M5.md`. Two gate-script mistakes (verify without `--limit`,
+  searches without the load-test key) re-checked by hand after the gate; logged in the engineering log. Real stack
+  restarted after the gate, volumes untouched; regress project removed (`down -v` on it only) with its worktree.
+- Investigation of the 4-worker stall: **merged** 2026-12-16 (PR #56, squash commit b7bc541 on `develop`) after
+  the supervisor's manual test. Branch `spike/workers-stall`. New tool
+  `uv run shop shoppers watch-db --seconds N` (`tools/shoptools/pg_watch.py`, 13 tests): every 2 s, what Odoo's
+  database sessions wait on (`pg_stat_activity`, `pg_locks`, SQL with every literal replaced by `?`), and a SIGQUIT
+  stack dump of the Odoo workers when a transaction passes 45 s or `/web/health` misses twice (Odoo's own
+  `dumpstacks`; workers keep running, checked). Reproduction 2026-12-16, Odoo `--workers=4` (temporary override,
+  not committed; development setup restored after, one threaded process, shop 200): load
+  `shoppers-load-20261216T003905Z` with `pgwatch-20261216T003825Z`: 1,730 requests, 11 failures; search page
+  p50 0.70 s, **p95 133 s**; three stalls (00:43:40–00:45:40, 00:45:53–00:47:53, 00:48:11–00:50:11 UTC), each
+  ending with all 4 HTTP workers killed at 120 s. **Cause (established):** no lock waits at all (0 lock requests not
+  granted in 380 samples); the stuck sessions are `idle in transaction`, i.e. Odoo is busy outside the database.
+  The stack dumps show all 4 workers in `/payment/status/poll` → `_post_process` → `sale.order.action_confirm` →
+  `_send_order_confirmation_mail` (`.odoo-src/odoo/addons/sale/models/sale_order.py:1239`) → mail template PDF
+  attachment → `_run_wkhtmltopdf`. wkhtmltopdf loads the report CSS from Odoo itself (`127.0.0.1` →
+  `/web/assets/…`, 101 such requests in the log), which needs a free HTTP worker: when every worker renders a PDF at
+  the same time, none is left to serve the CSS, and they wait until the watchdog kills them (a known prefork
+  deadlock; threaded mode has no worker limit, so it never happens with `workers = 0`). The `mail_followers`
+  duplicate key of the first reading is a side effect (payment cron and a poll retried the same order; both check
+  `is_post_processed` without a row lock). 12 paid orders of this run were still `draft` after it (their
+  confirmation was killed); Odoo's payment cron retries them (`_cron_post_process`, 4 days). **Fix (supervisor's decision 2026-12-16):** Odoo's own
+  system parameter `sale.async_emails` = True, set by `configure_shop.py` (`configure_order_emails`, 2 tests) for new
+  databases and applied once to the development database with `odoo shell` (checked: parameter True, cron
+  `sale.send_pending_emails_cron` active). The confirmation e-mail and its PDF are then made by that cron, not in
+  the shopper's request (`_send_order_notification_mail`, `sale_order.py:1260`). **Re-measured** with 4 workers,
+  same profile: `shoppers-load-20261216T005939Z` with `pgwatch-20261216T005918Z`: **6,011 requests, 0 failures, no
+  worker timeout; search page p50 0.32 s, p95 2.0 s** (before: 1,730 requests, p50 0.70 s, p95 133 s); product
+  page p50 0.10 s, p95 1.4 s; 187 paid orders, all `sale`. 1 lock wait in 390 samples. The cron hit 32
+  `could not serialize access due to concurrent update` on the guest's `res_partner` (the shopper's next request
+  writes it at the same time); Odoo rolls back and retries: all 187 e-mails made, queue empty after the run.
+  Informal reading, not E3. Odoo restored to `workers = 0` after (shop 200). **Manual test (agent, with the
+  supervisor, 2026-12-16)** found a gap: a lone guest order (S01627, browser pane) had its e-mail run fail on the
+  same conflict, and Odoo does not retry early (the cron is daily; a triggered run leaves a future `nextcall`,
+  `base/models/ir_cron.py::_reschedule_later`), so the e-mail would have waited until 19:33 UTC. **Fix
+  (supervisor's decision):** `configure_order_emails` also sets the cron to every minute with `nextcall` = now.
+  Retest S01628: first run failed on the conflict at 01:28 (before `nextcall` was set), e-mail with its PDF made
+  at 01:31:22 by the next minute run; the cron keeps running each minute (checked to 01:35). In development mode
+  too, order e-mails now go by cron, up to about a minute after the order.
+- Task 5.3 — Run profiles and reports (M5, FR11): **merged** 2026-12-16 after the supervisor's manual test (PR #55,
+  squash commit 019334e on `develop`). Branch `feat/shoppers-profiles`. `uv run shop shoppers run --profile smoke|load` runs on Windows
+  and starts Locust in WSL (`wsl.exe --exec`, `wslpath`); profiles in `loadtest/profiles.toml` (smoke 5 × 2 min,
+  load 50 × 10 min; detection and speed refused until M8); `results/shoppers-<profile>-<UTC time>/` with Locust's
+  CSV, `report.html`, `stats.json`, `locust.log` and `run.json`. **Informal readings (2026-12-15/16, Odoo
+  `workers = 0`, the development setup):**
+  - smoke `shoppers-smoke-20261215T230027Z`: 128 requests, 0 failures; search page p50 320 ms, p95 400 ms
+    (earlier smoke `…T224649Z`: 145 requests, 0 failures, p95 470 ms).
+  - load `shoppers-load-20261215T224918Z`, 50 shoppers, 593 s: 3,824 requests, 1 failure (the status poll's
+    "retry" answer, now handled as the browser does); **search page p50 2.0 s, p95 25 s**; product page p95 16 s;
+    124 checkouts, 123 orders with purchase events (135 events). Far from the 1 s target, as expected of one
+    threaded Odoo process: `01` §5.3 plans 4 workers for load tests on this machine, and the speed measurement (E3,
+    M8) sets them first (protocol §7). Not a reported result.
+  - **load with Odoo workers = 4** (`01` §5.3; supervisor's request 2026-12-16; temporary Compose override in the
+    agent's scratch folder, `--workers=4`, repository unchanged; development setup restored after the run and
+    checked: one threaded process) `shoppers-load-20261215T231931Z`: 3,146 requests, 10 failures (0.3 %);
+    **search page p50 0.70 s, p95 9.6 s** (vs 2.0 s and 25 s threaded); product page p50 0.40 s, p95 8.6 s. Odoo
+    peak memory 946 MiB of 1.5 GiB, PostgreSQL 647 MiB of 1 GiB. **A 4-minute stall** (23:22–23:26 UTC): all 4 HTTP
+    workers blocked, killed by Odoo's 120 s limit (`WorkerHTTP … timeout after 120s`), their replacements blocked and
+    killed again, both cron workers too; the 10 failures are the dropped connections (8 status polls, 1 address
+    submit, 1 cart add). At its end the payment cron (`_cron_post_process`) and a status poll confirmed the same
+    order S00795 (duplicate key in `mail_followers`). Cause found on 2026-12-16 (see the current task above): PDF
+    rendering of the order confirmation e-mail deadlocks the workers; not lock waits as first suspected. No data lost: all
+    174 recent payments have a confirmed order. Without the stall the search page median is under the 1 s target
+    but its p95 is not. To investigate before the speed measurement (M8).
+  - Locust's 600 s run time ended after ≈ 558 s by its own log (WSL clock under load?); `run.json` records the
+    measured duration. A checkout running at the end of a run can miss its last steps in the statistics (cause not
+    fully established); every paid order is still confirmed by Odoo.
+- Task 5.2 — Cart and checkout flow: **merged** 2026-12-15 after the supervisor's manual test (PR #54, squash
+  commit 83f8092 on `develop`). Branch `feat/shoppers-cart-checkout`. After a click the shopper adds one unit by label (E 0.35,
+  S 0.15, C 0.10, other 0.02) if the page sells it; a visit that ends with a cart checks out as a guest (0.4)
+  with the demo provider, through the same requests as the browser (traced by script 2026-12-15; routes and
+  Odoo source in the `loadtest/locustfile.py` docstring). No fallback route needed, no module change. Synthetic
+  guests (`Virtual shopper N`, `…@example.com`, Springfield IL). Agent smoke run 2026-12-15 (5 users, 180 s,
+  from WSL, run ID `task52-smoke-20261215T215129Z`): 198 requests, 0 failures; 65 searches, 67 clicks, 20 cart
+  adds, 5 checkouts that each landed on `/shop/confirmation`; Elasticsearch: 65 `search`, 67 `click`, 20
+  `add_to_cart`, 6 `purchase` (S00293, S00297, S00298, S00300 ×2, S00305), all `virtual`; the 5 orders are
+  `sale` in Odoo (read-only query). `/payment/status/poll` takes ≈ 2.9 s (Odoo's confirmation). Informal, not a
+  reported result. Dev database after the agent's runs: 120 `sale` and 189 `draft` orders (carts never paid,
+  from all manual and virtual tests); confirmed virtual orders reserve stock (accepted by the supervisor
+  2026-12-15: a baseline snapshot is restored before every measured campaign, protocol §5.3).
+- Task 5.1 — Shopper model and search/click flow: **merged** 2026-12-15 after the supervisor's manual test (PR
+  #53, squash commit 0f24c5b on `develop`). Branch `feat/shoppers-search-click`. `tools/shoptools/shoppers.py` (decisions, 17 tests),
+  `loadtest/shopper_model.toml`, `loadtest/locustfile.py`; Locust 2.47.0 in a new `load` group, run from WSL
+  (supervisor, 2026-12-15; `loadtest/README.md`). Agent smoke run 2026-12-15 (2 users, 90 s, from WSL, run ID
+  `task51-smoke-20261215T210932Z`): 17 searches and 18 clicks, 0 failures; Elasticsearch has exactly 17 `search`
+  and 18 `click` events for that run ID, all `traffic: virtual`, 17 sessions. Informal, not a reported result
+  (speed readings come with Task 5.3 profiles).
+- Previous task: **4.8 — Kibana dashboards upgrade** (added 2026-12-11 by the supervisor, at the professor's request,
+  before M5; see "Decisions since last milestone") — state: **done**: manual test passed and merged by the supervisor
+  2026-12-12 (PR #51, squash commit d91d024 on `develop`; branch deleted). Ships with the M5 release.
+  Branch `feat/kibana-overview` (first commit 7c7eb44 = the 2026-12-11 handoff), PR #51 (commit 3c5d4f6). Built: "0 · Overview" (tiles,
+  bullet gauges, ordered Vega funnel, collapsible sections), dashboards 1–6 restyled, Canvas wall screen. **Redesign
+  2026-12-12** (the academic supervisor found the first look unprofessional: text band, loud colours, cards): design
+  mockups approved by the supervisor (light and dark, report kit S4.17), then no text band (tab bar; details in
+  each panel's ⓘ description), neutral tiles without trend shading, one accent colour, bullet gauges with quiet
+  bands, plain tables, one colour set validated on Kibana's light and dark themes, engine donut → bar chart.
+  Checked in the browser at desktop width, dark theme, all 7 dashboards; light theme on the overview.
+  Kibana's default theme set to light (Advanced setting `theme:darkMode` = `disabled`, supervisor 2026-12-12;
+  Kibana's own default is `system`); each user can still choose in Profile › Appearance. Checks
+  2026-12-12: `shop lint` passed; `shop test tools` 810 passed; `shop test events` 66 passed; `kibana build --check`
+  up to date. Dashboards as code (`uv run shop kibana build [--check]`,
+  `tools/shoptools/kibana_*.py`). Checks 2026-12-11: `shop lint` passed; `shop test tools` 807 passed; `shop test
+  events` 66 passed (+11 in `tools/tests/test_kibana_es.py`); `kibana build --check` up to date; doctor 59 OK,
+  0 WARN (free disk 50.0 GB, 42.3 GB earlier the same day); `docker compose config` OK. Clean import into an empty space **not done**: the space
+  `import-check` no longer exists, and Kibana 9.5 imported into it anyway (objects nobody sees; the agent deleted
+  those 10 copies). `shop kibana import --space` now refuses a missing space
+- M4 order done: 4.1 → 4.2 (spike) → 4.3 → 4.4 → 4.5 → 4.6 → wake-up fix → 4.7; extra Task 4.8 added 2026-12-11.
+  The shop-owner interviews (Tasks 1.6 and 11.2) are cancelled (2026-12-11, see decisions)
+- Task 4.7 done 2026-12-04: gate on an isolated stack (results in `docs/report/notes/M4.md` and
+  `docs/report/kit/results-index.md`), M4 note, CHANGELOG entry `m4-events`; PR #49 merged as above
 - Wake-up fix merged 2026-12-04: PR #48, squash commit bb8a99c on `develop`, 6 checks green, manual test passed
   2026-12-04 (agent: 50/50 events, max 1.96 s)
 - Task 4.6 merged 2026-12-04: PR #47, squash commit 31b62ad on `develop`, 6 checks green, manual test passed
@@ -67,6 +177,9 @@ Updated: 2026-12-04 by agent session 15 — wake-up fix merged (PR #48, bb8a99c)
   free (native Odoo 17 service stopped, start type Manual)
 - Repository: Windows drive, path with spaces (`...\Lost Demand (ERP+ Big Data)\odoo-search-lost-demand`), kept by
   supervisor decision; repository-local git `core.autocrlf=false`, `core.longpaths=true`; `.gitattributes` forces LF
+- WSL (Ubuntu, Python 3.12, uv) runs Locust (Task 5.1, 2026-12-15): environment `~/.venvs/odoo-search-lost-demand`
+  (244 MB with the default groups), never the repository's Windows `.venv`; WSL reaches the shop at
+  `localhost:8069` (not `host.docker.internal`)
 - Agent note: the Claude desktop app redirects its writes under `%APPDATA%`/`%LOCALAPPDATA%` to a private folder
   (MSIX). Anything that must be visible outside the app (managed Python, global tool installs) is installed by the
   supervisor from a normal terminal (`docs/setup/TROUBLESHOOTING.md`)
@@ -215,7 +328,7 @@ Updated: 2026-12-04 by agent session 15 — wake-up fix merged (PR #48, bb8a99c)
   (thresholds chosen on dev), a negative-control campaign, seed and noisy-shopper robustness runs, a time-to-detection
   curve, a test-typo set, breakdowns incl. a vocabulary-mismatch (synonym) subset, condensed NDCG, effect sizes, Holm
   correction, dev/test duplicate removal, E7 resilience, interview ratings, pre-registration. ADR-013 Accepted.
-  Academic supervisor's approval: not asked yet (the supervisor's call, D11)
+  Academic supervisor's approval: not needed (supervisor, 2026-12-12; D11)
 
 - 2.3a — merged 2026-11-14 (PR #26, 506ae13, squash, by the agent on the supervisor's instruction after all
   required checks and the SonarCloud gate were green); manual test passed 2026-11-14, run by the agent at the supervisor's request: dry run, two real
@@ -549,6 +662,34 @@ Updated: 2026-12-04 by agent session 15 — wake-up fix merged (PR #48, bb8a99c)
   `baseline-search-20261119T154209Z`, git bc36eb3): every table row identical
 
 ## Decisions since last milestone
+- **Task 4.8 added before M5** (supervisor, 2026-12-11): the professor asked for more customised, more eye-catching
+  Kibana dashboards and a page where they all appear together. Supervisor's words: "do it as task 4.8 before M5
+  with the optional vega and maximum effort in it. do all the proposed ideas completely". The ideas proposed by the
+  agent (2026-12-11), all in scope: (1) an overview dashboard "0 · Overview" with the key panels of the six
+  dashboards, in collapsible sections (Kibana ≥ 9.4) per theme: activity, funnel, searches, demand, performance;
+  (2) headline metric tiles with trend lines (searches, zero-result share, fallback rate, conversion); (3) one
+  colour per event type and per engine across all panels (Lens colour mapping, synced palette); (4) Markdown panels
+  (title band, "what this shows", synthetic-categories note); (5) a links panel between the overview and the six
+  dashboards (keeps time range and filters); (6) gauges for fallback rate and zero-result share against a target;
+  (7) restyle the six existing dashboards to match; (8) a **Vega** chart drawing a real ordered funnel (included);
+  (9) a Canvas screen was proposed as optional too — "all the proposed ideas" suggests it is included: confirm in
+  the plan. Constraints: free Basic license only, check each feature on the running cluster and record it in
+  `docs/setup/VERSIONS.md`; dashboards stay as code in `kibana/dashboards.ndjson` (`uv run shop kibana import`);
+  Lens drag-and-drop did not work in the browser pane in Task 4.5, so build saved objects as files and check each in
+  Kibana (the supervisor must be signed in to Kibana in the pane). Shipping: no re-release of M4; the work ships
+  with the M5 release (tag `m5-shoppers`), with an addendum in `docs/report/notes/M4.md`. Agent's estimate: about 1
+  day, plus 0.5–1 day for Vega/Canvas. Screenshots S4.7–S4.12 are taken after 4.8
+- **Shop-owner interviews cancelled** (supervisor, 2026-12-11): both interview #1 (Task 1.6) and the pilot demo
+  with interview #2 (Task 11.2); no interaction with a real shop is possible. The interviews were the supervisor's
+  own addition, not the professor's instruction, so no academic approval is needed. Evaluation item **E6
+  "Usefulness"** must be amended to use data from the internet or similar public sources instead (method to
+  propose). **Done 2026-12-12** (docs PR `docs/e6-public-sources`): protocol v1.2, decision D13, option C — a
+  public-sources study (needs coded from shop owners' public posts under a selection rule fixed before reading,
+  a comparison with commercial site-search analytics, a walkthrough on the demo; no ratings); ADR-013 note;
+  roadmap Task 1.6 cancelled, Task 11.2 rewritten; `01` open questions 4 (thresholds from data, ADR-010 at M6) and
+  7 (closed). The supervisor (2026-12-12): the specification is their own document and the professor supervises
+  the project, so no academic approval is needed for v1.1 or v1.2; the report states each departure from the
+  specification's wording. Tag `protocol-v1.2` after the merge
 - Task 3.6 plan accepted 2026-11-27 ("go as the recommendations", after the supervisor asked for a deeper review
   and a mitigation of over-broad rules): Odoo is the source of truth, the sync job pushes the whole set when it
   differs (no Elasticsearch call on save); no analyzer change, Odoo adds singular/plural forms; a general-
@@ -614,7 +755,7 @@ Updated: 2026-12-04 by agent session 15 — wake-up fix merged (PR #48, bb8a99c)
   of 1,000 queries and ~3 % of hidden products sit in such a query (8,786 of 8,824 E-targets are E for one query;
   median 7 E per query), so recall ≈ 3 % by construction. B2 hides **all** E products of 20 % of each set's queries
   (hidden-test: 140 test queries, ≈ 6.5 % of the catalog; hidden-dev: 60 dev queries, ≈ 2.7 %). The out-of-stock
-  set is drawn among E-targets of non-hidden queries. Academic supervisor's approval may be needed (D11)
+  set is drawn among E-targets of non-hidden queries. Academic approval: not needed (supervisor, 2026-12-12)
 - Personal Kibana user gets the built-in `editor` role (not read-only) because dashboards are built in the UI in
   Task 4.5; `01_ARCHITECTURE.md` §5.2 updated — approved by the supervisor 2026-10-29
 - `.odoo-src/` layout `.odoo-src/odoo/...` and translations (`*.po`) excluded by default, `--with-translations` to
@@ -753,6 +894,9 @@ Updated: 2026-12-04 by agent session 15 — wake-up fix merged (PR #48, bb8a99c)
   `pyproject.toml`); ruff ignores F401 in addon `__init__.py` and B018 in manifests (Odoo conventions)
 
 ## Open issues / risks
+- **Every run is marked `git_dirty`** (found 2026-12-15): `snapshot.git_sha` counts untracked files, and
+  `docs/report/poster/` stays untracked on purpose, so every `run.json` on this machine says dirty (also the 4
+  December NDCG run). To decide: ignore untracked files in the check, or keep it strict.
 - **Slow clean start and snapshot restore at the M4 gate** (2026-12-04): 375 s (target 300 s) and 184 s (target
   60 s), both slower than at M3; the real stack's restart also took 385 s. Not investigated (likely the machine)
 - **Flaky HTTP read timeouts in module tests** (2026-12-04, two different tests, each passing on a rerun)
@@ -804,12 +948,25 @@ Updated: 2026-12-04 by agent session 15 — wake-up fix merged (PR #48, bb8a99c)
 ## Waiting on human / supervisor
 - Screenshots S3.1–S3.14 not done
 - Calendar of milestone dates in `docs/ai/05_ROADMAP.md` (optional, helps warn about delays)
-- A local shop owner for interview #1 (Task 1.6) — start looking early
+- Screenshots S4.1–S4.16 (`docs/report/kit/figures.md`); S4.7–S4.16 after the Task 4.8 manual test
+- Task 4.8 clean import test (optional): create an empty space `import-check` (Kibana › Stack Management ›
+  Spaces), then the agent runs `uv run shop kibana import --space import-check` and checks it; delete the space after
+- Optional: compact Docker Desktop's disk file (`docker_data.vhdx`, 71.2 GB for about 44 GB of content on
+  2026-12-04; steps given in the chat that day: snapshot first, quit Docker, `wsl --shutdown`, diskpart
+  `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Supervisor:** say "merge" for the Task 4.7 docs PR when the checks are green; then "merge" for the release
-  PR `develop` → `main` (merge commit), after which the agent tags `m4-events`. Screenshots S4.1–S4.12 still to capture.
-  Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
+- **Supervisor: review the Task 5.4 PR** (M5 note `docs/report/notes/M5.md`, CHANGELOG, gate table). Then say
+  "merge": the agent squash-merges it, opens the release PR `develop` → `main` (merge commit) and, after your
+  "merge" of that one, creates the annotated tag `m5-shoppers`.
+- Screenshots S5.1–S5.4 (`docs/report/kit/figures.md`), any time.
+- PR #56 merged 2026-12-16 (b7bc541); Task 5.3 merged (PR #55, 019334e). The 12 paid but `draft` orders of the first
+  reproduction were confirmed by Odoo's payment cron (54 of 54 `sale`).
+- E6 amendment done: PR #52 squash 6088ce2 on `develop`, annotated tag `protocol-v1.2` (→ 6088ce2) pushed
+  2026-12-15. Screenshots S4.7–S4.17 can be taken any time.
+- `docs/report/poster/` (`m4-poster.html`, `recap-poster.html`, `HOW-TO-DISPLAY.md`) stays untracked on purpose:
+  never commit it unless the supervisor asks.
+- Task 4.4, not covered by tests or accepted as limits (to confirm): a purchase has the session of the cart's last change; cart lines Odoo
   changes by itself (cart page clean-up, abandoned-cart revival, login merge) are no events; purchase events
   carry no quantity (the schema has none for them). Task 4.3 accepted (supervisor, 2026-12-02): a forged `sid` makes a fake click; `session.id` changes at
   login/logout; each search page viewed is its own `search` event; a keyed request without a traffic header is
@@ -862,7 +1019,7 @@ Updated: 2026-12-04 by agent session 15 — wake-up fix merged (PR #48, bb8a99c)
 - Observation for 2.3b/M5 (not a protocol deviation): the typo position is uniform over the word's letters, so
   first-letter typos ("poll" → "opll") occur; real typos are rarer there. The shopper model may weight positions
 - Supervisor: JetBrains student license; optional PyCharm screenshots 01–05 and 08 (`docs/setup/PYCHARM.md` §7); the
-  screenshots listed in `docs/report/notes/M1.md`; Task 1.6 (interview) in parallel
+  screenshots listed in `docs/report/notes/M1.md` (Task 1.6 interview cancelled 2026-12-11)
 - Agent note: PyCharm rewrites `.run/*.run.xml` from its in-memory copy and can undo committed changes (it dropped
   `--addons-path` and turned "debug just my code" on again on 2026-11-13): check `git diff .run` before committing
 - Agent note: Odoo `call_kw` takes the record ids as the first argument of non-`@api.model` methods

@@ -132,6 +132,15 @@ sequenceDiagram
     J->>DB: delete settled rows (every minute if no wake-up)
 ```
 
+## Screenshots to capture — M5
+
+| # | Screen | What it must show | State |
+|---|---|---|---|
+| S5.1 | Locust web UI (http://localhost:8089), Statistics tab, during the Task 5.1 manual test | 2 users; the grouped rows `/shop?search=[q]` and `/shop/[product]?sid=[sid]&pos=[pos]`, 0 failures | to capture |
+| S5.2 | Kibana › "1 · Live activity" during the same run | searches and clicks under traffic `virtual` | to capture |
+| S5.4 | Terminal: `uv run shop shoppers run --profile load` (Task 5.3) | the summary table: 50 shoppers, 0 errors, search page p50 and p95 | to capture |
+| S5.3 | Odoo › Sales › Orders after the Task 5.2 manual test, and Kibana › "2 · Purchase funnel" | confirmed orders of "Virtual shopper N" (synthetic); `add_to_cart` and `purchase` under traffic `virtual` | to capture |
+
 ## Screenshots to capture — M4
 
 | # | Screen | What it must show | State |
@@ -142,4 +151,9 @@ sequenceDiagram
 | S4.4 | Kibana › Discover, data view "Shop events" | a `search` and its `click` with the same `search.id`, `traffic: human`, the hashed `session.id` | to capture (4.3 manual test) |
 | S4.5 | Kibana › Discover, data view "Shop events", filter `event.type: add_to_cart or remove_from_cart or purchase` | a guest's `add_to_cart`, `remove_from_cart` and the `purchase` events of the order (same `session.id`, `order.id` = the order reference, `order.line_amount`) | to capture (4.4 manual test) |
 | S4.6 | Odoo › Sales › the order of the 4.4 manual test | the order reference that `order.id` repeats (no customer data in the event) | to capture (4.4 manual test) |
-| S4.7–S4.12 | Kibana › Dashboards › "1 · Live activity" … "6 · Search performance" | each dashboard with the default filter pill, 5 s refresh, panels filled by the manual-test traffic | to capture (4.5 manual test; the milestone note lists them) |
+| S4.7–S4.12 | Kibana › Dashboards › "1 · Live activity" … "6 · Search performance" | each dashboard with the default filter pill, 5 s refresh, panels filled by the manual-test traffic; since Task 4.8 also the tab bar, the ⓘ descriptions and the shared colours | to capture after the 4.8 manual test (restyled in 4.8; the milestone note lists them) |
+| S4.13 | Kibana › Dashboards › "0 · Overview" (Task 4.8) | the whole page: tab bar, the four neutral tiles, the open sections (bullet gauges, the ordered funnel, the tables); one ⓘ open; collapse one section to show it folds; ideally once in the light and once in the dark theme | to capture (4.8 manual test) |
+| S4.14 | Kibana › "2 · Purchase funnel" (Task 4.8) | the ordered funnel (Vega) next to the unordered one (Lens) on the same traffic, ideally with a session that clicked without searching, so the two differ | to capture (4.8 manual test) |
+| S4.15 | Kibana › "4 · Zero-result searches" (Task 4.8) | the tiles and the bullet gauge against the 10 % display target, the share over time with its target line | to capture (4.8 manual test) |
+| S4.16 | Kibana › Canvas › "Shop live — wall screen", full-screen mode (Task 4.8) | the 1920 × 1080 dark screen: five tiles, searches per 30 minutes, events by type, latest searches, top zero-result queries | to capture (4.8 manual test) |
+| S4.17 | Design mockups (Task 4.8 redesign, 2026-12-12): Claude artifact "Shop dashboards redesign mockups" (owner-only link in the session; export the canvas as an image) | before → after: the overview in light and dark and the zero-result detail page, drawn from the demo-run numbers of 2026-12-12, next to a screenshot of the first version (title band, semicircle gauges) | to capture (mockups exist; old look only in git history: commit 3c5d4f6) |

@@ -45,7 +45,7 @@ Latest versions on 2026-10-28, all compatible with Python 3.12 (from PyPI `requi
 | elasticsearch | 9.5.1 | main | Tools talk to Elasticsearch |
 | pandas | 3.1.0 | data | Small tabular work (not added yet: only when a task needs it) |
 | pyarrow | 26.0.0 | data | Parquet streaming (ESCI). In `pyproject.toml` since Task 2.1; `data` is a default uv group, so `uv sync` installs it (laptop and CI) |
-| locust | 2.47.0 | load | Virtual shoppers |
+| locust | 2.47.0 | load | Virtual shoppers. In `pyproject.toml` since Task 5.1 (2026-12-15), group `load`, not a default group: CI does not install it (the shopper model's tests do not need it). Installed in WSL only (`loadtest/README.md`); MIT license. 2.48.0 was out on 2026-12-15; the pin was kept |
 | sentence-transformers | 6.2.0 | semantic | FR13 only (Could) |
 
 Candidates noted, not chosen yet (decided in the task that needs them): polars 2.1.0, duckdb 2.0.0 (streaming REES46 CSVs, M7).
@@ -89,3 +89,8 @@ Every "Used" feature is checked again on the running cluster (`GET _license` = b
 | Kibana dashboards, Lens, Discover | FR7 | Free (pack starting point; the PDF pages read did not cover the Kibana rows) | Used — dashboards 1–6 work on the basic cluster (`GET _license` = basic), 2026-12-03 (Task 4.5) |
 | Lens formulas, column filters (KQL), reduced time range, percentiles, unique count; saved Discover session as a dashboard panel | FR7 | Not marked as a subscription feature on the running Kibana (no upgrade prompt); the PDF pages read did not cover them | Used — worked on the basic cluster 2026-12-03 as the personal user (`editor`) (Task 4.5) |
 | Kibana Spaces (saved-objects import with `/s/<space>/`) | FR7 test | Not marked as a subscription feature on the running Kibana | Used for the clean import test only (space `import-check`, created by the supervisor, Task 4.5) |
+| Lens metric, gauge (horizontal bullet, colour bands), colour mapping by term, reference line, panel descriptions; dashboard links panel, collapsible sections (the trend lines and Markdown panel of the first version were dropped in the 2026-12-12 redesign) | FR7 (Task 4.8) | Not marked as a subscription feature on the running Kibana (no upgrade prompt); Kibana `/api/features` lists no minimum license for dashboards | Used — worked on the basic cluster 2026-12-11 as the personal user (`editor`) (Task 4.8) |
+| Vega / Vega-Lite visualization (Kibana legacy `vega` type) | FR7 (Task 4.8) | Not marked as a subscription feature on the running Kibana | Used — ordered funnel, basic cluster, 2026-12-11 (Task 4.8) |
+| `scripted_metric` aggregation (Painless) | FR7 (Task 4.8) | Elasticsearch aggregation, no license requirement found on the running cluster | Used — ordered funnel; answered on the basic cluster 2026-12-11 (and in `shop test events`) (Task 4.8) |
+| ES\|QL (`POST /_query`) | FR7 (Task 4.8) | Not marked as a subscription feature on the running cluster | Used — Canvas wall-screen queries; answered on the basic cluster 2026-12-11 (and in `shop test events`) (Task 4.8) |
+| Canvas (workpads) | FR7 (Task 4.8) | Kibana `/api/features` shows Canvas with no minimum license | Used — wall screen, basic cluster, 2026-12-11 (Task 4.8) |

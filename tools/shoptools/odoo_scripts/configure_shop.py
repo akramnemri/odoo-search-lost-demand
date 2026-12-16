@@ -13,7 +13,11 @@ Facts checked in the 19.0 source (.odoo-src/odoo):
 - the demo provider installs in test mode, published (payment_demo/data/payment_provider_data.xml);
 - `res.users.apikeys._generate(scope, name, expiration_date)`: scope None = global key, required by JSON-2
   (base/models/ir_http.py::_auth_method_bearer); no expiry is allowed for a system/sudo environment;
-- `odoo shell` rolls back at the end unless the script commits (cli/shell.py).
+- `odoo shell` rolls back at the end unless the script commits (cli/shell.py);
+- `sale.async_emails` = True makes `sale.order._send_order_notification_mail` leave the order e-mails
+  (and their PDF) to the `sale.send_pending_emails_cron` cron instead of the shopper's request
+  (sale/models/sale_order.py); setting the parameter also activates that cron
+  (sale/models/ir_config_parameter.py::_sale_sync_linked_crons).
 """
 
 import json
@@ -31,6 +35,36 @@ INTEGRATION_GROUPS = (
     "purchase.group_purchase_manager",
     "product.group_product_manager",
 )
+
+
+# Rendering the order PDF inside the shopper's request deadlocks Odoo's prefork workers: wkhtmltopdf loads the
+# report CSS from Odoo itself and no worker is free (engineering log, M5 stall, 2026-12-16; supervisor's
+# decision the same day).
+ASYNC_EMAILS_PARAM = "sale.async_emails"
+ASYNC_EMAILS_CRON = "sale.send_pending_emails_cron"
+# Odoo schedules the cron once a day (sale/data/ir_cron.xml) and runs it early only when an order queues an
+# e-mail. A run that fails (the shopper's next page writes the same guest contact: serialization failure) is
+# not retried early, so a lone order's e-mail could wait a day: every minute instead (supervisor, 2026-12-16).
+ASYNC_EMAILS_EVERY_MINUTES = 1
+
+
+def configure_order_emails(env):
+    """Send order e-mails by cron, every minute. Idempotent; returns whether the cron is active."""
+    env["ir.config_parameter"].sudo().set_param(ASYNC_EMAILS_PARAM, "True")
+    cron = env.ref(ASYNC_EMAILS_CRON)
+    if not cron.active:
+        raise RuntimeError(f"{ASYNC_EMAILS_CRON} stayed inactive after setting {ASYNC_EMAILS_PARAM}")
+    # `nextcall` too: a new interval does not move a planned call, and runs started by a trigger (success or
+    # failure) leave a future `nextcall` as it is (base/models/ir_cron.py::_reschedule_later). Due now, the
+    # cron then moves `nextcall` one interval ahead after each run.
+    cron.write(
+        {
+            "interval_number": ASYNC_EMAILS_EVERY_MINUTES,
+            "interval_type": "minutes",
+            "nextcall": env.cr.now(),
+        }
+    )
+    return cron.active
 
 
 def configure(env, settings):
@@ -51,6 +85,8 @@ def configure(env, settings):
     provider = env.ref("payment.payment_provider_demo")
     if provider.state != "test" or not provider.is_published:
         provider.write({"state": "test", "is_published": True})
+
+    configure_order_emails(env)
 
     env.ref("base.user_admin").write({"password": settings["admin_password"]})
 
@@ -77,6 +113,7 @@ def configure(env, settings):
         "website": website.name,
         "lang": env.ref("base.user_admin").lang,
         "payment_provider": f"{provider.name} ({provider.state})",
+        "async_order_emails": env["ir.config_parameter"].sudo().get_param(ASYNC_EMAILS_PARAM),
         "modules": sorted(env["ir.module.module"].search([("state", "=", "installed")]).mapped("name")),
     }
     print(RESULT_PREFIX + json.dumps(result))
