@@ -5,18 +5,23 @@ non-stored fields only: nothing is saved by `execute()`/`set_values()`, which ar
 Task 3.1 adds the product index status (alias, documents vs. products) and the "Rebuild product index" button;
 Task 3.2 the outbox backlog (changes waiting, products refused, oldest change) and the definition check.
 Access stays the standard one of res.config.settings: Settings administrators (base.group_system) only.
+Task 6.1b adds the only stored settings of the module: the lost-demand thresholds (04 §8.2), kept as system
+parameters by Odoo itself (`config_parameter=`, base/models/res_config.py `get_values`/`set_values`).
 """
 
 from datetime import UTC, datetime
 
 from odoo import api, fields, models
+from odoo.exceptions import ValidationError
 
 from ..services.config import ConfigError
 from ..services.es_client import ClusterStatus, EsService, shared_service
 from ..services.index_sync import FAILING_AFTER_ATTEMPTS
+from ..services.lost_demand import PARAMETER_PREFIX, DetectionSettings
 from ..services.product_index import PRODUCTS, IndexStatus, load_definition
 
 SYNONYMS_STATE_PARAM = "website_sale_lost_demand.synonyms_state"  # written by lost_demand.synonym
+DETECTION_DEFAULTS = DetectionSettings()
 
 
 def get_es_service() -> EsService:
@@ -78,6 +83,79 @@ class ResConfigSettings(models.TransientModel):
     lost_demand_synonyms_message = fields.Char(
         string="Synonyms", compute="_compute_lost_demand_synonyms_status"
     )
+
+    # Task 6.1b: lost-demand thresholds (04 §8.2), read by lost_demand.detector. Defaults from the service.
+    lost_demand_detect_window_days = fields.Integer(
+        string="Window (days)",
+        config_parameter=PARAMETER_PREFIX + "window_days",
+        default=DETECTION_DEFAULTS.window_days,
+    )
+    lost_demand_detect_zero_result_min_searches = fields.Integer(
+        string="Zero-result: searches at least",
+        config_parameter=PARAMETER_PREFIX + "zero_result_min_searches",
+        default=DETECTION_DEFAULTS.zero_result_min_searches,
+    )
+    lost_demand_detect_unsatisfied_min_searches = fields.Integer(
+        string="Unsatisfied: searches at least",
+        config_parameter=PARAMETER_PREFIX + "unsatisfied_min_searches",
+        default=DETECTION_DEFAULTS.unsatisfied_min_searches,
+    )
+    lost_demand_detect_unsatisfied_min_rate = fields.Float(
+        string="Unsatisfied: share at least",
+        config_parameter=PARAMETER_PREFIX + "unsatisfied_min_rate",
+        default=DETECTION_DEFAULTS.unsatisfied_min_rate,
+        digits=(3, 2),
+    )
+    lost_demand_detect_out_of_stock_min_score = fields.Integer(
+        string="Out-of-stock: demand score at least",
+        config_parameter=PARAMETER_PREFIX + "out_of_stock_min_score",
+        default=DETECTION_DEFAULTS.out_of_stock_min_score,
+    )
+    lost_demand_detect_min_sessions = fields.Integer(
+        string="Distinct shoppers at least",
+        config_parameter=PARAMETER_PREFIX + "min_sessions",
+        default=DETECTION_DEFAULTS.min_sessions,
+    )
+    lost_demand_detect_answer_seconds = fields.Integer(
+        string="Answer time (seconds)",
+        config_parameter=PARAMETER_PREFIX + "answer_seconds",
+        default=DETECTION_DEFAULTS.answer_seconds,
+    )
+    lost_demand_detect_trend_band = fields.Float(
+        string="Trend band",
+        config_parameter=PARAMETER_PREFIX + "trend_band",
+        default=DETECTION_DEFAULTS.trend_band,
+        digits=(3, 2),
+    )
+
+    @api.constrains(
+        "lost_demand_detect_window_days",
+        "lost_demand_detect_zero_result_min_searches",
+        "lost_demand_detect_unsatisfied_min_searches",
+        "lost_demand_detect_unsatisfied_min_rate",
+        "lost_demand_detect_out_of_stock_min_score",
+        "lost_demand_detect_min_sessions",
+        "lost_demand_detect_answer_seconds",
+        "lost_demand_detect_trend_band",
+    )
+    def _check_lost_demand_detection(self):
+        """Refuse a threshold the detection cannot use (the service checks the same rules)."""
+        for settings in self:
+            try:
+                DetectionSettings(
+                    window_days=settings.lost_demand_detect_window_days,
+                    zero_result_min_searches=settings.lost_demand_detect_zero_result_min_searches,
+                    unsatisfied_min_searches=settings.lost_demand_detect_unsatisfied_min_searches,
+                    unsatisfied_min_rate=settings.lost_demand_detect_unsatisfied_min_rate,
+                    out_of_stock_min_score=settings.lost_demand_detect_out_of_stock_min_score,
+                    min_sessions=settings.lost_demand_detect_min_sessions,
+                    answer_seconds=settings.lost_demand_detect_answer_seconds,
+                    trend_band=settings.lost_demand_detect_trend_band,
+                )
+            except ValueError as error:
+                raise ValidationError(
+                    self.env._("Lost-demand detection: %(problem)s", problem=error)
+                ) from error
 
     @api.model
     def _lost_demand_es_status(self) -> tuple[ClusterStatus, str]:

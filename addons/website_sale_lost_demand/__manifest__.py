@@ -23,7 +23,7 @@ Task 4.4: add_to_cart and remove_from_cart events from the cart routes (quantiti
 change), the session stored on the order, and one purchase event per product line when a shop order is
 confirmed (same transaction as the confirmation).
 """,
-    "version": "19.0.0.8.0",
+    "version": "19.0.0.9.0",
     "category": "Website/Website",
     "author": "Lost Demand Project",
     "license": "LGPL-3",
