@@ -1,8 +1,8 @@
 # STATUS
 
-Updated: 2026-12-17 — **Task 7.3 (REES46 replay engine) merged** (PR #77, squash commit 02e4d75 on `develop`);
-next: M7, Task 7.4 plan; Task 7.2 merged (PR #75, d07cd89); Task 7.1 merged (PR #73, 70da19c);
-M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-loop`)
+Updated: 2026-12-17 — **Task 7.4 (volume run and dashboard 7) in review** (branch `feat/rees46-volume`, PR to
+`develop`; waiting for the supervisor's manual test); Task 7.3 merged (PR #77, 02e4d75); Task 7.2 merged (PR #75,
+d07cd89); M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-loop`)
 
 ## Current position
 - Milestone: **M6 released 2026-12-17**: docs PR #70 squash commit e058dbc on `develop`; release PR #71
@@ -14,6 +14,30 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
+- Task 7.4 — Volume run and dashboard 7 (M7, FR12): **in review** 2026-12-17 (branch `feat/rees46-volume`, PR
+  to `develop`). Plan "go" 2026-12-17, defaults accepted: B1 Oct 1–8 at speed 200 (`--max-rate 8000`, lowered to
+  3000 on the resumes, below); B2 dashboard 7's time panel uses Kibana's automatic interval (replay time is
+  compressed by the speed; `04` §10 updated); B3 dashboard 7 in the tab bar of 0–7, last 30 days, auto-refresh
+  30 s, links between it and 0–6 keep the time range only (each side's filter would empty the other); B4 resource
+  samples and disk guard inside the replay; B5 `results/summary/rees46-volume.md` committed. Built: dashboard
+  "7 · Volume" (`kibana_dashboards.py`, `kibana/dashboards.ndjson` regenerated and imported; filter
+  `source: rees46`; replayed events by type over time, stored total, top 10 categories); `replay.py`: a sample
+  every 30 s to `resources.jsonl` (heap, node documents and store from `_nodes/stats`, free disk), clean stop
+  below the doctor's 20 GB; `uv run shop replay summary [RUN_ID]`. Fixed on the way: the flush deadline now
+  counts from when an event joins a request (behind schedule, each request held one event: 45 events/s); the
+  summary's rates come from the samples (stopped sessions have no duration). **Volume run**
+  `replay-20261217T032659Z`: **10,199,947 stored, 1 already stored, 0 refused, 6,001 sent again; the stream holds
+  10,201,396 `rees46` events (target ≥ 10M met)**; mean about 1,900 events/s, store growth 3.32 GB (about 326 B per
+  event), heap at most 73 %; numbers in `results/summary/rees46-volume.md` (informal: the campaign measure is M8).
+  Four sessions: the first froze after about 3 min (host memory 0.8 GB free of 15.7 GB, Windows paged out the
+  Docker VM, Kibana at 534 % CPU; stopped by the agent); the second ran at 45 events/s (flush bug; stopped); the
+  third ran at about 2,200 events/s until the supervisor paused for the night (stopped at row 2,596,165); the
+  fourth, after the supervisor's "stop the mlops containers, and resume" (the 3 kind nodes and `kind-registry`
+  stopped, not removed), finished in 3,828 s. Logs `local/logs/task-7.4-volume*.log`. Checks 2026-12-17 on the final code: `shop test
+  tools` 1,063 passed (dashboard 7, sampling, disk guard, summary, replay behind schedule); `shop test events` 70
+  passed; lint before each commit. Not run: `shop test module` (module
+  unchanged), doctor (no stack change). The mlops-lab containers are still stopped (`docker start` them when
+  needed).
 - Task 7.3 — REES46 replay engine (M7, FR12): **merged** 2026-12-17 (PR #77, squash commit 02e4d75 on
   `develop`) on the supervisor's "merge"; CI 6 of 6 green (compose, lint, module, tools on Ubuntu and Windows,
   SonarCloud); manual-test details not reported. Plan "go" 2026-12-17, defaults accepted: A1 a resume goes on from "now" (the pause is a gap); A2
@@ -1228,11 +1252,8 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- M7 Task 7.4 plan (volume run to at least 10M `rees46` events, dashboard 7 Volume; record ingest rate, store
-  size, heap). Inputs from 7.3: `uv run shop replay` with checkpoint and `--resume`; a stored row keeps its first
-  `@timestamp` and `labels.run_id`, so the volume range must avoid hours already replayed (2019-10-20 09:59–10:00 by
-  the smoke run `replay-20261217T024728Z`, and 10:00–11:00 if the supervisor ran the manual test); October reaches
-  10M events on 2019-10-08 (7.1 profile).
+- Supervisor: manual test of Task 7.4 (steps in the PR and the task report), then "merge" (or what to change).
+  Next after the merge: Task 7.5 plan (milestone note M7, regression gate items 1–10, promotion, tag `m7-replay`).
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).

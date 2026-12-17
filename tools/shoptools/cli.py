@@ -624,6 +624,15 @@ def _run_scenario(namespace: argparse.Namespace) -> int:
 
 
 def _add_replay_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "action",
+        nargs="?",
+        choices=["summary"],
+        help="summary: write results/summary/rees46-volume.md from a run (Task 7.4)",
+    )
+    parser.add_argument(
+        "run", nargs="?", metavar="RUN_ID", help="summary only: the run (default: the latest)"
+    )
     parser.add_argument("--from", dest="start", help="first event time, UTC: 2019-10-01 or 2019-10-01T10:00")
     parser.add_argument("--to", dest="end", help="end, UTC, excluded; a bare date means the end of that day")
     parser.add_argument(
@@ -648,6 +657,8 @@ def _run_replay(namespace: argparse.Namespace) -> int:
     repo_root = _repo_root("replay")
     if repo_root is None:
         return 1
+    if namespace.action == "summary":
+        return replay.run_summary(repo_root, namespace.run)
     return replay.run_replay(
         repo_root,
         replay.Request(

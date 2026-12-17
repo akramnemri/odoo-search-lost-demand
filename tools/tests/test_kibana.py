@@ -147,16 +147,23 @@ def test_the_file_is_what_the_code_builds() -> None:
     assert kibana.run_build(REPO_ROOT, check=True, write=lambda _: None) == 0
 
 
-def test_the_seven_dashboards_and_the_wall_screen_are_there() -> None:
+VOLUME_ID = "shop-dashboard-7-volume"
+
+
+def shop_dashboards() -> list[dict[str, Any]]:
+    return [d for d in dashboards() if d["id"] != VOLUME_ID]
+
+
+def test_the_eight_dashboards_and_the_wall_screen_are_there() -> None:
     titles = sorted(d["attributes"]["title"] for d in dashboards())
-    assert [t.split(" · ")[0] for t in titles] == ["0", "1", "2", "3", "4", "5", "6"]
+    assert [t.split(" · ")[0] for t in titles] == ["0", "1", "2", "3", "4", "5", "6", "7"]
     [workpad] = [o for o in saved_objects() if o["type"] == "canvas-workpad"]
     assert workpad["id"] == "workpad-shop-wall-screen"
     assert (workpad["attributes"]["width"], workpad["attributes"]["height"]) == (1920, 1080)
 
 
-def test_every_dashboard_has_the_default_filter_refresh_and_time() -> None:
-    for board in dashboards():
+def test_every_shop_dashboard_has_the_default_filter_refresh_and_time() -> None:
+    for board in shop_dashboards():
         attributes = board["attributes"]
         source = json.loads(attributes["kibanaSavedObjectMeta"]["searchSourceJSON"])
         [shop_filter] = source["filter"]
@@ -238,9 +245,18 @@ def test_every_dashboard_starts_with_the_same_tab_bar_and_no_text_band() -> None
         config = nav["embeddableConfig"]
         assert config["layout"] == "horizontal"
         targets = [ref["id"] for ref in board["references"] if ref["name"].startswith("nav:")]
-        assert set(targets) == ids, board["id"]  # all seven: the current one is drawn as the current tab
+        assert set(targets) == ids, board["id"]  # all eight: the current one is drawn as the current tab
+        by_ref = {
+            ref["name"].split(":")[1]: ref["id"]
+            for ref in board["references"]
+            if ref["name"].startswith("nav:")
+        }
         for link in config["links"]:
-            assert link["options"] == {"open_in_new_tab": False, "use_filters": True, "use_time_range": True}
+            target = by_ref[link["destinationRefName"]]
+            # Filters pass between shop dashboards only: the other source's filter would empty the target.
+            crosses = (board["id"] == VOLUME_ID) != (target == VOLUME_ID)
+            expected = {"open_in_new_tab": False, "use_filters": not crosses, "use_time_range": True}
+            assert link["options"] == expected, (board["id"], target)
         bars.append([link["label"] for link in config["links"]])
         assert len(board["attributes"]["description"]) > 100, "the old band text lives in the description"
     assert all(bar == bars[0] for bar in bars)
@@ -345,3 +361,21 @@ def test_the_wall_screen_reads_only_shop_traffic() -> None:
     assert len(queries) == 9
     for expression in queries:
         assert 'source == \\"shop\\" AND traffic NOT IN (\\"eval\\", \\"probe\\")' in expression
+
+
+def test_the_volume_dashboard_reads_rees46_events_only() -> None:
+    """Task 7.4 (04 §10, dashboard 7): filter source: rees46, 30 s refresh, last 30 days, three panels."""
+    [board] = [d for d in dashboards() if d["id"] == VOLUME_ID]
+    attributes = board["attributes"]
+    [rees46_filter] = json.loads(attributes["kibanaSavedObjectMeta"]["searchSourceJSON"])["filter"]
+    assert rees46_filter["query"] == {"bool": {"filter": [{"term": {"source": "rees46"}}]}}
+    assert rees46_filter["meta"]["alias"] == "source: rees46"
+    assert attributes["refreshInterval"] == {"pause": False, "value": 30000}
+    assert attributes["timeFrom"] == "now-30d"
+    titles = [p["embeddableConfig"]["attributes"]["title"] for p in lens_panels(board)]
+    assert titles == ["Replayed events by type", "Stored events", "Top categories"]
+    over_time = lens_panels(board)[0]["embeddableConfig"]["attributes"]["state"]
+    [layer] = over_time["datasourceStates"]["formBased"]["layers"].values()
+    histogram = layer["columns"]["t"]
+    assert histogram["params"]["interval"] == "auto"  # decision B2: replay time is compressed
+    assert "source" not in json.dumps(over_time["query"]), "the dashboard filter selects the source"

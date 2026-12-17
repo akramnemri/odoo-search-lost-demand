@@ -13,8 +13,10 @@ remembers where it is:
   and the anchor is again "now": the replay goes on from now, and the dashboards show the pause as a gap
   (supervisor, 2026-12-17, decision A1).
 - **Bulk requests.** Due events are sent together when `--batch` events are waiting or the oldest waiting
-  one has waited `FLUSH_SECONDS`. `--max-rate` caps the average events/s (each request waits until the
-  previous ones fit under the cap). No refresh is asked for (`events.bulk_create(refresh=None)`).
+  one has waited `FLUSH_SECONDS` since it joined the request (not since it was due: behind schedule every
+  event is overdue, and requests of one event would follow; found in the Task 7.4 run). `--max-rate` caps
+  the average events/s (each request waits until the previous ones fit under the cap). No refresh is asked
+  for (`events.bulk_create(refresh=None)`).
 - **Per-event outcome.** 201 stored; 409 already stored (`event.id` is the same for the same row of the
   same file, so a resume cannot store a row twice); 400 refused by the strict mapping or the ingest rules,
   counted and written to `refused.jsonl` (row, `event.id`, status, error type and reason: the pipeline's
@@ -40,6 +42,7 @@ from __future__ import annotations
 
 import json
 import platform
+import shutil
 import signal
 import sys
 import time
@@ -52,6 +55,7 @@ from typing import Any
 from shoptools import events, snapshot
 from shoptools.data import rees46, rees46_reader
 from shoptools.data.manifest import ManifestError, read_manifest
+from shoptools.doctor.expected import VERSIONS_FILE, load_expected
 
 RESULTS_DIR = Path("results")
 RUN_PREFIX = "replay-"
@@ -67,10 +71,18 @@ RETRIES = 3  # attempts after the first, for a request without answer and for ev
 RETRY_BASE_SECONDS = 1.0  # 1 s, 2 s, 4 s
 REQUEST_TIMEOUT_SECONDS = 60.0  # one bulk request of up to MAX_BATCH events
 INTERRUPTED = 130  # exit code after Ctrl+C, as a shell reports it
+RESOURCES_FILE = "resources.jsonl"
+WATCH_SECONDS = 30.0  # one resource sample (heap, store, free disk) this often (Task 7.4)
+SUMMARY_FILE = Path("results") / "summary" / "rees46-volume.md"
+NODE_STATS = (
+    "/_nodes/stats/jvm,indices?filter_path=nodes.*.jvm.mem.heap_used_percent,"
+    "nodes.*.jvm.mem.heap_used_in_bytes,nodes.*.indices.docs.count,nodes.*.indices.store.size_in_bytes"
+)
 
 Clock = Callable[[], float]
 Sleep = Callable[[float], None]
 Send = Callable[[Sequence[events.Event]], list[dict[str, Any]]]
+Watch = Callable[[float, int], str | None]  # (now, events answered) -> a reason to stop, or None
 
 
 class ReplayError(Exception):
@@ -229,16 +241,22 @@ class Engine:
     origin: datetime | None = None  # None: the run's --from (a resume passes the checkpoint's event time)
     schedule: Schedule | None = None
     limit: RateLimit = field(default_factory=lambda: RateLimit(None))
-    _batch: list[tuple[str, rees46_reader.ReplayRow, float]] = field(default_factory=list)
+    # (file, row, due time, time it joined the batch): a request leaves FLUSH_SECONDS after its oldest
+    # event joined, so a replay behind schedule (every event already overdue) still sends full requests.
+    _batch: list[tuple[str, rees46_reader.ReplayRow, float, float]] = field(default_factory=list)
     _metrics_at: float = 0.0
     _metrics_sent: int = 0
     lag: float = 0.0
+    watch: Watch | None = None  # resource sample and disk guard, every WATCH_SECONDS (Task 7.4)
+    _watched_at: float | None = None
+    stop_reason: str | None = None  # set when the watch stopped the replay
 
     def __post_init__(self) -> None:
         self.limit = RateLimit(self.checkpoint.max_rate)
 
     def run(self, rows: Iterable[tuple[str, rees46_reader.ReplayRow]]) -> bool:
         """Send every row; False when a stop was asked for before the end (the due events are still sent)."""
+        self._watch(force=True)
         for file_name, item in rows:
             if self.schedule is None:
                 origin = self.origin or datetime.fromisoformat(self.checkpoint.start)
@@ -248,13 +266,27 @@ class Engine:
             if not self._wait_until(due):
                 break
             item.event["@timestamp"] = stamp(due)
-            self._batch.append((file_name, item, due))
+            self._batch.append((file_name, item, due, self.clock()))
             if len(self._batch) >= self.checkpoint.batch:
                 self.flush()
             self._metrics()
         self.flush()
         self._metrics(force=True)
+        self._watch(force=True, final=True)
         return not self.stop.requested
+
+    def _watch(self, force: bool = False, final: bool = False) -> None:
+        if self.watch is None:
+            return
+        now = self.clock()
+        if not force and self._watched_at is not None and now - self._watched_at < WATCH_SECONDS:
+            return
+        self._watched_at = now
+        reason = self.watch(now, self.checkpoint.counts.sent)
+        if reason and not final and not self.stop.requested:
+            self.stop_reason = reason
+            self.stop.requested = True
+            self.write(f"  stopping: {reason}\n")
 
     def _wait_until(self, due: float) -> bool:
         """Sleep until `due`, sending the waiting events when their time is up; False on a stop request."""
@@ -262,12 +294,12 @@ class Engine:
             if self.stop.requested:
                 return False
             now = self.clock()
-            if self._batch and now >= self._batch[0][2] + FLUSH_SECONDS:
+            if self._batch and now >= self._batch[0][3] + FLUSH_SECONDS:
                 self.flush()
                 continue
             if now >= due:
                 return True
-            until = min(due, self._batch[0][2] + FLUSH_SECONDS) if self._batch else due
+            until = min(due, self._batch[0][3] + FLUSH_SECONDS) if self._batch else due
             self.sleep(min(until - now, WAIT_SLICE_SECONDS))
             self._metrics()
 
@@ -280,9 +312,9 @@ class Engine:
             self.sleep(min(wait, WAIT_SLICE_SECONDS))
             wait = self.limit.wait_before(self.clock())
         self.lag = max(0.0, self.clock() - batch[-1][2])
-        self._send_with_retries([item for _, item, _ in batch])
+        self._send_with_retries([item for _, item, _, _ in batch])
         self.limit.sent(len(batch), self.clock())
-        file_name, last, _ = batch[-1]
+        file_name, last, _, _ = batch[-1]
         self.checkpoint.file = file_name
         self.checkpoint.row = last.row
         self.checkpoint.event_time = last.event_time.isoformat()
@@ -325,6 +357,7 @@ class Engine:
         )
 
     def _metrics(self, force: bool = False) -> None:
+        self._watch()
         now = self.clock()
         seconds = now - self._metrics_at
         if not force and seconds < METRICS_SECONDS:
@@ -350,6 +383,57 @@ def _refusal(item: rees46_reader.ReplayRow, answer: dict[str, Any]) -> dict[str,
         "type": error.get("type", ""),
         "reason": error.get("reason", ""),
     }
+
+
+# --- resources (Task 7.4) -------------------------------------------------------------------------------
+
+
+def node_figures(call: events.EsCall) -> dict[str, int]:
+    """Heap, documents and store size of the Elasticsearch node(s), as `shop_tools` may read them (cluster
+    `monitor`; the data stream's own stats need an index privilege it does not have). Node level: every
+    index of the node is counted, not only the event stream."""
+    response = call("GET", NODE_STATS)
+    if response.status != 200:
+        raise events.EventsError(f"node stats answered HTTP {response.status}")
+    nodes = list(response.body.get("nodes", {}).values())
+    return {
+        "heap_percent": max(node["jvm"]["mem"]["heap_used_percent"] for node in nodes),
+        "heap_used_bytes": sum(node["jvm"]["mem"]["heap_used_in_bytes"] for node in nodes),
+        "node_docs": sum(node["indices"]["docs"]["count"] for node in nodes),
+        "store_bytes": sum(node["indices"]["store"]["size_in_bytes"] for node in nodes),
+    }
+
+
+@dataclass
+class ResourceWatch:
+    """One sample per call, appended to `resources.jsonl`; a reason to stop when free disk is below the
+    doctor's minimum (Docker's disk file lives on the same drive as the repository on this machine)."""
+
+    figures: Callable[[], dict[str, int]]
+    disk_free: Callable[[], int]
+    minimum_free_bytes: float
+    record: Callable[[dict[str, Any]], None]
+
+    def __call__(self, now: float, answered: int) -> str | None:
+        sample: dict[str, Any] = {"at": stamp(now), "answered": answered}
+        try:
+            sample.update(self.figures())
+        except (events.EventsError, KeyError, ValueError) as error:
+            sample["error"] = str(error)
+        free = self.disk_free()
+        sample["disk_free_bytes"] = free
+        self.record(sample)
+        if free < self.minimum_free_bytes:
+            return (
+                f"free disk {free / 1e9:.1f} GB is below the doctor's minimum "
+                f"{self.minimum_free_bytes / 1e9:g} GB"
+            )
+        return None
+
+
+def _append_line(path: Path, record: dict[str, Any]) -> None:
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record) + "\n")
 
 
 # --- the command -----------------------------------------------------------------------------------------
@@ -491,6 +575,7 @@ def run_replay(
     clock: Clock = time.time,
     sleep: Sleep = time.sleep,
     stop: StopFlag | None = None,
+    watch: Watch | None = None,
 ) -> int:
     started = clock()
     stats = rees46_reader.ReadStats()
@@ -511,6 +596,15 @@ def run_replay(
             def send(batch: Sequence[events.Event]) -> list[dict[str, Any]]:
                 return events.bulk_create(call, events.STREAM, batch, refresh=None)
 
+            if watch is None:
+                minimum = load_expected(repo_root / VERSIONS_FILE).disk_free_gb_fail * 1e9
+                watch = ResourceWatch(
+                    figures=lambda: node_figures(call),
+                    disk_free=lambda: shutil.disk_usage(repo_root).free,
+                    minimum_free_bytes=minimum,
+                    record=lambda sample: _append_line(folder / RESOURCES_FILE, sample),
+                )
+
     except (ReplayError, rees46.Rees46Error, events.EventsError, ManifestError, OSError) as error:
         write(f"shop replay: {error}\n")
         return 1
@@ -530,8 +624,7 @@ def run_replay(
     refused_path = folder / REFUSED_FILE
 
     def refused(record: dict[str, Any]) -> None:
-        with refused_path.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps(record) + "\n")
+        _append_line(refused_path, record)
 
     origin = datetime.fromisoformat(checkpoint.event_time) if resumed and checkpoint.event_time else None
     counts_before = asdict(checkpoint.counts)
@@ -547,11 +640,16 @@ def run_replay(
             clock=clock,
             sleep=sleep,
             origin=origin,
+            watch=watch,
         )
         try:
             finished = engine.run(rows_of(repo_root, files, checkpoint, secret, stats))
             checkpoint.finished = finished
-            if not finished:
+            if not finished and engine.stop_reason:
+                checkpoint.stopped = engine.stop_reason
+                write(f"shop replay: stopped: {engine.stop_reason}; free some space, then resume\n")
+                outcome = 1
+            elif not finished:
                 checkpoint.stopped = "ctrl-c"
                 outcome = INTERRUPTED
         except (ReplayError, rees46.Rees46Error) as error:
@@ -631,3 +729,197 @@ def _finish_meta(
     )
     meta.update(ended_at=stamp(ended), finished=checkpoint.finished, counts=counts)
     write_json(folder / RUN_FILE, meta)
+
+
+# --- `shop replay summary` (Task 7.4) ---------------------------------------------------------------------
+
+
+def latest_run(repo_root: Path, run_id: str | None) -> Path:
+    """The run folder to summarize: `run_id`, or the latest replay run with a run record."""
+    results = repo_root / RESULTS_DIR
+    if run_id:
+        folder = results / run_id
+        if not (folder / RUN_FILE).is_file():
+            raise ReplayError(f"no run record for {run_id!r} in {RESULTS_DIR.as_posix()}/")
+        return folder
+    found = sorted(results.glob(f"{RUN_PREFIX}*/{RUN_FILE}"))
+    if not found:
+        raise ReplayError("no replay run yet: nothing to summarize")
+    return found[-1].parent
+
+
+def read_samples(folder: Path) -> list[dict[str, Any]]:
+    path = folder / RESOURCES_FILE
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def volume_figures(meta: dict[str, Any], samples: list[dict[str, Any]]) -> dict[str, Any]:
+    """Rates, store growth, heap and disk from the run record and its resource samples.
+
+    Rates come from the samples, not from the sessions' durations: a session ended without its record (the
+    process stopped from outside) has no duration. Pairs of samples more than two intervals apart span a
+    pause between sessions and are left out."""
+    figures: dict[str, Any] = {
+        "seconds": None,
+        "mean_rate": None,
+        "peak_rate": None,
+        "bytes_per_event": None,
+        "store_growth_bytes": None,
+        "heap_percent_max": None,
+        "heap_used_bytes_max": None,
+        "disk_free_first": None,
+        "disk_free_min": None,
+        "disk_free_last": None,
+        "samples": len(samples),
+    }
+    timed = [(datetime.fromisoformat(sample["at"]).timestamp(), sample) for sample in samples]
+    pairs = [
+        (t2 - t1, later["answered"] - earlier["answered"])
+        for (t1, earlier), (t2, later) in zip(timed, timed[1:], strict=False)
+        if 0 < t2 - t1 <= 2 * WATCH_SECONDS and later["answered"] >= earlier["answered"]
+    ]
+    if pairs:
+        seconds = sum(dt for dt, _ in pairs)
+        figures["seconds"] = round(seconds, 1)
+        figures["mean_rate"] = sum(done for _, done in pairs) / seconds
+        figures["peak_rate"] = max(done / dt for dt, done in pairs)
+    with_store = [sample for sample in samples if "store_bytes" in sample]
+    if len(with_store) >= 2:
+        first, last = with_store[0], with_store[-1]
+        growth = last["store_bytes"] - first["store_bytes"]
+        docs = last["node_docs"] - first["node_docs"]
+        figures["store_growth_bytes"] = growth
+        figures["bytes_per_event"] = growth / docs if docs > 0 else None
+    if with_store:
+        figures["heap_percent_max"] = max(sample["heap_percent"] for sample in with_store)
+        figures["heap_used_bytes_max"] = max(sample["heap_used_bytes"] for sample in with_store)
+    disks = [sample["disk_free_bytes"] for sample in samples if "disk_free_bytes" in sample]
+    if disks:
+        figures["disk_free_first"], figures["disk_free_min"], figures["disk_free_last"] = (
+            disks[0],
+            min(disks),
+            disks[-1],
+        )
+    return figures
+
+
+def _number(value: float | None, unit: str = "", digits: int = 0) -> str:
+    return "—" if value is None else f"{value:,.{digits}f}{unit}"
+
+
+def _gb(value: float | None) -> str:
+    return "—" if value is None else f"{value / 1e9:,.2f} GB"
+
+
+def _session_text(session: dict[str, Any]) -> str:
+    """One session: start, git, duration (or why there is none), how it ended."""
+    git = str(session.get("git", "?"))[:7]
+    start = str(session.get("started_at", "?"))[:16].replace("T", " ")
+    if "seconds" not in session:
+        return f"{start} (git {git}), no record (the process was stopped from outside)"
+    ended = f", stopped: {session['stopped']}" if session.get("stopped") else ""
+    return f"{start} (git {git}), {session['seconds']:,.0f} s{ended}"
+
+
+def render_summary(
+    meta: dict[str, Any], figures: dict[str, Any], run_events: int, all_rees46: int, generated: str
+) -> str:
+    counts = meta.get("counts", {})
+    target = rees46.VOLUME_TARGET
+    lines = [
+        "# REES46 volume run (Task 7.4, 04 §11.5)",
+        "",
+        f"Generated by `uv run shop replay summary {meta['run_id']}` on {generated} from "
+        f"`results/{meta['run_id']}/` (`run.json`, `resources.jsonl`; not committed) and two counts of the "
+        "event stream. Informal: the campaign measure of 04 §11.5 is Task 8.x.",
+        "",
+        "## Run",
+        "",
+        "| Item | Value |",
+        "|---|---|",
+        f"| Run | `{meta['run_id']}` |",
+        f"| Command | `{meta['command']}` |",
+        f"| Git | `{meta['git']}` |",
+        f"| Range (event time, 2019, UTC) | {meta['range']['from']} to {meta['range']['to']} (excluded) |",
+        f"| Speed / batch | {meta['speed']:g} / {meta['batch']:,} |",
+        f"| Max rate (start / last session) | {meta.get('max_rate') or 'none'} / "
+        f"{meta.get('max_rate_last') or 'none'} |",
+        f"| Sessions (start, resumes) | {len(meta.get('sessions', []))}: "
+        + "; ".join(_session_text(session) for session in meta.get("sessions", []))
+        + " |",
+        f"| Finished | {'yes' if meta.get('finished') else 'no'} |",
+        f"| Machine | {meta.get('machine', '?')} |",
+        "",
+        "## Events",
+        "",
+        "| Item | Value |",
+        "|---|---|",
+        f"| Stored by this run (201) | {counts.get('stored', 0):,} |",
+        f"| Already stored (409) / refused (400) / sent again | {counts.get('duplicates', 0):,} / "
+        f"{counts.get('refused', 0):,} / {counts.get('retried', 0):,} |",
+        f"| In the stream with this run's `labels.run_id` | {run_events:,} |",
+        f"| All `source: rees46` events in the stream | {all_rees46:,} |",
+        f"| Target ≥ {target:,} `rees46` events (04 §11.5) | "
+        f"{'met' if all_rees46 >= target else 'not met'} |",
+        "",
+        "## Resources (samples every 30 s; node level: every index of the node)",
+        "",
+        "| Item | Value |",
+        "|---|---|",
+        f"| Time sending (between samples) | {_number(figures['seconds'], ' s', 1)} |",
+        f"| Mean rate (answered events / time sending) | {_number(figures['mean_rate'], ' events/s')} |",
+        f"| Peak rate (between two samples) | {_number(figures['peak_rate'], ' events/s')} |",
+        f"| Store growth of the node | {_gb(figures['store_growth_bytes'])} |",
+        f"| Bytes per event (store growth / document growth) | {_number(figures['bytes_per_event'], ' B')} |",
+        f"| Heap used, highest sample | {_number(figures['heap_percent_max'], ' %')} "
+        f"({_gb(figures['heap_used_bytes_max'])}) |",
+        f"| Free disk (first / lowest / last) | {_gb(figures['disk_free_first'])} / "
+        f"{_gb(figures['disk_free_min'])} / {_gb(figures['disk_free_last'])} |",
+        f"| Samples | {figures['samples']:,} |",
+        "",
+        "The rate is what the schedule asked for (speed and `--max-rate`), not the most Elasticsearch can "
+        "take. Store size moves with Elasticsearch's segment merges: read bytes per event as an estimate.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def run_summary(
+    repo_root: Path,
+    run_id: str | None,
+    write: Callable[[str], object] = sys.stdout.write,
+    count: Callable[[dict[str, Any]], int] | None = None,
+    now: Callable[[], float] = time.time,
+) -> int:
+    """Write `results/summary/rees46-volume.md` from a replay run's folder and two counts of the stream."""
+    try:
+        folder = latest_run(repo_root, run_id)
+        meta = json.loads((folder / RUN_FILE).read_text(encoding="utf-8"))
+        if count is None:
+            call = events.es_caller("shop_tools", events.password_of(repo_root, "SHOP_TOOLS_ES_PASSWORD"))
+
+            def count(query: dict[str, Any]) -> int:
+                response = call("POST", f"/{events.STREAM}/_count", {"query": query})
+                if response.status != 200:
+                    raise ReplayError(f"counting events answered HTTP {response.status}")
+                return int(response.body["count"])
+
+        run_events = count({"term": {"labels.run_id": meta["run_id"]}})
+        all_rees46 = count({"term": {"source": rees46_reader.SOURCE}})
+    except (ReplayError, events.EventsError, OSError, ValueError, KeyError) as error:
+        write(f"shop replay summary: {error}\n")
+        return 1
+    figures = volume_figures(meta, read_samples(folder))
+    if (folder / CHECKPOINT_FILE).is_file():
+        meta["max_rate_last"] = load_checkpoint(folder).max_rate
+    text = render_summary(meta, figures, run_events, all_rees46, stamp(now())[:16].replace("T", " ") + " UTC")
+    path = repo_root / SUMMARY_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    write(
+        f"{SUMMARY_FILE.as_posix()} written: run {meta['run_id']}, {run_events:,} events of the run and "
+        f"{all_rees46:,} rees46 events in the stream.\n"
+    )
+    return 0
