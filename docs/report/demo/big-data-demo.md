@@ -23,7 +23,7 @@ read it from there on the day, never from memory.
 | 4 | 2:15–3:00 | Tab C, Discover | Filter last 15 min, open the newest `search` event | "Each search became an event: anonymous session, query, number of results, traffic type. No personal data." |
 | 5 | 3:00–4:30 | Terminal 1, then tab B dashboard 1 | `uv run python local/demo/demo_traffic.py --minutes 10 --workers 3` | "These are virtual shoppers using the real shop over HTTP. Their events are tagged as virtual, so they stay apart from real ones. Watch the dashboard fill in real time." |
 | 6 | 4:30–6:30 | Dashboards 0, 3, 4, 5, 2 (time picker: last 30 days) | About 20 s each | 0: "the overview"; 3: "what people search for"; 4: "searches with zero results, the core of lost demand"; 5: "demand by category"; 2: "from search to purchase". |
-| 7 | 6:30–7:45 | Terminal 2, then dashboard 7 | `uv run shop replay --from 2019-10-09T10:00 --to 2019-10-09T10:30 --speed 60` | "Volume: we replayed the public REES46 e-commerce log: more than ten million events (figure: `results/summary/rees46-volume.md`). Here a short live replay at sixty times speed, half an hour of 2019 in thirty seconds." |
+| 7 | 6:30–7:45 | Terminal 2, then dashboard 7 | `uv run shop replay --from 2019-10-09T10:00 --to 2019-10-09T10:30 --speed 60` | "Volume: we replayed the public REES46 e-commerce log: more than ten million events (figure: `results/summary/rees46-volume.md`). Here a short live replay: half an hour of 2019, about forty thousand events, in under two minutes." |
 | 8 | 7:45–8:30 | Results slide | — | Quality: NDCG@10 dev set, Odoo vs Elasticsearch plain vs tuned (`results/summary/ndcg-dev-both.md`), "dev set; the hidden test set is kept for the final campaign". Speed: dashboard load times and the 50-shopper load reading (`results/summary/dashboard-load-30d.md`), "informal, one laptop; Demand by category, Search performance and Volume are over our 5-second target with Kibana's start-up counted". |
 | 9 | 8:30–8:50 | Tab D, Odoo back office | Open the restock proposals / "customers asked for" list | "And here the data lands: lost demand becomes a restock proposal the shop owner can act on in the ERP." |
 | 10 | 8:50–9:10 | Closing slide | — | "Limits: one laptop, synthetic prices and stock, simulated shoppers. Next: the final measurement campaign on the hidden test set." |
@@ -35,6 +35,10 @@ about 1–2 minutes).
 Scene 7 note: events already stored are refused as duplicates (409), so a window replays only once. Rehearse with
 another half hour (e.g. `--from 2019-10-09T08:00 --to 2019-10-09T08:30`) and keep 10:00–10:30 for the recording.
 Each window adds new events (Oct 9 was not replayed yet); nothing stored is changed.
+Rehearsal 2026-12-18 (08:00–08:30, run `replay-20261217T233416Z`): 39,593 events stored in 88 s, not 30 s: the
+replay first reads past the 10.6M rows already sent (about 40 s at a trickle), then catches up at ~2,700–4,500
+events/s. On camera: start the command, cut away (or narrate the architecture) for ~45 s, then show dashboard 7 on
+"Last 15 minutes" with auto-refresh; say "half an hour of 2019 in about a minute and a half".
 
 ## Fallbacks if something fails live
 
