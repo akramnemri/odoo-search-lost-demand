@@ -1,11 +1,14 @@
 # STATUS
 
-Updated: 2026-12-17 — **Task 7.5 (M7 note, reduced gate, release) in review** (branch `docs/m7-release`, docs PR
-to `develop`, then release PR to `main` and tag `m7-replay` after the supervisor's "merge"); Task 7.4 merged
-(PR #79, 2947a88); M6 released (tag `m6-loop`)
+Updated: 2026-12-17 — **M7 released** (docs PR #81 squash 08b9489 on `develop`; release PR #82 `develop` → `main`
+merge commit 3f4ec33; annotated tag `m7-replay`). Next: **Big Data presentation demo** (Saturday 2026-12-19), see
+"Next step"
 
 ## Current position
-- Milestone: **M6 released 2026-12-17**: docs PR #70 squash commit e058dbc on `develop`; release PR #71
+- Milestone: **M7 released 2026-12-17**: docs PR #81 squash commit 08b9489 on `develop`; release PR #82
+  `develop` → `main` merge commit 3f4ec33; annotated tag `m7-replay` (tag object 540ca50 → 3f4ec33, pushed
+  2026-12-17). Roadmap M8–M11 paused, explained in `docs/report/notes/perspectives.md`.
+- **M6 released 2026-12-17**: docs PR #70 squash commit e058dbc on `develop`; release PR #71
   `develop` → `main` merge commit 2525012; annotated tag `m6-loop` (tag object f6166db → 2525012, checked on
   GitHub 2026-12-17). M5 released 2026-12-16: docs PR #57 squash commit e732b8b on `develop`; release PR #58
   `develop` → `main` merge commit aea610b; annotated tag `m5-shoppers` (tag object 19ebb38 → aea610b, checked on
@@ -14,7 +17,8 @@ to `develop`, then release PR to `main` and tag `m7-replay` after the supervisor
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Task 7.5 — M7 milestone note and promotion: **in review** 2026-12-17 (branch `docs/m7-release`). Plan "go"
+- Task 7.5 — M7 milestone note and promotion: **merged and released** 2026-12-17 (PR #81, release PR #82, tag
+  `m7-replay`; supervisor "merge and release"). Plan "go"
   2026-12-17, defaults accepted: C1 reduced regression gate on the running stack (items 1, 6, 8, 9, 10 and the tools
   tests; items 2–5 and 7 carried over from the M6 gate, nothing they cover changed since `m6-loop`); C2 one docs PR,
   then the release PR; C3 tag `m7-replay` after the release merge. Gate 2026-12-17: **pass** — doctor 59 OK, 1 WARN
@@ -1261,15 +1265,28 @@ to `develop`, then release PR to `main` and tag `m7-replay` after the supervisor
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Supervisor: read `docs/report/notes/M7.md` and `perspectives.md`, then "merge" (docs PR, then release PR
-  `develop` → `main`, then the agent tags `m7-replay`). Then: demo planning (Big Data cut first) and the ERP-side
-  plan on a small token budget (supervisor, 2026-12-17).
-- Supervisor (2026-12-17): after M7, a demo video showing the whole solution (visuals, live transactions). To
-  discuss before planning: a replay "backfill" option (2019 placed at a past date at speed 1 or slower, so
-  dashboards show weeks of history), which rows it uses (Oct 9–31, about 32M events and 10 GB, or replacing the
-  current 10M: deletion, needs the supervisor's explicit OK), and the live part (virtual shoppers, a short replay).
-  Stored events are never edited (append-only stream; the 7.4 run is a recorded result). The 7.4 events carry
-  2026-12-17 timestamps: about mid-January they leave the dashboards' default "last 30 days" view (still stored).
+- **Handoff 2026-12-17 (supervisor): two presentations, one report.** **Big Data exam: Saturday 2026-12-19**;
+  **ERP exam: Saturday 2026-12-26**. Focus now: the Big Data side, and a **demo video** that puts Big Data in
+  front (Elasticsearch, event pipeline, Kibana dashboards 0–7, virtual shoppers, REES46 replay, volume, search
+  quality and speed numbers) with the ERP side in support (the Odoo shop and the restock loop as the place where
+  the data comes from and the decisions land). The ERP cut is prepared the week after.
+- **Budget: about 15 % of a weekly Pro token allowance** (supervisor). Lean mode: short plans and reports; skip
+  costly gates, isolated or fresh-stack runs and full suites when a change is unlikely to break the project (run
+  the narrowest suite that covers the change, in the background); no milestone notes or release PRs unless asked.
+  Still never break the stack, the data or results integrity.
+- **Next session, first step:** post a short demo plan for the Big Data cut, then wait for "go". Candidates, most
+  demo value per token first:
+  1. Demo script (`docs/report/demo/big-data-demo.md`, new): scenes, commands, what to show in each Kibana
+     dashboard, timings, a fallback if something fails live; and a shot list and narration for the video.
+  2. Fuller dashboard history (optional, supervisor decides): a replay backfill option (2019 placed at a past date
+     at speed 1, sent as fast as the stack allows) for days not yet replayed (Oct 9–31), so dashboards show a week
+     or more of real daily patterns. Stored events are never edited; deleting the current 10M needs the
+     supervisor's explicit OK. On this 16 GB laptop: close other apps, mlops-lab containers stopped.
+  3. Cheap Big Data numbers for the slides (optional): dashboard load times over 30 days (`04` §11.5, informal),
+     a Locust `load` run for speed (informal, not the M8 campaign), the recorded dev-set NDCG.
+  4. Live part of the video: `local/demo/demo_traffic.py` virtual shoppers (launch only on "go") feeding
+     dashboards 0–6, plus a short live replay at speed 60 on dashboard 7.
+- Video: Claude writes the script, narration and shot list; the supervisor records the screen.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).

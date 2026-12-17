@@ -55,7 +55,8 @@ same protocol as an addendum. Can be cut without harm to the core claims.
 
 ## For the demos and the video (to plan)
 
-The project is presented twice (supervisor, 2026-12-17): once for the Big Data course, once for the ERP course.
+The project is presented twice (supervisor, 2026-12-17): Big Data on Saturday 2026-12-19, ERP on Saturday
+2026-12-26. One demo video puts Big Data in front, with the ERP side in support.
 
 - **Big Data cut**: the event schema and pipeline, Kibana dashboards 0–7 with live virtual shoppers, the REES46
   replay (speed, stop and resume, 10.2M events), the search quality and speed figures.
