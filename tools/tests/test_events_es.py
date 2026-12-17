@@ -96,6 +96,61 @@ def test_mapped_rees46_rows_are_accepted_as_sent(tools: EsCall, stream: str, tmp
         assert hit["_source"] == event
 
 
+def test_replay_stop_and_resume_store_each_row_once(tools: EsCall, tmp_path: Path) -> None:
+    """Task 7.3: the replay engine, stopped after its first request and resumed, on a stream of its own
+    (the module's stream already holds the fixture rows). A resume from a checkpoint that stayed behind
+    (a crash) gets 409 for the rows already stored and stores nothing twice."""
+    from test_data_rees46_reader import ROWS, archive_of, read
+
+    from shoptools import replay
+
+    name = f"{events.STREAM}-test-{uuid.uuid4().hex[:12]}"
+    archive = archive_of(tmp_path, ROWS)
+
+    def rows(start_row: int = 0) -> list:
+        return [("2019-Oct.csv", item) for item in read(archive, run_id="replay-es", start_row=start_row)]
+
+    def send(batch):  # waits for a refresh, so the count below sees every stored event
+        return events.bulk_create(tools, name, batch, refresh="wait_for")
+
+    def engine(point: replay.Checkpoint, flag: replay.StopFlag, origin=None) -> replay.Engine:
+        return replay.Engine(
+            send=send,
+            checkpoint=point,
+            save=lambda *_: None,
+            refused=lambda record: pytest.fail(f"refused: {record}"),
+            write=lambda _: None,
+            stop=flag,
+            sleep=lambda _: None,
+            origin=origin,
+        )
+
+    point = replay.Checkpoint(
+        "replay-es", "2019-10-01T00:00:00+00:00", "2019-10-04T00:00:00+00:00", 1e9, None, 2
+    )
+    try:
+        flag = replay.StopFlag()
+        first = engine(point, flag)
+        first.send = lambda batch: (flag.request(), send(batch))[1]  # Ctrl+C during the first request
+        assert first.run(rows()) is False
+        assert (point.row, point.counts.stored) == (2, 2)
+
+        assert engine(point, replay.StopFlag()).run(rows(point.row)) is True
+        assert (point.counts.stored, point.counts.duplicates) == (6, 0)
+
+        again = replay.Checkpoint("replay-es", point.start, point.end, 1e9, None, 2, "2019-Oct.csv", 2)
+        assert engine(again, replay.StopFlag()).run(rows(2)) is True
+        assert (again.counts.stored, again.counts.duplicates) == (0, 4)
+
+        assert tools("POST", f"/{name}/_count", {}).body["count"] == 6
+        found = tools("POST", f"/{name}/_search", {"size": 10, "query": {"match_all": {}}}).body["hits"][
+            "hits"
+        ]
+        assert {hit["_source"]["labels"]["run_id"] for hit in found} == {"replay-es"}
+    finally:
+        tools("DELETE", f"/_data_stream/{name}")
+
+
 def test_the_pipeline_replaces_a_client_ingested_time(tools: EsCall, stream: str) -> None:
     event = events.sample_event("search")
     event["event"]["ingested"] = "2001-01-01T00:00:00Z"

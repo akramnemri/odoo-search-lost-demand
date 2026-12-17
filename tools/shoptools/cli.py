@@ -24,6 +24,7 @@ from shoptools import (
     pg_watch,
     probe,
     probe_events,
+    replay,
     scenario,
     shoppers_run,
     snapshot,
@@ -622,6 +623,44 @@ def _run_scenario(namespace: argparse.Namespace) -> int:
     )
 
 
+def _add_replay_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--from", dest="start", help="first event time, UTC: 2019-10-01 or 2019-10-01T10:00")
+    parser.add_argument("--to", dest="end", help="end, UTC, excluded; a bare date means the end of that day")
+    parser.add_argument(
+        "--speed", type=float, help="replay speed: 60 = one hour of 2019 in one minute (greater than 0)"
+    )
+    parser.add_argument("--max-rate", type=float, help="cap on the average events/s (default: none)")
+    parser.add_argument(
+        "--batch",
+        type=int,
+        help=f"events per bulk request (1-{replay.MAX_BATCH:,}, default {replay.DEFAULT_BATCH:,})",
+    )
+    parser.add_argument(
+        "--resume",
+        nargs="?",
+        const="",
+        metavar="RUN_ID",
+        help="go on with a stopped run after its checkpoint (default: the latest unfinished one)",
+    )
+
+
+def _run_replay(namespace: argparse.Namespace) -> int:
+    repo_root = _repo_root("replay")
+    if repo_root is None:
+        return 1
+    return replay.run_replay(
+        repo_root,
+        replay.Request(
+            start=namespace.start,
+            end=namespace.end,
+            speed=namespace.speed,
+            max_rate=namespace.max_rate,
+            batch=namespace.batch,
+            resume=namespace.resume,
+        ),
+    )
+
+
 # command -> (function adding its arguments, function running it)
 IMPLEMENTED_COMMANDS: dict[
     str, tuple[Callable[[argparse.ArgumentParser], None], Callable[[argparse.Namespace], int]]
@@ -646,6 +685,7 @@ IMPLEMENTED_COMMANDS: dict[
     "kibana": (_add_kibana_arguments, _run_kibana),
     "shoppers": (_add_shoppers_arguments, _run_shoppers),
     "scenario": (_add_scenario_arguments, _run_scenario),
+    "replay": (_add_replay_arguments, _run_replay),
 }
 
 

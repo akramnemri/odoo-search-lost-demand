@@ -66,7 +66,12 @@ def password_of(repo_root: Path, key: str) -> str:
     return value
 
 
-def es_caller(user: str, password: str, base_url: str = stack.ELASTICSEARCH_URL) -> EsCall:
+def es_caller(
+    user: str,
+    password: str,
+    base_url: str = stack.ELASTICSEARCH_URL,
+    timeout: float = TIMEOUT_SECONDS,
+) -> EsCall:
     """call(METHOD, path, body): an HTTP error is a response; no answer is an EventsError."""
     auth = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
 
@@ -78,7 +83,7 @@ def es_caller(user: str, password: str, base_url: str = stack.ELASTICSEARCH_URL)
         if data is not None:
             request.add_header("Content-Type", "application/x-ndjson" if ndjson else "application/json")
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 return EsResponse(response.status, _parse(response.read()))
         except urllib.error.HTTPError as error:
             return EsResponse(error.code, _parse(error.read()))
@@ -95,18 +100,21 @@ def _parse(raw: bytes) -> Any:
         return {}
 
 
-def bulk_create(call: EsCall, stream: str, events: Sequence[Event]) -> list[dict[str, Any]]:
+def bulk_create(
+    call: EsCall, stream: str, events: Sequence[Event], *, refresh: str | None = "wait_for"
+) -> list[dict[str, Any]]:
     """Send events as the shop will (op_type create, `_id` = event.id); the outcome of each one, in order.
 
-    A bulk request answers 200 while some events failed: callers look at each `status`.
+    A bulk request answers 200 while some events failed: callers look at each `status`. `refresh="wait_for"`
+    (the default) answers once the events are searchable, which tests and probes need; the replay (Task 7.3)
+    passes None: waiting for a refresh would add up to a second to every request.
     """
     lines = []
     for event in events:
         lines.append(json.dumps({"create": {"_id": event["event"]["id"]}}))
         lines.append(json.dumps(event))
-    response = call(
-        "POST", f"/{stream}/_bulk?require_data_stream=true&refresh=wait_for", "\n".join(lines) + "\n"
-    )
+    query = "require_data_stream=true" + (f"&refresh={refresh}" if refresh else "")
+    response = call("POST", f"/{stream}/_bulk?{query}", "\n".join(lines) + "\n")
     if response.status != 200:
         raise EventsError(f"Elasticsearch refused the request (HTTP {response.status}): `uv run shop doctor`")
     return [item["create"] for item in response.body["items"]]

@@ -29,9 +29,13 @@ def test_version_matches_package_metadata(capsys: pytest.CaptureFixture[str]) ->
     assert capsys.readouterr().out.strip() == f"shop {__version__}"
 
 
-def test_placeholder_command_fails_and_names_its_task(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["replay", "--from", "2019-10-01"]) == 1
-    assert "planned in Task 7.3" in capsys.readouterr().err
+def test_placeholder_command_fails_and_names_its_task(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Every roadmap command is built since Task 7.3: a made-up one stands for a future placeholder.
+    monkeypatch.setitem(PLANNED_COMMANDS, "future", ("a later command", "9.9"))
+    assert main(["future", "--from", "2019-10-01"]) == 1
+    assert "planned in Task 9.9" in capsys.readouterr().err
 
 
 def test_doctor_rejects_unknown_options() -> None:
