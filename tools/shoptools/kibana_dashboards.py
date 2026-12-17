@@ -1,9 +1,11 @@
 """The Kibana dashboards as code (Task 4.8; dashboards 1-6 of 04 §10 first built in Task 4.5).
 
 `uv run shop kibana build` writes `kibana/dashboards.ndjson` from this file; `uv run shop kibana import`
-sends it to Kibana. Seven dashboards: "0 · Overview" (headline tiles, then the key panels of the six others in
-collapsible sections) and dashboards 1-6. Every dashboard keeps the Task 4.5 rules: the filter
-`source: shop and not traffic: (eval or probe)`, auto-refresh 5 s, its own time range, indexed fields only.
+sends it to Kibana. Eight dashboards: "0 · Overview" (headline tiles, then the key panels of 1-6 in
+collapsible sections), dashboards 1-6, and "7 · Volume" (REES46 replay, Task 7.4). Dashboards 0-6 keep the
+Task 4.5 rules: the filter `source: shop and not traffic: (eval or probe)`, auto-refresh 5 s, its own time
+range, indexed fields only. Dashboard 7 filters `source: rees46` and refreshes every 30 s (its panels read
+millions of events); the tab bar's links into and out of it do not carry filters.
 
 Design (Task 4.8 redesign, 2026-12-12, after the academic supervisor's review; mockups: report kit S4.17):
 no text band, a slim tab bar of links instead; short panel titles, with what a panel counts, its unit and its
@@ -95,6 +97,9 @@ class Dashboard:
     time_from: str
     rows: list[list[Panel | list[Panel]]]
     sections: list[Section] = field(default_factory=list)
+    filter: Json = field(default_factory=lambda: DEFAULT_FILTER)
+    filter_label: str = DEFAULT_FILTER_LABEL
+    refresh_ms: int = 5000
 
 
 def _place(
@@ -146,15 +151,15 @@ def saved_dashboard(board: Dashboard) -> Json:
         "filter": [
             {
                 "meta": {
-                    "alias": DEFAULT_FILTER_LABEL,
+                    "alias": board.filter_label,
                     "type": "custom",
                     "key": "query",
-                    "value": json.dumps(DEFAULT_FILTER),
+                    "value": json.dumps(board.filter),
                     "disabled": False,
                     "negate": False,
                     "indexRefName": "kibanaSavedObjectMeta.searchSourceJSON.filter[0].meta.index",
                 },
-                "query": DEFAULT_FILTER,
+                "query": board.filter,
                 "$state": {"store": "appState"},
             }
         ],
@@ -180,7 +185,7 @@ def saved_dashboard(board: Dashboard) -> Json:
             }
         ),
         "kibanaSavedObjectMeta": {"searchSourceJSON": json.dumps(search_source, separators=(",", ":"))},
-        "refreshInterval": {"pause": False, "value": 5000},
+        "refreshInterval": {"pause": False, "value": board.refresh_ms},
         "timeRestore": True,
         "timeFrom": board.time_from,
         "timeTo": "now",
@@ -209,13 +214,20 @@ BOARD_IDS = {
     4: ("shop-dashboard-4-zero-result-searches", "4 · Zero-result searches"),
     5: ("shop-dashboard-5-demand-by-category", "5 · Demand by category"),
     6: ("shop-dashboard-6-search-performance", "6 · Search performance"),
+    7: ("shop-dashboard-7-volume", "7 · Volume"),
 }
+VOLUME_ID = BOARD_IDS[7][0]
+SHOP_BOARD_IDS = frozenset(board_id for number, (board_id, _) in BOARD_IDS.items() if number != 7)
 WORKPAD_ID = kibana_canvas.WORKPAD_ID
 
 
-def tab_bar() -> list[Panel]:
-    """The same links panel on every dashboard: all seven, the current one drawn as the current tab."""
-    return [k.links("nav", [(label.split(" · ")[1], board_id) for board_id, label in BOARD_IDS.values()])]
+def tab_bar(*, on_volume: bool = False) -> list[Panel]:
+    """The same links panel on every dashboard: all eight, the current one drawn as the current tab. The
+    shop filter would empty dashboard 7 and its own would empty the others: links between them keep the
+    time range only."""
+    targets = [(label.split(" · ")[1], board_id) for board_id, label in BOARD_IDS.values()]
+    without = SHOP_BOARD_IDS if on_volume else frozenset({VOLUME_ID})
+    return [k.links("nav", targets, without_filters=without)]
 
 
 # Panels shared by the overview and dashboards 1-6 -----------------------------------------------------------
@@ -1032,6 +1044,99 @@ def search_performance() -> Dashboard:
     )
 
 
+# Dashboard 7 (Task 7.4): the REES46 replay -----------------------------------------------------------------
+
+VOLUME_FILTER = {"bool": {"filter": [{"term": {"source": "rees46"}}]}}
+VOLUME_FILTER_LABEL = "source: rees46"
+COMPRESSED = (
+    "Time is replay time: the replay shifts 2019 to the moment it sends an event and compresses it by its "
+    "speed (at speed 200 one hour of 2019 takes 18 s), so the interval is Kibana's automatic one, not an "
+    "hour."
+)
+
+
+def volume() -> Dashboard:
+    over_layer = "v1-layer"
+    over_time = k.lens(
+        "v1",
+        "Replayed events by type",
+        "lnsXY",
+        k.xy(
+            over_layer,
+            ["n"],
+            "t",
+            "bar_stacked",
+            split="ty",
+            colors=EVENT_COLORS,
+            y_title="Events",
+            x_title="",
+        ),
+        {
+            over_layer: {
+                "ty": k.terms("Event type", "event.type", "n", 10),
+                "t": k.date_histogram(),
+                "n": k.count("Events"),
+            }
+        },
+        description=f"REES46 events per interval (count), stacked by event type. {COMPRESSED}",
+        width=48,
+        height=14,
+    )
+    total = k.metric_tile(
+        "t1",
+        "Stored events",
+        {"n": k.count("Stored events")},
+        "n",
+        subtitle="REES46, in the time range",
+        description=(
+            "REES46 events stored in the event stream in the time range (count, every replay run). "
+            "Target of 04 §11.5: at least 10 million."
+        ),
+        width=16,
+    )
+    categories_layer = "v2-layer"
+    categories = k.lens(
+        "v2",
+        "Top categories",
+        "lnsXY",
+        k.xy(
+            categories_layer,
+            ["n"],
+            "c",
+            "bar_horizontal",
+            series_colors={"n": ACCENT},
+            y_title="Events",
+            x_title="",
+            legend=False,
+        ),
+        {
+            categories_layer: {
+                "c": k.terms("Category", "product.category", "n", 10),
+                "n": k.count("Events"),
+            }
+        },
+        description=(
+            "REES46 events per product category (count), top 10. The category is REES46's category_code, or "
+            "its category_id when the code is empty (04 §7)."
+        ),
+        width=32,
+        height=16,
+    )
+    return Dashboard(
+        VOLUME_ID,
+        BOARD_IDS[7][1],
+        "FR12 dashboard 7. The REES46 events replayed into the event stream (Task 7.3 replay, Task 7.4 "
+        f"volume run): how many are stored, of which types, in which categories. {COMPRESSED} Filter "
+        f"{VOLUME_FILTER_LABEL}; auto-refresh 30 s; the tab bar keeps the time range only. Not shop traffic: "
+        "the lost-demand job and dashboards 0-6 leave these events out.",
+        "now-30d",
+        [tab_bar(on_volume=True), [over_time], [total, categories]],
+        filter=VOLUME_FILTER,
+        filter_label=VOLUME_FILTER_LABEL,
+        refresh_ms=30_000,
+    )
+
+
 LATEST_SEARCHES = {
     "type": "search",
     "id": "shop-latest-searches",
@@ -1082,6 +1187,7 @@ DASHBOARDS = (
     zero_result_searches,
     demand_by_category,
     search_performance,
+    volume,
 )
 
 

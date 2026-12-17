@@ -462,3 +462,229 @@ def test_cli_passes_the_options(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen[0] == Request("2019-10-01", "2019-10-07", 60.0, 5000.0, None, None)
     assert seen[1].resume == ""
     assert (seen[2].resume, seen[2].batch) == ("replay-20270115T080000Z", 500)
+
+
+# --- resources and disk guard (Task 7.4) -----------------------------------------------------------------
+
+
+def test_the_watch_samples_at_start_every_30_s_and_at_the_end(tmp_path: Path) -> None:
+    time = FakeTime()
+    stream = FakeStream(time)
+    seen: list[tuple[float, int]] = []
+    run, _, _ = engine(time, stream, checkpoint(speed=3600.0), watch=lambda now, n: seen.append((now, n)))
+
+    run.run(rows(tmp_path))  # 56 s of wall time
+
+    offsets = [round(now - START) for now, _ in seen]
+    assert offsets[0] == 0 and offsets[-1] == 56
+    assert all(later - earlier >= 30 for earlier, later in zip(offsets[:-2], offsets[1:-1], strict=False))
+    assert seen[0][1] == 0 and seen[-1][1] == 6
+
+
+def test_the_disk_guard_stops_the_replay_cleanly(tmp_path: Path) -> None:
+    time = FakeTime()
+    stream = FakeStream(time)
+    free = iter([50e9, 19e9])
+    watch = replay.ResourceWatch(
+        figures=lambda: {"heap_percent": 40, "heap_used_bytes": 1, "node_docs": 1, "store_bytes": 1},
+        disk_free=lambda: int(next(free, 19e9)),
+        minimum_free_bytes=20e9,
+        record=lambda sample: None,
+    )
+    run, saved, _ = engine(time, stream, checkpoint(speed=3600.0), watch=watch)
+
+    assert run.run(rows(tmp_path)) is False
+    assert run.stop_reason == "free disk 19.0 GB is below the doctor's minimum 20 GB"
+    assert saved and saved[-1]["row"] == run.checkpoint.row  # what was due was sent and recorded
+    assert len(stream.docs) < 6
+
+
+def test_a_resource_sample_survives_an_elasticsearch_error() -> None:
+    samples: list[dict[str, Any]] = []
+
+    def figures() -> dict[str, int]:
+        raise events.EventsError("no answer")
+
+    watch = replay.ResourceWatch(figures, lambda: int(30e9), 20e9, samples.append)
+    assert watch(START, 12) is None
+    assert samples == [
+        {"at": replay.stamp(START), "answered": 12, "error": "no answer", "disk_free_bytes": int(30e9)}
+    ]
+
+
+def test_node_figures_add_up_the_nodes() -> None:
+    def node(percent: int, heap: int, docs: int, store: int) -> dict[str, Any]:
+        return {
+            "jvm": {"mem": {"heap_used_percent": percent, "heap_used_in_bytes": heap}},
+            "indices": {"docs": {"count": docs}, "store": {"size_in_bytes": store}},
+        }
+
+    body = {"nodes": {"a": node(40, 100, 10, 1000), "b": node(55, 200, 5, 500)}}
+    asked: list[str] = []
+
+    def call(method: str, path: str, body_: Any = None) -> events.EsResponse:
+        asked.append(path)
+        return events.EsResponse(200, body)
+
+    assert replay.node_figures(call) == {
+        "heap_percent": 55,
+        "heap_used_bytes": 300,
+        "node_docs": 15,
+        "store_bytes": 1500,
+    }
+    assert asked[0].startswith("/_nodes/stats/jvm,indices?filter_path=")
+    with pytest.raises(events.EventsError, match="HTTP 403"):
+        replay.node_figures(lambda *args: events.EsResponse(403, {}))
+
+
+def test_command_stops_on_low_disk_with_exit_1_and_a_resumable_checkpoint(fetched: Path) -> None:  # noqa: F811
+    time = FakeTime()
+    stream = FakeStream(time)
+    out: list[str] = []
+    request = Request("2019-10-01", "2019-10-03", 60.0, None, 1, None)
+    calls = iter([None, "free disk 19.0 GB is below the doctor's minimum 20 GB"])
+
+    code = replay.run_replay(
+        fetched,
+        request,
+        write=out.append,
+        send=stream,
+        clock=time.clock,
+        sleep=time.sleep,
+        watch=lambda now, n: next(calls, None),
+    )
+
+    assert code == 1
+    [folder] = run_folders(fetched)
+    point = json.loads((folder / "checkpoint.json").read_text(encoding="utf-8"))
+    assert point["finished"] is False and point["stopped"].startswith("free disk 19.0 GB")
+    assert any("free some space, then resume" in line for line in out)
+
+
+# --- summary (Task 7.4) ----------------------------------------------------------------------------------
+
+META = {
+    "run_id": "replay-20270115T080000Z",
+    "command": "uv run shop replay --from 2019-10-01T00:00:00+00:00 --to 2019-10-09T00:00:00+00:00 --speed 2",
+    "git": "abc123",
+    "range": {"from": "2019-10-01T00:00:00+00:00", "to": "2019-10-09T00:00:00+00:00"},
+    "speed": 200.0,
+    "max_rate": 8000.0,
+    "batch": 2000,
+    "machine": "Windows AMD64, Python 3.12",
+    "finished": True,
+    "counts": {"sent": 12_000, "stored": 11_990, "duplicates": 5, "refused": 5, "retried": 0},
+    "sessions": [{"seconds": 40.0, "stopped": "ctrl-c"}, {"seconds": 60.0, "stopped": None}],
+}
+
+
+def sample(seconds: float, answered: int, **figures: Any) -> dict[str, Any]:
+    return {"at": replay.stamp(START + seconds), "answered": answered, **figures}
+
+
+def test_volume_figures_from_the_samples() -> None:
+    samples = [
+        sample(
+            0, 0, heap_percent=30, heap_used_bytes=600, node_docs=1000, store_bytes=10_000, disk_free_bytes=30
+        ),
+        sample(
+            30,
+            3000,
+            heap_percent=70,
+            heap_used_bytes=1400,
+            node_docs=4000,
+            store_bytes=310_000,
+            disk_free_bytes=28,
+        ),
+        sample(60, 12_000, error="no answer", disk_free_bytes=27),
+        sample(
+            90,
+            12_000,
+            heap_percent=50,
+            heap_used_bytes=1000,
+            node_docs=13_000,
+            store_bytes=1_210_000,
+            disk_free_bytes=29,
+        ),
+    ]
+
+    figures = replay.volume_figures(META, samples)
+
+    assert figures["mean_rate"] == 120.0  # 12,000 answered in 100 s of sending
+    assert figures["peak_rate"] == 300.0  # 9,000 between 30 s and 60 s
+    assert figures["store_growth_bytes"] == 1_200_000
+    assert figures["bytes_per_event"] == pytest.approx(1_200_000 / 12_000)
+    assert (figures["heap_percent_max"], figures["heap_used_bytes_max"]) == (70, 1400)
+    assert (figures["disk_free_first"], figures["disk_free_min"], figures["disk_free_last"]) == (30, 27, 29)
+    empty = replay.volume_figures({**META, "sessions": []}, [])
+    assert empty["mean_rate"] is None and empty["bytes_per_event"] is None
+
+
+def test_summary_is_written_from_the_run_folder(tmp_path: Path) -> None:
+    folder = tmp_path / "results" / META["run_id"]
+    replay.write_json(folder / "run.json", META)
+    (folder / "resources.jsonl").write_text(
+        "\n".join(
+            json.dumps(item)
+            for item in [
+                sample(
+                    0,
+                    0,
+                    heap_percent=30,
+                    heap_used_bytes=6e8,
+                    node_docs=10,
+                    store_bytes=1e9,
+                    disk_free_bytes=3e10,
+                ),
+                sample(
+                    30,
+                    9000,
+                    heap_percent=40,
+                    heap_used_bytes=8e8,
+                    node_docs=9010,
+                    store_bytes=2e9,
+                    disk_free_bytes=2.9e10,
+                ),
+            ]
+        ),
+        encoding="utf-8",
+    )
+    queries: list[dict[str, Any]] = []
+    counts = {"labels.run_id": 11_990, "source": 10_201_396}
+    out: list[str] = []
+
+    def count(query: dict[str, Any]) -> int:
+        queries.append(query)
+        return counts[next(iter(query["term"]))]
+
+    assert replay.run_summary(tmp_path, None, write=out.append, count=count, now=lambda: START) == 0
+
+    text = (tmp_path / "results" / "summary" / "rees46-volume.md").read_text(encoding="utf-8")
+    assert queries == [{"term": {"labels.run_id": META["run_id"]}}, {"term": {"source": "rees46"}}]
+    assert f"`uv run shop replay summary {META['run_id']}`" in text
+    assert "| All `source: rees46` events in the stream | 10,201,396 |" in text
+    assert "| Target ≥ 10,000,000 `rees46` events (04 §11.5) | met |" in text
+    assert "| Sessions (start, resumes) | 2: 40 s (stopped: ctrl-c); 60 s |" in text
+    assert "| Bytes per event (store growth / document growth) | 111,111 B |" in text
+    assert "| Peak rate (between two samples) | 300 events/s |" in text
+    assert "10,201,396 rees46 events" in out[-1]
+
+
+def test_summary_refuses_without_a_run(tmp_path: Path) -> None:
+    out: list[str] = []
+    assert replay.run_summary(tmp_path, None, write=out.append, count=lambda q: 0) == 1
+    assert "no replay run yet" in out[-1]
+    assert replay.run_summary(tmp_path, "replay-nope", write=out.append, count=lambda q: 0) == 1
+    assert "no run record" in out[-1]
+
+
+def test_cli_summary_and_a_stray_run_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str | None] = []
+    monkeypatch.setattr(replay, "run_summary", lambda root, run: seen.append(run) or 0)
+
+    assert cli.main(["replay", "summary"]) == 0
+    assert cli.main(["replay", "summary", "replay-20270115T080000Z"]) == 0
+    assert seen == [None, "replay-20270115T080000Z"]
+    with pytest.raises(SystemExit) as exit_info:  # a run ID goes with `summary` or `--resume RUN_ID`
+        cli.main(["replay", "--from", "2019-10-01", "replay-x"])
+    assert exit_info.value.code == 2
