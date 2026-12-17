@@ -1,7 +1,7 @@
 # STATUS
 
-Updated: 2026-12-17 — **Task 7.2 (REES46 reader and mapping) merged** (PR #75, squash commit d07cd89 on `develop`);
-next: M7, Task 7.3 plan; Task 7.1 merged (PR #73, 70da19c);
+Updated: 2026-12-17 — **Task 7.3 (REES46 replay engine) in review** (branch `feat/rees46-replay`, PR to `develop`;
+waiting for the supervisor's manual test); Task 7.2 merged (PR #75, d07cd89); Task 7.1 merged (PR #73, 70da19c);
 M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-loop`)
 
 ## Current position
@@ -14,6 +14,28 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
+- Task 7.3 — REES46 replay engine (M7, FR12): **in review** 2026-12-17 (branch `feat/rees46-replay`, PR to
+  `develop`). Plan "go" 2026-12-17, defaults accepted: A1 a resume goes on from "now" (the pause is a gap); A2
+  `--resume` without a value takes the latest unfinished run and refuses a changed `--from/--to/--speed`; A3 the
+  manual test replays 2019-10-20 10:00–11:00, outside 7.4's range; A4 the manual test watches Discover
+  (`source: rees46`), dashboard 7 comes with 7.4; A5 `--speed` > 0, no "max" mode. `uv run shop replay --from
+  --to --speed [--max-rate N] [--batch N]` and `--resume [RUN_ID]` (`tools/shoptools/replay.py`): `@timestamp` =
+  due time `anchor + (event_time − origin) / speed`, anchor = first event read; bulk requests of `--batch`
+  (default 2,000) or after 0.5 s; per event 201 stored, 409 already stored, 400 refused (`refused.jsonl`), 429/5xx
+  sent again (3 retries, then stop at the checkpoint); checkpoint `results/replay-<UTC>/checkpoint.json` after
+  every answered request, `run.json` with one entry per session; first Ctrl+C stops cleanly (exit 130), a second
+  at once; a line every 5 s (events/s, lag, replay time, row). `events.py`: `es_caller(timeout=)` and
+  `bulk_create(refresh=)` (defaults unchanged; the replay sends without refresh). Rules added to `04` §7. Module,
+  index template, pipeline, roles and dependencies unchanged. Checks 2026-12-17: `shop test tools` 1,052 passed
+  (new `tools/tests/test_replay.py`: pacing, rate cap, lag, outcomes, retries, stop and resume, crash resume,
+  command, refusals; `test_cli.py` placeholder test on a made-up command, every roadmap command being built);
+  `shop test events` 70 passed (1 new: stop after the first request, resume, crash resume on a throwaway stream:
+  6 events stored once, 4 answered 409); lint before the commit. Not run: `shop test module` (module unchanged),
+  doctor (no stack change). Smoke on real data (agent, 2026-12-17): one minute, `--from 2019-10-20T09:59 --to
+  2019-10-20T10:00 --speed 6`, run `replay-20261217T024728Z`: 1,448 stored, 0 refused, lag 0.2 s, 51.2 s of which
+  about 41 s skipping 26,916,529 rows; in `shop-events` 1,448 events of that run over 9.8 s of `@timestamp`, ingest at
+  most 1.1 s after `@timestamp`; `source: shop` still 15,022 (log `local/logs/task-7.3-smoke.log`). These 1,448
+  events stay in the stream (only `elastic` deletes).
 - Task 7.2 — REES46 streaming reader and mapping (M7, FR12): **merged** 2026-12-17 (PR #75, squash commit
   d07cd89 on `develop`); manual test passed (run by the agent at the supervisor's request, 2026-12-17: 3 events of
   2019-10-01 with 64-hex sessions and no `user_id`; `--from 2019-10-02T10:00` starts at row 1,735,535; the day
@@ -1205,9 +1227,8 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- M7 Task 7.3 plan (replay engine: time shift, pacing, bulk ingestion, checkpoint/resume, Ctrl+C, metrics).
-  Inputs from 7.2: mapping 22,000–43,000 events/s; a resume re-reads the zip from the start (skipping about
-  300,000 rows/s); checkpoint = file + row.
+- Supervisor: manual test of Task 7.3 (steps in the PR and the task report), then "merge" (or what to change).
+  Next after the merge: Task 7.4 plan (volume run to 10M `rees46` events, dashboard 7).
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).

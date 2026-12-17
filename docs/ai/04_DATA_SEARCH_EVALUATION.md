@@ -295,6 +295,16 @@ the reader refuses an unsorted file instead of stopping early at the end of a ra
 
 REES46 has no search events: it tests dashboards and volume, not query-based lost demand.
 
+**Replay** (`uv run shop replay`, Task 7.3, `tools/shoptools/replay.py`; supervisor's choices of 2026-12-17):
+`@timestamp` is the time an event is due, `anchor + (event_time − origin) / speed`; the anchor is the moment the
+first event arrives from the reader. A resume goes on from "now" after the checkpoint's row (`origin` = that row's
+event time): the pause shows as a gap, and a row keeps the `@timestamp` it was first stored with (`event.id` is
+the same, a second copy answers 409). Answers per event: 201 stored, 409 already stored, 400 refused (written to
+`refused.jsonl`, never sent again), 429 and 5xx sent again (3 retries, then the replay stops at its checkpoint).
+The checkpoint (`results/replay-<UTC time>/checkpoint.json`) is written after every answered request; a
+resume re-reads the zip up to its row. `labels.run_id` is the run ID, kept on a resume. Because a stored row is
+never replaced, a manual test should replay hours outside the range of the volume run (Task 7.4).
+
 ## 8. Lost-demand definitions
 
 ### 8.1 Query normalization (in the module, at event creation)
