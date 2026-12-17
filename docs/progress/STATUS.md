@@ -1,7 +1,7 @@
 # STATUS
 
-Updated: 2026-12-17 — **M7 started: Task 7.1 (REES46 acquisition) in review** (branch `feat/rees46-fetch`, PR to
-`develop`; waiting for the supervisor's manual test);
+Updated: 2026-12-17 — **Task 7.1 (REES46 acquisition) merged** (PR #73, squash commit 70da19c on `develop`);
+next: M7, Task 7.2 plan;
 M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-loop`)
 
 ## Current position
@@ -15,7 +15,10 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
 - Task 7.1 — REES46 acquisition (M7, FR12) [HUMAN part done by the supervisor: Kaggle account, token in
-  `~/.kaggle/access_token`]: **in review** 2026-12-17 (plan "go" 2026-12-17, defaults accepted: October only, kept
+  `~/.kaggle/access_token`]: **merged** 2026-12-17 (PR #73, squash
+  commit 70da19c on `develop`); manual test passed (run by the agent at the supervisor's request, 2026-12-17: dry run
+  "already fetched and recorded, skipped", doctor `data` 4 OK, profile read, a second profile run changed only the
+  profile time (41 s → 50 s, file restored), `git status` without data files). Plan "go" 2026-12-17, defaults accepted: October only, kept
   as the zip Kaggle serves, read as a stream). Branch `feat/rees46-fetch`; module unchanged (19.0.0.12.0); no
   Python dependency added (pyarrow already in the `data` group); Kaggle CLI 2.2.5 through `uvx` (+ `six` 1.17.0,
   undeclared by kaggle 2.2.5, second "go" 2026-12-17). `uv run shop data fetch rees46 [--months oct,nov]
@@ -1184,13 +1187,8 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Supervisor: manual test of Task 7.1, then "merge". Suggested steps: (1) `uv run shop data fetch rees46 --dry-run`
-  (October "already fetched and recorded, skipped"; credential location only); (2) `uv run shop doctor --section
-  data` (REES46 row OK); (3) read `results/summary/rees46-profile.md`; (4) optional, about 1 minute:
-  `uv run shop data profile rees46` again and `git diff results/summary/rees46-profile.md` (only the profile time
-  may change); (5) check `git status` shows no data file and `data/manifest.toml` has the REES46 entry.
-- Then M7 Task 7.2 plan (streaming reader and mapping). Decisions to take with it: `session.id` as an HMAC with a
-  key (like the shop's) or a plain hash; checkpoints as row number + `event_time` (the zip cannot seek: a resume
+- M7 Task 7.2 plan (streaming reader and mapping; read `05` M7 and `04` §7). Decisions to take with it:
+  `session.id` as an HMAC with a key (like the shop's) or a plain hash; checkpoints as row number + `event_time` (the zip cannot seek: a resume
   re-reads from the start, about 40 s for October); October has no `remove_from_cart`.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
