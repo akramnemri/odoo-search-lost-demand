@@ -1,7 +1,7 @@
 # STATUS
 
-Updated: 2026-12-17 — **Task 7.3 (REES46 replay engine) in review** (branch `feat/rees46-replay`, PR to `develop`;
-waiting for the supervisor's manual test); Task 7.2 merged (PR #75, d07cd89); Task 7.1 merged (PR #73, 70da19c);
+Updated: 2026-12-17 — **Task 7.3 (REES46 replay engine) merged** (PR #77, squash commit 02e4d75 on `develop`);
+next: M7, Task 7.4 plan; Task 7.2 merged (PR #75, d07cd89); Task 7.1 merged (PR #73, 70da19c);
 M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-loop`)
 
 ## Current position
@@ -14,8 +14,9 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Task 7.3 — REES46 replay engine (M7, FR12): **in review** 2026-12-17 (branch `feat/rees46-replay`, PR to
-  `develop`). Plan "go" 2026-12-17, defaults accepted: A1 a resume goes on from "now" (the pause is a gap); A2
+- Task 7.3 — REES46 replay engine (M7, FR12): **merged** 2026-12-17 (PR #77, squash commit 02e4d75 on
+  `develop`) on the supervisor's "merge"; CI 6 of 6 green (compose, lint, module, tools on Ubuntu and Windows,
+  SonarCloud); manual-test details not reported. Plan "go" 2026-12-17, defaults accepted: A1 a resume goes on from "now" (the pause is a gap); A2
   `--resume` without a value takes the latest unfinished run and refuses a changed `--from/--to/--speed`; A3 the
   manual test replays 2019-10-20 10:00–11:00, outside 7.4's range; A4 the manual test watches Discover
   (`source: rees46`), dashboard 7 comes with 7.4; A5 `--speed` > 0, no "max" mode. `uv run shop replay --from
@@ -1227,8 +1228,11 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Supervisor: manual test of Task 7.3 (steps in the PR and the task report), then "merge" (or what to change).
-  Next after the merge: Task 7.4 plan (volume run to 10M `rees46` events, dashboard 7).
+- M7 Task 7.4 plan (volume run to at least 10M `rees46` events, dashboard 7 Volume; record ingest rate, store
+  size, heap). Inputs from 7.3: `uv run shop replay` with checkpoint and `--resume`; a stored row keeps its first
+  `@timestamp` and `labels.run_id`, so the volume range must avoid hours already replayed (2019-10-20 09:59–10:00 by
+  the smoke run `replay-20261217T024728Z`, and 10:00–11:00 if the supervisor ran the manual test); October reaches
+  10M events on 2019-10-08 (7.1 profile).
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
