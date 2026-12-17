@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -71,6 +72,28 @@ def test_every_event_type_is_accepted_and_stamped(tools: EsCall, stream: str, ev
 
 def test_a_rees46_event_is_accepted(tools: EsCall, stream: str) -> None:
     assert outcome(tools, stream, events.sample_rees46_event())[0] == 201
+
+
+def test_mapped_rees46_rows_are_accepted_as_sent(tools: EsCall, stream: str, tmp_path: Path) -> None:
+    """Task 7.2: every type the reader maps passes the strict mapping and the ingest rules unchanged."""
+    from test_data_rees46_reader import ROWS, archive_of, read
+
+    mapped = [item.event for item in read(archive_of(tmp_path, ROWS))]
+    assert {event["event"]["type"] for event in mapped} == {
+        "product_view",
+        "add_to_cart",
+        "remove_from_cart",
+        "purchase",
+    }
+
+    items = events.bulk_create(tools, stream, mapped)
+    assert [(item["status"], error_text(item.get("error", {}))) for item in items] == [(201, ": ")] * len(
+        mapped
+    )
+    for event in mapped:
+        [hit] = stored(tools, stream, event)
+        hit["_source"]["event"].pop("ingested")
+        assert hit["_source"] == event
 
 
 def test_the_pipeline_replaces_a_client_ingested_time(tools: EsCall, stream: str) -> None:

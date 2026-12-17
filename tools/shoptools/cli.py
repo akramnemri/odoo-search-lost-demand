@@ -29,7 +29,7 @@ from shoptools import (
     snapshot,
     stack,
 )
-from shoptools.data import esci, rees46, slice_builder
+from shoptools.data import esci, rees46, rees46_reader, slice_builder
 from shoptools.doctor.expected import VERSIONS_FILE, find_repo_root, load_expected
 from shoptools.doctor.report import SECTIONS, run_doctor
 from shoptools.envfile import PROFILES, init_env
@@ -260,6 +260,19 @@ def _add_data_arguments(parser: argparse.ArgumentParser) -> None:
     )
     profile.add_argument("dataset", choices=["esci", "rees46"])
     profile.add_argument("--months", help="rees46 only: comma-separated months (default: the pin's, oct)")
+    preview = actions.add_parser(
+        "preview", help="print REES46 rows mapped to canonical events (04 §7); sends nothing (Task 7.2)"
+    )
+    preview.add_argument("dataset", choices=["rees46"])
+    preview.add_argument("--months", help="comma-separated months (default: the pin's, oct)")
+    preview.add_argument("--from", dest="start", help="first time, UTC: 2019-10-01 or 2019-10-01T12:00")
+    preview.add_argument("--to", dest="end", help="end, UTC, excluded; a bare date means the end of that day")
+    preview.add_argument(
+        "--limit", type=int, default=3, help=f"events to print (1-{rees46_reader.PREVIEW_MAX}, default 3)"
+    )
+    preview.add_argument(
+        "--count", action="store_true", help="print nothing per event: count the range and time the reading"
+    )
     build = actions.add_parser(
         "build-slice",
         help="build the query sets, qrels and catalog in data/processed/ from ESCI (seeded, reproducible)",
@@ -275,6 +288,15 @@ def _run_data(namespace: argparse.Namespace) -> int:
         return 1
     if namespace.data_action == "build-slice":
         return slice_builder.run_build_slice(repo_root, dry_run=namespace.dry_run)
+    if namespace.data_action == "preview":
+        return rees46_reader.run_preview(
+            repo_root,
+            rees46.parse_months(namespace.months),
+            namespace.start,
+            namespace.end,
+            limit=namespace.limit,
+            count=namespace.count,
+        )
     if namespace.dataset == "esci" and namespace.months:
         print("shop data: --months is for rees46 only", file=sys.stderr)
         return 2

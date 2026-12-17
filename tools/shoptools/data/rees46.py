@@ -393,21 +393,24 @@ def open_csv_stream(path: Path, member: str) -> Iterator[BinaryIO]:
             yield stream
 
 
-def _batches(stream: BinaryIO) -> Iterator:
+def _batches(
+    stream: BinaryIO, columns: tuple[str, ...] = PROFILE_COLUMNS, types: dict | None = None
+) -> Iterator:
+    """Record batches of `columns` (strings unless `types` says otherwise), one CSV block at a time."""
     import pyarrow as pa
     import pyarrow.csv as pv  # data group; imported here so the rest of the CLI works without it
 
-    types = {name: pa.string() for name in PROFILE_COLUMNS}
-    types["product_id"] = pa.int64()
+    column_types = {name: pa.string() for name in columns}
+    column_types.update({"product_id": pa.int64()} if types is None else types)
     reader = pv.open_csv(
         stream,
         read_options=pv.ReadOptions(block_size=CSV_BLOCK_BYTES),
         convert_options=pv.ConvertOptions(
-            column_types=types, include_columns=list(PROFILE_COLUMNS), strings_can_be_null=True
+            column_types=column_types, include_columns=list(columns), strings_can_be_null=True
         ),
     )
     found = tuple(reader.schema.names)
-    if found != PROFILE_COLUMNS:
+    if found != columns:
         raise Rees46Error(f"unexpected CSV columns {found}")
     yield from reader
 
