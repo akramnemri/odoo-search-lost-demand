@@ -756,13 +756,14 @@ def read_samples(folder: Path) -> list[dict[str, Any]]:
 
 
 def volume_figures(meta: dict[str, Any], samples: list[dict[str, Any]]) -> dict[str, Any]:
-    """Rates, store growth, heap and disk from the run record and its resource samples."""
-    seconds = sum(session.get("seconds", 0.0) for session in meta.get("sessions", []))
-    counts = meta.get("counts", {})
-    answered = counts.get("sent", 0)
+    """Rates, store growth, heap and disk from the run record and its resource samples.
+
+    Rates come from the samples, not from the sessions' durations: a session ended without its record (the
+    process stopped from outside) has no duration. Pairs of samples more than two intervals apart span a
+    pause between sessions and are left out."""
     figures: dict[str, Any] = {
-        "seconds": round(seconds, 1),
-        "mean_rate": answered / seconds if seconds else None,
+        "seconds": None,
+        "mean_rate": None,
         "peak_rate": None,
         "bytes_per_event": None,
         "store_growth_bytes": None,
@@ -774,13 +775,16 @@ def volume_figures(meta: dict[str, Any], samples: list[dict[str, Any]]) -> dict[
         "samples": len(samples),
     }
     timed = [(datetime.fromisoformat(sample["at"]).timestamp(), sample) for sample in samples]
-    rates = [
-        (later["answered"] - earlier["answered"]) / (t2 - t1)
+    pairs = [
+        (t2 - t1, later["answered"] - earlier["answered"])
         for (t1, earlier), (t2, later) in zip(timed, timed[1:], strict=False)
-        if t2 > t1
+        if 0 < t2 - t1 <= 2 * WATCH_SECONDS and later["answered"] >= earlier["answered"]
     ]
-    if rates:
-        figures["peak_rate"] = max(rates)
+    if pairs:
+        seconds = sum(dt for dt, _ in pairs)
+        figures["seconds"] = round(seconds, 1)
+        figures["mean_rate"] = sum(done for _, done in pairs) / seconds
+        figures["peak_rate"] = max(done / dt for dt, done in pairs)
     with_store = [sample for sample in samples if "store_bytes" in sample]
     if len(with_store) >= 2:
         first, last = with_store[0], with_store[-1]
@@ -809,6 +813,16 @@ def _gb(value: float | None) -> str:
     return "—" if value is None else f"{value / 1e9:,.2f} GB"
 
 
+def _session_text(session: dict[str, Any]) -> str:
+    """One session: start, git, duration (or why there is none), how it ended."""
+    git = str(session.get("git", "?"))[:7]
+    start = str(session.get("started_at", "?"))[:16].replace("T", " ")
+    if "seconds" not in session:
+        return f"{start} (git {git}), no record (the process was stopped from outside)"
+    ended = f", stopped: {session['stopped']}" if session.get("stopped") else ""
+    return f"{start} (git {git}), {session['seconds']:,.0f} s{ended}"
+
+
 def render_summary(
     meta: dict[str, Any], figures: dict[str, Any], run_events: int, all_rees46: int, generated: str
 ) -> str:
@@ -829,14 +843,11 @@ def render_summary(
         f"| Command | `{meta['command']}` |",
         f"| Git | `{meta['git']}` |",
         f"| Range (event time, 2019, UTC) | {meta['range']['from']} to {meta['range']['to']} (excluded) |",
-        f"| Speed / max rate / batch | {meta['speed']:g} / {meta.get('max_rate') or 'none'} / "
-        f"{meta['batch']:,} |",
+        f"| Speed / batch | {meta['speed']:g} / {meta['batch']:,} |",
+        f"| Max rate (start / last session) | {meta.get('max_rate') or 'none'} / "
+        f"{meta.get('max_rate_last') or 'none'} |",
         f"| Sessions (start, resumes) | {len(meta.get('sessions', []))}: "
-        + "; ".join(
-            f"{session.get('seconds', 0):,.0f} s"
-            + (f" (stopped: {session['stopped']})" if session.get("stopped") else "")
-            for session in meta.get("sessions", [])
-        )
+        + "; ".join(_session_text(session) for session in meta.get("sessions", []))
         + " |",
         f"| Finished | {'yes' if meta.get('finished') else 'no'} |",
         f"| Machine | {meta.get('machine', '?')} |",
@@ -857,7 +868,7 @@ def render_summary(
         "",
         "| Item | Value |",
         "|---|---|",
-        f"| Time sending (all sessions) | {_number(figures['seconds'], ' s', 1)} |",
+        f"| Time sending (between samples) | {_number(figures['seconds'], ' s', 1)} |",
         f"| Mean rate (answered events / time sending) | {_number(figures['mean_rate'], ' events/s')} |",
         f"| Peak rate (between two samples) | {_number(figures['peak_rate'], ' events/s')} |",
         f"| Store growth of the node | {_gb(figures['store_growth_bytes'])} |",
@@ -901,6 +912,8 @@ def run_summary(
         write(f"shop replay summary: {error}\n")
         return 1
     figures = volume_figures(meta, read_samples(folder))
+    if (folder / CHECKPOINT_FILE).is_file():
+        meta["max_rate_last"] = load_checkpoint(folder).max_rate
     text = render_summary(meta, figures, run_events, all_rees46, stamp(now())[:16].replace("T", " ") + " UTC")
     path = repo_root / SUMMARY_FILE
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -591,7 +591,10 @@ META = {
     "machine": "Windows AMD64, Python 3.12",
     "finished": True,
     "counts": {"sent": 12_000, "stored": 11_990, "duplicates": 5, "refused": 5, "retried": 0},
-    "sessions": [{"seconds": 40.0, "stopped": "ctrl-c"}, {"seconds": 60.0, "stopped": None}],
+    "sessions": [
+        {"started_at": "2027-01-15T08:00:00.000Z", "git": "abc1234def"},
+        {"started_at": "2027-01-15T09:00:00.000Z", "git": "fed4321abc", "seconds": 60.0, "stopped": None},
+    ],
 }
 
 
@@ -627,12 +630,15 @@ def test_volume_figures_from_the_samples() -> None:
 
     figures = replay.volume_figures(META, samples)
 
-    assert figures["mean_rate"] == 120.0  # 12,000 answered in 100 s of sending
+    assert figures["mean_rate"] == pytest.approx(12_000 / 90)  # from the samples, not the sessions
+    assert figures["seconds"] == 90.0
     assert figures["peak_rate"] == 300.0  # 9,000 between 30 s and 60 s
     assert figures["store_growth_bytes"] == 1_200_000
     assert figures["bytes_per_event"] == pytest.approx(1_200_000 / 12_000)
     assert (figures["heap_percent_max"], figures["heap_used_bytes_max"]) == (70, 1400)
     assert (figures["disk_free_first"], figures["disk_free_min"], figures["disk_free_last"]) == (30, 27, 29)
+    paused = [sample(0, 0), sample(30, 100), sample(3600, 100), sample(3630, 400)]  # a pause between sessions
+    assert replay.volume_figures(META, paused)["mean_rate"] == pytest.approx(400 / 60)
     empty = replay.volume_figures({**META, "sessions": []}, [])
     assert empty["mean_rate"] is None and empty["bytes_per_event"] is None
 
@@ -681,7 +687,11 @@ def test_summary_is_written_from_the_run_folder(tmp_path: Path) -> None:
     assert f"`uv run shop replay summary {META['run_id']}`" in text
     assert "| All `source: rees46` events in the stream | 10,201,396 |" in text
     assert "| Target ≥ 10,000,000 `rees46` events (04 §11.5) | met |" in text
-    assert "| Sessions (start, resumes) | 2: 40 s (stopped: ctrl-c); 60 s |" in text
+    assert (
+        "| Sessions (start, resumes) | 2: 2027-01-15 08:00 (git abc1234), no record (the process was stopped "
+        "from outside); 2027-01-15 09:00 (git fed4321), 60 s |"
+    ) in text
+    assert "| Max rate (start / last session) | 8000.0 / none |" in text
     assert "| Bytes per event (store growth / document growth) | 111,111 B |" in text
     assert "| Peak rate (between two samples) | 300 events/s |" in text
     assert "10,201,396 rees46 events" in out[-1]
