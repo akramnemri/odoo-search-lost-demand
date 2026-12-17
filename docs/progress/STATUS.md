@@ -1,8 +1,8 @@
 # STATUS
 
-Updated: 2026-12-17 — **Task 7.4 (volume run and dashboard 7) in review** (branch `feat/rees46-volume`, PR to
-`develop`; waiting for the supervisor's manual test); Task 7.3 merged (PR #77, 02e4d75); Task 7.2 merged (PR #75,
-d07cd89); M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-loop`)
+Updated: 2026-12-17 — **Task 7.4 (volume run and dashboard 7) merged** (PR #79, squash commit 2947a88 on
+`develop`); next: M7, Task 7.5 plan; Task 7.3 merged (PR #77, 02e4d75); M6 released (release PR #71, merge
+commit 2525012 on `main`, annotated tag `m6-loop`)
 
 ## Current position
 - Milestone: **M6 released 2026-12-17**: docs PR #70 squash commit e058dbc on `develop`; release PR #71
@@ -14,8 +14,8 @@ d07cd89); M6 released (release PR #71, merge commit 2525012 on `main`, annotated
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Task 7.4 — Volume run and dashboard 7 (M7, FR12): **in review** 2026-12-17 (branch `feat/rees46-volume`, PR
-  to `develop`). Plan "go" 2026-12-17, defaults accepted: B1 Oct 1–8 at speed 200 (`--max-rate 8000`, lowered to
+- Task 7.4 — Volume run and dashboard 7 (M7, FR12): **merged** 2026-12-17 (PR #79, squash commit 2947a88 on
+  `develop`); manual test passed (supervisor, in Kibana); CI 6 of 6 green. Plan "go" 2026-12-17, defaults accepted: B1 Oct 1–8 at speed 200 (`--max-rate 8000`, lowered to
   3000 on the resumes, below); B2 dashboard 7's time panel uses Kibana's automatic interval (replay time is
   compressed by the speed; `04` §10 updated); B3 dashboard 7 in the tab bar of 0–7, last 30 days, auto-refresh
   30 s, links between it and 0–6 keep the time range only (each side's filter would empty the other); B4 resource
@@ -1252,8 +1252,13 @@ d07cd89); M6 released (release PR #71, merge commit 2525012 on `main`, annotated
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Supervisor: manual test of Task 7.4 (steps in the PR and the task report), then "merge" (or what to change).
-  Next after the merge: Task 7.5 plan (milestone note M7, regression gate items 1–10, promotion, tag `m7-replay`).
+- M7 Task 7.5 plan (milestone note M7, regression gate items 1–10, promotion, tag `m7-replay`).
+- Supervisor (2026-12-17): after M7, a demo video showing the whole solution (visuals, live transactions). To
+  discuss before planning: a replay "backfill" option (2019 placed at a past date at speed 1 or slower, so
+  dashboards show weeks of history), which rows it uses (Oct 9–31, about 32M events and 10 GB, or replacing the
+  current 10M: deletion, needs the supervisor's explicit OK), and the live part (virtual shoppers, a short replay).
+  Stored events are never edited (append-only stream; the 7.4 run is a recorded result). The 7.4 events carry
+  2026-12-17 timestamps: about mid-January they leave the dashboards' default "last 30 days" view (still stored).
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
