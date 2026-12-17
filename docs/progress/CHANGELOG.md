@@ -3,6 +3,25 @@
 Milestone releases promoted from `develop` to `main` (`docs/ai/03_GIT_TESTING_PIPELINE.md` §2, §13). Details in the
 milestone notes (`docs/report/notes/`).
 
+## m7-replay — 2026-12-17
+
+### What works now
+- `uv run shop data fetch rees46` and `data profile rees46`: October 2019 of the REES46 dataset (42.4M events) is
+  fetched with checksums and license, kept as the Kaggle zip and profiled (aggregates only).
+- `uv run shop replay --from --to --speed [--max-rate] [--batch]` and `--resume`: REES46 events stream into the
+  event stream as if live (`source: rees46`, `traffic: replay`), time-shifted to now and paced by speed, with a
+  checkpoint, a clean Ctrl+C, live events/s and lag, resource samples and a disk guard. No row is stored twice.
+- The stream holds 10,201,396 replayed events (Oct 1–8, `results/summary/rees46-volume.md`); dashboard
+  "7 · Volume" shows them; `uv run shop replay summary` records a run.
+- Milestone note: `docs/report/notes/M7.md`; what is left: `docs/report/notes/perspectives.md`.
+
+### Known limitations
+- Only October 2019 is fetched; REES46 has no search events (volume and dashboards only).
+- Replay time is compressed (8 days in about an hour of `@timestamp`, 2026-12-17); these events leave the
+  dashboards' "last 30 days" view around mid-January 2027.
+- A long run on this laptop needs other applications closed (the first volume session froze on host memory).
+- Reduced regression gate (items 1, 6, 8, 9, 10; others carried over from M6, nothing they cover changed).
+
 ## m6-loop — 2026-12-16
 
 ### What works now

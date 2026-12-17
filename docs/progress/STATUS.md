@@ -1,8 +1,8 @@
 # STATUS
 
-Updated: 2026-12-17 — **Task 7.4 (volume run and dashboard 7) merged** (PR #79, squash commit 2947a88 on
-`develop`); next: M7, Task 7.5 plan; Task 7.3 merged (PR #77, 02e4d75); M6 released (release PR #71, merge
-commit 2525012 on `main`, annotated tag `m6-loop`)
+Updated: 2026-12-17 — **Task 7.5 (M7 note, reduced gate, release) in review** (branch `docs/m7-release`, docs PR
+to `develop`, then release PR to `main` and tag `m7-replay` after the supervisor's "merge"); Task 7.4 merged
+(PR #79, 2947a88); M6 released (tag `m6-loop`)
 
 ## Current position
 - Milestone: **M6 released 2026-12-17**: docs PR #70 squash commit e058dbc on `develop`; release PR #71
@@ -14,6 +14,15 @@ commit 2525012 on `main`, annotated tag `m6-loop`)
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
+- Task 7.5 — M7 milestone note and promotion: **in review** 2026-12-17 (branch `docs/m7-release`). Plan "go"
+  2026-12-17, defaults accepted: C1 reduced regression gate on the running stack (items 1, 6, 8, 9, 10 and the tools
+  tests; items 2–5 and 7 carried over from the M6 gate, nothing they cover changed since `m6-loop`); C2 one docs PR,
+  then the release PR; C3 tag `m7-replay` after the release merge. Gate 2026-12-17: **pass** — doctor 59 OK, 1 WARN
+  (disk 38.9 GB), 0 FAIL, `basic`; dashboards 0–7 imported; event freshness p95 1.1 s; events suite 70 passed;
+  Locust smoke 129 requests 0 errors; NDCG dev direct `es_tuned` 0.5325 (M6 0.5323); tools 1,063 passed (details
+  `docs/report/notes/M7.md`). Docs: `docs/report/notes/M7.md`, `docs/report/notes/perspectives.md` (M8–M11
+  explained, demo ideas), `CHANGELOG.md` (`m7-replay`). Supervisor (2026-12-17): two presentations, Big Data on
+  Saturday 2026-12-19, ERP the week after; after M7, work continues on the ERP side on a small token budget.
 - Task 7.4 — Volume run and dashboard 7 (M7, FR12): **merged** 2026-12-17 (PR #79, squash commit 2947a88 on
   `develop`); manual test passed (supervisor, in Kibana); CI 6 of 6 green. Plan "go" 2026-12-17, defaults accepted: B1 Oct 1–8 at speed 200 (`--max-rate 8000`, lowered to
   3000 on the resumes, below); B2 dashboard 7's time panel uses Kibana's automatic interval (replay time is
@@ -1252,7 +1261,9 @@ commit 2525012 on `main`, annotated tag `m6-loop`)
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- M7 Task 7.5 plan (milestone note M7, regression gate items 1–10, promotion, tag `m7-replay`).
+- Supervisor: read `docs/report/notes/M7.md` and `perspectives.md`, then "merge" (docs PR, then release PR
+  `develop` → `main`, then the agent tags `m7-replay`). Then: demo planning (Big Data cut first) and the ERP-side
+  plan on a small token budget (supervisor, 2026-12-17).
 - Supervisor (2026-12-17): after M7, a demo video showing the whole solution (visuals, live transactions). To
   discuss before planning: a replay "backfill" option (2019 placed at a past date at speed 1 or slower, so
   dashboards show weeks of history), which rows it uses (Oct 9–31, about 32M events and 10 GB, or replacing the
