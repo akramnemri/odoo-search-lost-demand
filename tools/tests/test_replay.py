@@ -592,8 +592,8 @@ META = {
     "finished": True,
     "counts": {"sent": 12_000, "stored": 11_990, "duplicates": 5, "refused": 5, "retried": 0},
     "sessions": [
-        {"started_at": "2027-01-15T08:00:00.000Z", "git": "abc1234def"},
-        {"started_at": "2027-01-15T09:00:00.000Z", "git": "fed4321abc", "seconds": 60.0, "stopped": None},
+        {"started_at": "2027-01-15T08:00:00.000Z", "git": "commit-one"},
+        {"started_at": "2027-01-15T09:00:00.000Z", "git": "commit-two", "seconds": 60.0, "stopped": None},
     ],
 }
 
@@ -688,8 +688,8 @@ def test_summary_is_written_from_the_run_folder(tmp_path: Path) -> None:
     assert "| All `source: rees46` events in the stream | 10,201,396 |" in text
     assert "| Target ≥ 10,000,000 `rees46` events (04 §11.5) | met |" in text
     assert (
-        "| Sessions (start, resumes) | 2: 2027-01-15 08:00 (git abc1234), no record (the process was stopped "
-        "from outside); 2027-01-15 09:00 (git fed4321), 60 s |"
+        "| Sessions (start, resumes) | 2: 2027-01-15 08:00 (git commit-), no record (the process was stopped "
+        "from outside); 2027-01-15 09:00 (git commit-), 60 s |"
     ) in text
     assert "| Max rate (start / last session) | 8000.0 / none |" in text
     assert "| Bytes per event (store growth / document growth) | 111,111 B |" in text
