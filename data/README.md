@@ -41,9 +41,13 @@ with the downloads.
    SHA-256 in `manifest.toml` (Kaggle publishes no checksums: they are recorded at the first download). An interrupted
    download starts again from zero.
 4. The archive is never unzipped: the profile (and the replay reader, Task 7.2) stream the CSV from inside it.
-5. `uv run shop data profile rees46`: aggregates only (events per month, type and day, distinct sessions, products and
+5. `uv run shop data preview rees46 [--from 2019-10-01] [--to 2019-10-01T12:00] [--limit 3] [--count]` (Task 7.2):
+   rows of the archive mapped to canonical events (`04` §7), printed as JSON lines (20 at most), or with `--count`
+   the number of events in the range and the reading speed. Nothing is sent to Elasticsearch; needs
+   `EVENT_HASH_SECRET` in `.env` (the sessions are hashed as the shop's are).
+6. `uv run shop data profile rees46`: aggregates only (events per month, type and day, distinct sessions, products and
    categories, empty `category_code` and `brand`); no rows, no `user_id`.
-6. `uv run shop doctor --section data`: size and zip signature against the manifest.
+7. `uv run shop doctor --section data`: size and zip signature against the manifest.
 
 ## Catalog slice and query sets (Task 2.3a)
 

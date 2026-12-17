@@ -283,9 +283,15 @@ converted (`coerce: false`). Fields required for one event type only are checked
 | `product_id` | `product.id` |
 | `category_code` (or `category_id` when empty) | `product.category` |
 | `brand`, `price` | `product.brand`, `product.price` |
-| `user_session` | `session.id` (hashed) |
+| `user_session` | `session.id`: HMAC-SHA256 with `EVENT_HASH_SECRET`, as for the shop's sessions (supervisor, 2026-12-17, Task 7.2) |
 | `user_id` | dropped |
-| — | `source = rees46`, `traffic = replay`, `event.id = hash(file, row)`, `labels.run_id` |
+| — | `source = rees46`, `traffic = replay`, `event.id = hash(file, row)` (SHA-256, 32 hex; row = 1-based data row), `labels.run_id` |
+| `cart`, `remove_from_cart` rows | `cart.quantity = 1`: one row is one unit (supervisor, 2026-12-17, Task 7.2) |
+| `purchase` rows | `order.id = rees46-` + 16 hex of the session hash (REES46: the purchases of one session are one order); `order.line_amount = price` (supervisor, 2026-12-17, Task 7.2) |
+| any other `event_type` | skipped and counted, never sent |
+
+Rows are read in file order and must be sorted by `event_time` (October: 0 steps back, `results/summary/rees46-profile.md`);
+the reader refuses an unsorted file instead of stopping early at the end of a range (`tools/shoptools/data/rees46_reader.py`).
 
 REES46 has no search events: it tests dashboards and volume, not query-based lost demand.
 
