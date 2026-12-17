@@ -1,17 +1,123 @@
 # STATUS
 
-Updated: 2026-12-16 — **M6**: Task 6.4b regression gate run (items 2–3, 5–7, 9, 10 pass; 2 points not clean), M6 note
-written; docs PR to `develop` open; then the release PR `develop` → `main` and tag `m6-loop"
+Updated: 2026-12-17 — **Task 7.5 (M7 note, reduced gate, release) in review** (branch `docs/m7-release`, docs PR
+to `develop`, then release PR to `main` and tag `m7-replay` after the supervisor's "merge"); Task 7.4 merged
+(PR #79, 2947a88); M6 released (tag `m6-loop`)
 
 ## Current position
-- Milestone: **M5 released 2026-12-16**: docs PR #57 squash commit e732b8b on `develop`; release PR #58
+- Milestone: **M6 released 2026-12-17**: docs PR #70 squash commit e058dbc on `develop`; release PR #71
+  `develop` → `main` merge commit 2525012; annotated tag `m6-loop` (tag object f6166db → 2525012, checked on
+  GitHub 2026-12-17). M5 released 2026-12-16: docs PR #57 squash commit e732b8b on `develop`; release PR #58
   `develop` → `main` merge commit aea610b; annotated tag `m5-shoppers` (tag object 19ebb38 → aea610b, checked on
   GitHub 2026-12-16). M4 released 2026-12-04: docs PR #49 squash commit 9b45047 on `develop`; release PR #50
   `develop` → `main` merge commit a6065df; annotated tag `m4-events` (tag object 3506e73 → a6065df, checked on
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Current task: **6.4b — Regression gate, M6 note, release, tag `m6-loop`** (M6; plan "go" 2026-12-16, defaults
+- Task 7.5 — M7 milestone note and promotion: **in review** 2026-12-17 (branch `docs/m7-release`). Plan "go"
+  2026-12-17, defaults accepted: C1 reduced regression gate on the running stack (items 1, 6, 8, 9, 10 and the tools
+  tests; items 2–5 and 7 carried over from the M6 gate, nothing they cover changed since `m6-loop`); C2 one docs PR,
+  then the release PR; C3 tag `m7-replay` after the release merge. Gate 2026-12-17: **pass** — doctor 59 OK, 1 WARN
+  (disk 38.9 GB), 0 FAIL, `basic`; dashboards 0–7 imported; event freshness p95 1.1 s; events suite 70 passed;
+  Locust smoke 129 requests 0 errors; NDCG dev direct `es_tuned` 0.5325 (M6 0.5323); tools 1,063 passed (details
+  `docs/report/notes/M7.md`). Docs: `docs/report/notes/M7.md`, `docs/report/notes/perspectives.md` (M8–M11
+  explained, demo ideas), `CHANGELOG.md` (`m7-replay`). Supervisor (2026-12-17): two presentations, Big Data on
+  Saturday 2026-12-19, ERP the week after; after M7, work continues on the ERP side on a small token budget.
+- Task 7.4 — Volume run and dashboard 7 (M7, FR12): **merged** 2026-12-17 (PR #79, squash commit 2947a88 on
+  `develop`); manual test passed (supervisor, in Kibana); CI 6 of 6 green. Plan "go" 2026-12-17, defaults accepted: B1 Oct 1–8 at speed 200 (`--max-rate 8000`, lowered to
+  3000 on the resumes, below); B2 dashboard 7's time panel uses Kibana's automatic interval (replay time is
+  compressed by the speed; `04` §10 updated); B3 dashboard 7 in the tab bar of 0–7, last 30 days, auto-refresh
+  30 s, links between it and 0–6 keep the time range only (each side's filter would empty the other); B4 resource
+  samples and disk guard inside the replay; B5 `results/summary/rees46-volume.md` committed. Built: dashboard
+  "7 · Volume" (`kibana_dashboards.py`, `kibana/dashboards.ndjson` regenerated and imported; filter
+  `source: rees46`; replayed events by type over time, stored total, top 10 categories); `replay.py`: a sample
+  every 30 s to `resources.jsonl` (heap, node documents and store from `_nodes/stats`, free disk), clean stop
+  below the doctor's 20 GB; `uv run shop replay summary [RUN_ID]`. Fixed on the way: the flush deadline now
+  counts from when an event joins a request (behind schedule, each request held one event: 45 events/s); the
+  summary's rates come from the samples (stopped sessions have no duration). **Volume run**
+  `replay-20261217T032659Z`: **10,199,947 stored, 1 already stored, 0 refused, 6,001 sent again; the stream holds
+  10,201,396 `rees46` events (target ≥ 10M met)**; mean about 1,900 events/s, store growth 3.32 GB (about 326 B per
+  event), heap at most 73 %; numbers in `results/summary/rees46-volume.md` (informal: the campaign measure is M8).
+  Four sessions: the first froze after about 3 min (host memory 0.8 GB free of 15.7 GB, Windows paged out the
+  Docker VM, Kibana at 534 % CPU; stopped by the agent); the second ran at 45 events/s (flush bug; stopped); the
+  third ran at about 2,200 events/s until the supervisor paused for the night (stopped at row 2,596,165); the
+  fourth, after the supervisor's "stop the mlops containers, and resume" (the 3 kind nodes and `kind-registry`
+  stopped, not removed), finished in 3,828 s. Logs `local/logs/task-7.4-volume*.log`. Checks 2026-12-17 on the final code: `shop test
+  tools` 1,063 passed (dashboard 7, sampling, disk guard, summary, replay behind schedule); `shop test events` 70
+  passed; lint before each commit. Not run: `shop test module` (module
+  unchanged), doctor (no stack change). The mlops-lab containers are still stopped (`docker start` them when
+  needed).
+- Task 7.3 — REES46 replay engine (M7, FR12): **merged** 2026-12-17 (PR #77, squash commit 02e4d75 on
+  `develop`) on the supervisor's "merge"; CI 6 of 6 green (compose, lint, module, tools on Ubuntu and Windows,
+  SonarCloud); manual-test details not reported. Plan "go" 2026-12-17, defaults accepted: A1 a resume goes on from "now" (the pause is a gap); A2
+  `--resume` without a value takes the latest unfinished run and refuses a changed `--from/--to/--speed`; A3 the
+  manual test replays 2019-10-20 10:00–11:00, outside 7.4's range; A4 the manual test watches Discover
+  (`source: rees46`), dashboard 7 comes with 7.4; A5 `--speed` > 0, no "max" mode. `uv run shop replay --from
+  --to --speed [--max-rate N] [--batch N]` and `--resume [RUN_ID]` (`tools/shoptools/replay.py`): `@timestamp` =
+  due time `anchor + (event_time − origin) / speed`, anchor = first event read; bulk requests of `--batch`
+  (default 2,000) or after 0.5 s; per event 201 stored, 409 already stored, 400 refused (`refused.jsonl`), 429/5xx
+  sent again (3 retries, then stop at the checkpoint); checkpoint `results/replay-<UTC>/checkpoint.json` after
+  every answered request, `run.json` with one entry per session; first Ctrl+C stops cleanly (exit 130), a second
+  at once; a line every 5 s (events/s, lag, replay time, row). `events.py`: `es_caller(timeout=)` and
+  `bulk_create(refresh=)` (defaults unchanged; the replay sends without refresh). Rules added to `04` §7. Module,
+  index template, pipeline, roles and dependencies unchanged. Checks 2026-12-17: `shop test tools` 1,052 passed
+  (new `tools/tests/test_replay.py`: pacing, rate cap, lag, outcomes, retries, stop and resume, crash resume,
+  command, refusals; `test_cli.py` placeholder test on a made-up command, every roadmap command being built);
+  `shop test events` 70 passed (1 new: stop after the first request, resume, crash resume on a throwaway stream:
+  6 events stored once, 4 answered 409); lint before the commit. Not run: `shop test module` (module unchanged),
+  doctor (no stack change). Smoke on real data (agent, 2026-12-17): one minute, `--from 2019-10-20T09:59 --to
+  2019-10-20T10:00 --speed 6`, run `replay-20261217T024728Z`: 1,448 stored, 0 refused, lag 0.2 s, 51.2 s of which
+  about 41 s skipping 26,916,529 rows; in `shop-events` 1,448 events of that run over 9.8 s of `@timestamp`, ingest at
+  most 1.1 s after `@timestamp`; `source: shop` still 15,022 (log `local/logs/task-7.3-smoke.log`). These 1,448
+  events stay in the stream (only `elastic` deletes).
+- Task 7.2 — REES46 streaming reader and mapping (M7, FR12): **merged** 2026-12-17 (PR #75, squash commit
+  d07cd89 on `develop`); manual test passed (run by the agent at the supervisor's request, 2026-12-17: 3 events of
+  2019-10-01 with 64-hex sessions and no `user_id`; `--from 2019-10-02T10:00` starts at row 1,735,535; the day
+  counted 1,244,245 events in 29.1 s; `--limit 21` and a reversed range refused; `shop test events` 69 passed).
+  Plan "go" 2026-12-17, defaults accepted: `session.id` HMAC-SHA256 with `EVENT_HASH_SECRET`; `cart.quantity` 1; `order.id` = `rees46-` +
+  16 hex of the session hash, `order.line_amount` = price; preview command kept). Branch `feat/rees46-reader`;
+  module, index template, pipeline and dependencies unchanged. `tools/shoptools/data/rees46_reader.py`:
+  `iter_events(archive, member, run_id, secret, start, end, start_row)` yields (row, event_time, event) block by
+  block from the zip; `event.id` = SHA-256 of file and row (32 hex); unknown types skipped and counted; refuses an
+  unsorted file; stops at the first row at or after `end`. `uv run shop data preview rees46 [--from] [--to]
+  [--limit 1-20] [--count]` (nothing sent). Mapping choices added to `04` §7. Checks 2026-12-17: `shop test tools`
+  1,023 passed (19 new in `tools/tests/test_data_rees46_reader.py`); `shop test events` 69 passed (1 new: the
+  mapped fixture rows, all four types, accepted by the real stream's rules and stored unchanged); lint before the
+  commit. Not run: `shop test module` (module unchanged), doctor (no stack or data change). Real data: 2019-10-01
+  counted 1,244,245 events (= the 7.1 profile); one minute (2019-10-02 10:00) 1,078 events; mapping speed
+  22,000–43,000 events/s over three runs of that day (informal, stack running; log
+  `local/logs/task-7.2-mapping-speed.log`). Speed fixes on the way (skipping in bulk; no `pc.strftime`; no
+  zone-aware pyarrow timestamps on Windows): `engineering-log.md` § M7 Task 7.2.
+- Task 7.1 — REES46 acquisition (M7, FR12) [HUMAN part done by the supervisor: Kaggle account, token in
+  `~/.kaggle/access_token`]: **merged** 2026-12-17 (PR #73, squash
+  commit 70da19c on `develop`); manual test passed (run by the agent at the supervisor's request, 2026-12-17: dry run
+  "already fetched and recorded, skipped", doctor `data` 4 OK, profile read, a second profile run changed only the
+  profile time (41 s → 50 s, file restored), `git status` without data files). Plan "go" 2026-12-17, defaults accepted: October only, kept
+  as the zip Kaggle serves, read as a stream). Branch `feat/rees46-fetch`; module unchanged (19.0.0.12.0); no
+  Python dependency added (pyarrow already in the `data` group); Kaggle CLI 2.2.5 through `uvx` (+ `six` 1.17.0,
+  undeclared by kaggle 2.2.5, second "go" 2026-12-17). `uv run shop data fetch rees46 [--months oct,nov]
+  [--dry-run] [--yes]` and `uv run shop data profile rees46` (`tools/shoptools/data/rees46.py`); pin
+  `[datasets.rees46]` in `docs/setup/versions.toml`; doctor `data` section: REES46 archive row. Why October only:
+  14.68 GB of CSV for 34.5 GB free (doctor minimum 20 GB). First download attempt failed at the CLI's start
+  (`six`), nothing written; log `local/logs/task-7.1-fetch-rees46-attempt1.log`. Kaggle reports the license as
+  `copyright-authors`. **Downloaded** 2026-12-17 (second attempt, 1,213 s, about 1.4 MB/s):
+  `data/raw/rees46/2019-Oct.csv.zip` 1,732,595,746 bytes, SHA-256 `cb9a926bfe93…` in `data/manifest.toml`, zip CRCs
+  verified, CSV inside 5,668,612,855 bytes; log `local/logs/task-7.1-fetch-rees46.log`. **Profile**
+  (`results/summary/rees46-profile.md`, 42 s): 42,448,764 events, 2019-10-01 00:00:00 to 2019-10-31 23:59:59 UTC;
+  view 40,779,399, cart 926,516, purchase 742,849, **no `remove_from_cart` in October** (`04` §1 foresaw it);
+  9,244,421 sessions, 166,794 products, 624 `category_id`, 126 `category_code`; empty `category_code` 31.8 %, empty
+  `brand` 14.4 %; **rows sorted by `event_time`** (0 steps back; 93.8 % of rows share the second of the row before);
+  **10 million events reached on 2019-10-08** (cumulative 10,199,948 after 8 days). The first profile run crashed
+  at its first session-hash compaction (after 64 blocks), nothing written; fixed with a test, log
+  `local/logs/task-7.1-profile-rees46-attempt1.log`. Checks 2026-12-17: `shop test tools` 1,004 passed (19 new in
+  `tools/tests/test_data_rees46.py`; `test_data_esci.py` and `test_doctor_report.py` adapted to the REES46 row);
+  doctor 59 OK, 1 WARN (free disk 32.7 GB < 50 GB), 0 FAIL; lint before the commit. PR #73's first CI run failed
+  (`tools` jobs: the doctor called a recorded archive absent from CI's clone FAIL); now WARN "not fetched", as ESCI. Not run: `shop test module`
+  (module unchanged). Free disk after: 32.7 GB. Read-only checks for the next tasks: the lost-demand job counts
+  `source = shop` only (`services/lost_demand.py:181`); `shop-events` holds about 567 bytes per event now (15,022
+  events, 8.5 MB), so 10 million REES46 events would take at most about 5.7 GB (to measure in 7.4).
+- Task 6.4b — Regression gate, M6 note, release, tag `m6-loop`: **done** 2026-12-17 (docs PR #70, e058dbc; release
+  PR #71, 2525012; tag `m6-loop`) (M6; plan "go" 2026-12-16, defaults
   accepted: item 7 by `shop scenario full-loop --auto`, gate and docs in one PR, item 8 not run (M7)). Branch
   `docs/m6-release`. Regression gate 2026-12-16 (items 1–7, 9, 10) on an isolated stack at develop 65210b6
   (worktree `../worktrees/m6-gate`, Compose project `odoo-search-lost-demand-regress`, empty volumes; real stack
@@ -1140,7 +1246,6 @@ written; docs PR to `develop` open; then the release PR `develop` → `main` and
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
-- M6 release: merge of the docs PR, then of the release PR `develop` → `main`; OK to push tag `m6-loop`
 - Decide: detection thresholds from the dev data (hidden-dev) in ADR-010, planned "at M6" by `01` open question 4,
   not done in M6 (the defaults of `04` §8.2 are in use)
 - Decide whether to amend the evaluation protocol (v1.3, like PR #52 for v1.2) with the page-1 rule of the
@@ -1156,13 +1261,19 @@ written; docs PR to `develop` open; then the release PR `develop` → `main` and
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Task 6.4b: supervisor reviews the docs PR (`docs/m6-release`, gate results and M6 note) and merges it after CI;
-  then the agent opens the release PR `develop` → `main` (merge commit, by the supervisor) and creates the annotated
-  tag `m6-loop` on the merge commit (pushed on the supervisor's OK). Run the scenario from the repository folder
-  `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
+- Supervisor: read `docs/report/notes/M7.md` and `perspectives.md`, then "merge" (docs PR, then release PR
+  `develop` → `main`, then the agent tags `m7-replay`). Then: demo planning (Big Data cut first) and the ERP-side
+  plan on a small token budget (supervisor, 2026-12-17).
+- Supervisor (2026-12-17): after M7, a demo video showing the whole solution (visuals, live transactions). To
+  discuss before planning: a replay "backfill" option (2019 placed at a past date at speed 1 or slower, so
+  dashboards show weeks of history), which rows it uses (Oct 9–31, about 32M events and 10 GB, or replacing the
+  current 10M: deletion, needs the supervisor's explicit OK), and the live part (virtual shoppers, a short replay).
+  Stored events are never edited (append-only stream; the 7.4 run is a recorded result). The 7.4 events carry
+  2026-12-17 timestamps: about mid-January they leave the dashboards' default "last 30 days" view (still stored).
+- Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
-- M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
+- M6 released 2026-12-17 (tag `m6-loop` → 2525012); M5 released 2026-12-16 (tag `m5-shoppers` → aea610b).
 - Screenshots S5.1–S5.4 (`docs/report/kit/figures.md`), any time.
 - PR #56 merged 2026-12-16 (b7bc541); Task 5.3 merged (PR #55, 019334e). The 12 paid but `draft` orders of the first
   reproduction were confirmed by Odoo's payment cron (54 of 54 `sale`).

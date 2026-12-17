@@ -24,12 +24,13 @@ from shoptools import (
     pg_watch,
     probe,
     probe_events,
+    replay,
     scenario,
     shoppers_run,
     snapshot,
     stack,
 )
-from shoptools.data import esci, slice_builder
+from shoptools.data import esci, rees46, rees46_reader, slice_builder
 from shoptools.doctor.expected import VERSIONS_FILE, find_repo_root, load_expected
 from shoptools.doctor.report import SECTIONS, run_doctor
 from shoptools.envfile import PROFILES, init_env
@@ -247,15 +248,32 @@ def _add_data_arguments(parser: argparse.ArgumentParser) -> None:
     fetch = actions.add_parser(
         "fetch", help="download a dataset into data/raw/ with checksums and provenance (asks first)"
     )
-    fetch.add_argument("dataset", choices=["esci"], help="esci (Task 2.1); rees46 comes in Task 7.1")
+    fetch.add_argument("dataset", choices=["esci", "rees46"], help="esci (Task 2.1) or rees46 (Task 7.1)")
     fetch.add_argument(
         "--dry-run", action="store_true", help="show files, sizes, disk and time; download nothing"
     )
     fetch.add_argument("--yes", action="store_true", help="do not ask before downloading")
+    fetch.add_argument(
+        "--months", help="rees46 only: comma-separated months, e.g. oct or oct,nov (default: the pin's, oct)"
+    )
     profile = actions.add_parser(
         "profile", help="write aggregate statistics of a fetched dataset to results/summary/"
     )
-    profile.add_argument("dataset", choices=["esci"])
+    profile.add_argument("dataset", choices=["esci", "rees46"])
+    profile.add_argument("--months", help="rees46 only: comma-separated months (default: the pin's, oct)")
+    preview = actions.add_parser(
+        "preview", help="print REES46 rows mapped to canonical events (04 §7); sends nothing (Task 7.2)"
+    )
+    preview.add_argument("dataset", choices=["rees46"])
+    preview.add_argument("--months", help="comma-separated months (default: the pin's, oct)")
+    preview.add_argument("--from", dest="start", help="first time, UTC: 2019-10-01 or 2019-10-01T12:00")
+    preview.add_argument("--to", dest="end", help="end, UTC, excluded; a bare date means the end of that day")
+    preview.add_argument(
+        "--limit", type=int, default=3, help=f"events to print (1-{rees46_reader.PREVIEW_MAX}, default 3)"
+    )
+    preview.add_argument(
+        "--count", action="store_true", help="print nothing per event: count the range and time the reading"
+    )
     build = actions.add_parser(
         "build-slice",
         help="build the query sets, qrels and catalog in data/processed/ from ESCI (seeded, reproducible)",
@@ -269,10 +287,27 @@ def _run_data(namespace: argparse.Namespace) -> int:
     repo_root = _repo_root("data")
     if repo_root is None:
         return 1
-    if namespace.data_action == "fetch":
-        return esci.run_fetch(repo_root, dry_run=namespace.dry_run, yes=namespace.yes)
     if namespace.data_action == "build-slice":
         return slice_builder.run_build_slice(repo_root, dry_run=namespace.dry_run)
+    if namespace.data_action == "preview":
+        return rees46_reader.run_preview(
+            repo_root,
+            rees46.parse_months(namespace.months),
+            namespace.start,
+            namespace.end,
+            limit=namespace.limit,
+            count=namespace.count,
+        )
+    if namespace.dataset == "esci" and namespace.months:
+        print("shop data: --months is for rees46 only", file=sys.stderr)
+        return 2
+    if namespace.data_action == "fetch":
+        if namespace.dataset == "rees46":
+            months = rees46.parse_months(namespace.months)
+            return rees46.run_fetch(repo_root, months, dry_run=namespace.dry_run, yes=namespace.yes)
+        return esci.run_fetch(repo_root, dry_run=namespace.dry_run, yes=namespace.yes)
+    if namespace.dataset == "rees46":
+        return rees46.run_profile(repo_root, rees46.parse_months(namespace.months))
     return esci.run_profile(repo_root)
 
 
@@ -588,6 +623,55 @@ def _run_scenario(namespace: argparse.Namespace) -> int:
     )
 
 
+def _add_replay_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "action",
+        nargs="?",
+        choices=["summary"],
+        help="summary: write results/summary/rees46-volume.md from a run (Task 7.4)",
+    )
+    parser.add_argument(
+        "run", nargs="?", metavar="RUN_ID", help="summary only: the run (default: the latest)"
+    )
+    parser.add_argument("--from", dest="start", help="first event time, UTC: 2019-10-01 or 2019-10-01T10:00")
+    parser.add_argument("--to", dest="end", help="end, UTC, excluded; a bare date means the end of that day")
+    parser.add_argument(
+        "--speed", type=float, help="replay speed: 60 = one hour of 2019 in one minute (greater than 0)"
+    )
+    parser.add_argument("--max-rate", type=float, help="cap on the average events/s (default: none)")
+    parser.add_argument(
+        "--batch",
+        type=int,
+        help=f"events per bulk request (1-{replay.MAX_BATCH:,}, default {replay.DEFAULT_BATCH:,})",
+    )
+    parser.add_argument(
+        "--resume",
+        nargs="?",
+        const="",
+        metavar="RUN_ID",
+        help="go on with a stopped run after its checkpoint (default: the latest unfinished one)",
+    )
+
+
+def _run_replay(namespace: argparse.Namespace) -> int:
+    repo_root = _repo_root("replay")
+    if repo_root is None:
+        return 1
+    if namespace.action == "summary":
+        return replay.run_summary(repo_root, namespace.run)
+    return replay.run_replay(
+        repo_root,
+        replay.Request(
+            start=namespace.start,
+            end=namespace.end,
+            speed=namespace.speed,
+            max_rate=namespace.max_rate,
+            batch=namespace.batch,
+            resume=namespace.resume,
+        ),
+    )
+
+
 # command -> (function adding its arguments, function running it)
 IMPLEMENTED_COMMANDS: dict[
     str, tuple[Callable[[argparse.ArgumentParser], None], Callable[[argparse.Namespace], int]]
@@ -612,6 +696,7 @@ IMPLEMENTED_COMMANDS: dict[
     "kibana": (_add_kibana_arguments, _run_kibana),
     "shoppers": (_add_shoppers_arguments, _run_shoppers),
     "scenario": (_add_scenario_arguments, _run_scenario),
+    "replay": (_add_replay_arguments, _run_replay),
 }
 
 

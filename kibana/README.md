@@ -12,6 +12,10 @@ with the same id in Kibana are replaced: the repository wins).
     panel; keeps time range and filters), short titles with the details in each panel's ⓘ description, one
     colour per event type and traffic type, the filter `source: shop and not traffic: (eval or probe)`, auto-refresh 5 s and its own time
     range (15 min for dashboard 1, 7 days for the others);
+  - dashboard "7 · Volume" (Task 7.4, `04` §10): REES46 replay events only (filter `source: rees46`): replayed
+    events by type over time (Kibana's automatic interval: the replay compresses 2019 by its speed), the stored
+    total, the top 10 categories; last 30 days, auto-refresh 30 s. The tab bar's links between it and 0–6 keep
+    the time range but not the filters (each side's filter would empty the other);
   - the saved Discover session "Latest searches" (Task 4.5);
   - the Canvas workpad "Shop live — wall screen" (1920 × 1080, last 24 hours, ES|QL).
 

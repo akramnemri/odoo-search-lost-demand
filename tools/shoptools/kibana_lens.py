@@ -577,18 +577,27 @@ def vega(
     return panel
 
 
-def links(panel_id: str, targets: list[tuple[str, str]], *, width: int = 48, height: int = 2) -> Panel:
-    """A horizontal links panel (the dashboards' tab bar); each link keeps the time range and the filters.
-    A link to the dashboard that shows it is drawn as the current tab."""
+def links(
+    panel_id: str,
+    targets: list[tuple[str, str]],
+    *,
+    width: int = 48,
+    height: int = 2,
+    without_filters: frozenset[str] = frozenset(),
+) -> Panel:
+    """A horizontal links panel (the dashboards' tab bar); each link keeps the time range and the filters,
+    except the links to the dashboards in `without_filters` (another data source: the filters would empty
+    them). A link to the dashboard that shows it is drawn as the current tab."""
     stored_links, references = [], []
     for order, (label, dashboard_id) in enumerate(targets):
+        keep_filters = dashboard_id not in without_filters
         ref_name = f"link_{order}_dashboard"
         stored_links.append(
             {
                 "type": "dashboardLink",
                 "label": label,
                 "destinationRefName": ref_name,
-                "options": {"open_in_new_tab": False, "use_filters": True, "use_time_range": True},
+                "options": {"open_in_new_tab": False, "use_filters": keep_filters, "use_time_range": True},
             }
         )
         references.append({"type": "dashboard", "id": dashboard_id, "name": f"{panel_id}:{ref_name}"})

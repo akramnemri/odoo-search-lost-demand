@@ -132,6 +132,15 @@ sequenceDiagram
     J->>DB: delete settled rows (every minute if no wake-up)
 ```
 
+## Screenshots to capture — M7
+
+| # | Screen | What it must show | State |
+|---|---|---|---|
+| S7.1 | Terminal: `uv run shop replay --from 2019-10-20T10:00 --to 2019-10-20T11:00 --speed 60`, stopped with Ctrl+C, then `--resume` (Task 7.3) | the live lines (events/s, lag, replay time, row), "Stopped … Resume with …", the resume reading up to the checkpoint's row and "Finished" | to capture |
+| S7.2 | Kibana › Discover, data view "Shop events", `source: rees46`, last 15 minutes (Task 7.3) | the histogram of the replayed hour compressed into about a minute, with the gap of the pause; one event's fields (`traffic: replay`, `labels.run_id`) | to capture |
+| S7.3 | Kibana › "7 · Volume" over the last 30 days, after the Task 7.4 run (Task 7.4) | the stored total (≥ 10 million), replayed events by type over time, the top 10 categories; the tab bar with "Volume" | to capture |
+| S7.4 | Terminal: the Task 7.4 volume run's last lines and `uv run shop replay summary` (Task 7.4) | "Finished: … stored", the summary line with the `rees46` total | to capture |
+
 ## Screenshots to capture — M6
 
 | # | Screen | What it must show | State |
