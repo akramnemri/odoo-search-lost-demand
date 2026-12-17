@@ -32,9 +32,10 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   `brand` 14.4 %; **rows sorted by `event_time`** (0 steps back; 93.8 % of rows share the second of the row before);
   **10 million events reached on 2019-10-08** (cumulative 10,199,948 after 8 days). The first profile run crashed
   at its first session-hash compaction (after 64 blocks), nothing written; fixed with a test, log
-  `local/logs/task-7.1-profile-rees46-attempt1.log`. Checks 2026-12-17: `shop test tools` 1,003 passed (18 new in
+  `local/logs/task-7.1-profile-rees46-attempt1.log`. Checks 2026-12-17: `shop test tools` 1,004 passed (19 new in
   `tools/tests/test_data_rees46.py`; `test_data_esci.py` and `test_doctor_report.py` adapted to the REES46 row);
-  doctor 59 OK, 1 WARN (free disk 32.7 GB < 50 GB), 0 FAIL; lint before the commit. Not run: `shop test module`
+  doctor 59 OK, 1 WARN (free disk 32.7 GB < 50 GB), 0 FAIL; lint before the commit. PR #73's first CI run failed
+  (`tools` jobs: the doctor called a recorded archive absent from CI's clone FAIL); now WARN "not fetched", as ESCI. Not run: `shop test module`
   (module unchanged). Free disk after: 32.7 GB. Read-only checks for the next tasks: the lost-demand job counts
   `source = shop` only (`services/lost_demand.py:181`); `shop-events` holds about 567 bytes per event now (15,022
   events, 8.5 MB), so 10 million REES46 events would take at most about 5.7 GB (to measure in 7.4).

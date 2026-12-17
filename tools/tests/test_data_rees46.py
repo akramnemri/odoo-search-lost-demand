@@ -278,6 +278,15 @@ def test_doctor_warns_before_the_fetch_and_is_ok_after(repo: Path) -> None:
     assert rees46_results(repo)["REES46 2019-Oct.csv.zip"].status is Status.OK
 
 
+def test_doctor_warns_when_recorded_but_not_fetched_here(repo: Path) -> None:
+    """A fresh clone (CI): the committed manifest lists the archive, the git-ignored file is absent."""
+    assert fetch(repo, []) == 0
+    (repo / "data" / "raw" / "rees46" / "2019-Oct.csv.zip").unlink()
+
+    result = rees46_results(repo)["REES46 2019-Oct.csv.zip"]
+    assert (result.status, result.found) == (Status.WARN, "not fetched")
+
+
 def test_doctor_fails_on_a_changed_or_unrecorded_archive(repo: Path) -> None:
     assert fetch(repo, []) == 0
     archive = repo / "data" / "raw" / "rees46" / "2019-Oct.csv.zip"

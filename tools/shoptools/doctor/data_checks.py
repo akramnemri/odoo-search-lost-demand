@@ -62,13 +62,16 @@ def _rees46_results(repo_root: Path, entries: dict[str, ManifestEntry]) -> list[
 def _rees46_result(path: Path, month: str, entry: ManifestEntry | None) -> CheckResult:
     name = f"REES46 {path.name}"
     hint = f"uv run shop data fetch rees46 --months {month}"
-    if entry is None:
-        found = "not fetched" if not path.exists() else "not in data/manifest.toml"
-        status = Status.WARN if not path.exists() else Status.FAIL
-        return CheckResult("data", name, status, found, "zip archive recorded in data/manifest.toml", hint)
-    expected = f"{entry.size_bytes:,} bytes, recorded in data/manifest.toml"
+    expected = (
+        f"{entry.size_bytes:,} bytes, recorded in data/manifest.toml"
+        if entry
+        else "zip archive recorded in data/manifest.toml"
+    )
     if not path.is_file():
-        return CheckResult("data", name, Status.FAIL, "recorded but missing", expected, hint)
+        # The manifest is committed and the data is not: a fresh clone (CI) has the entry without the file.
+        return CheckResult("data", name, Status.WARN, "not fetched", expected, hint)
+    if entry is None:
+        return CheckResult("data", name, Status.FAIL, "not in data/manifest.toml", expected, hint)
     actual = path.stat().st_size
     with path.open("rb") as handle:
         head = handle.read(len(ZIP_MAGIC))
