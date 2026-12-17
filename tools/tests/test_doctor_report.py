@@ -83,16 +83,18 @@ def test_later_sections_are_skipped_with_their_task(monkeypatch: pytest.MonkeyPa
     ]
 
 
-def test_data_section_checks_the_three_esci_files() -> None:
+def test_data_section_checks_the_esci_files_and_the_rees46_archive() -> None:
     out = io.StringIO()
     run_doctor(["data"], as_json=True, system=FakeSystem(), start=REPO_ROOT, out=out)
     report = json.loads(out.getvalue())
 
-    # OK once fetched, WARN before (CI never downloads datasets); never SKIP any more (Task 2.1).
-    assert [result["name"] for result in report["results"]] == [
+    # OK once fetched, WARN before (CI never downloads datasets); never SKIP any more (Task 2.1). REES46: the
+    # pin's default month always has a row; an optional month only once fetched (Task 7.1).
+    assert [result["name"] for result in report["results"]][:4] == [
         "ESCI examples.parquet",
         "ESCI products.parquet",
         "ESCI sources.csv",
+        "REES46 2019-Oct.csv.zip",
     ]
     assert {result["status"] for result in report["results"]} <= {"OK", "WARN"}
 
