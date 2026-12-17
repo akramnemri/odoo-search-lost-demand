@@ -1,7 +1,7 @@
 # STATUS
 
-Updated: 2026-12-17 — **Task 7.2 (REES46 reader and mapping) in review** (branch `feat/rees46-reader`, PR to
-`develop`; waiting for the supervisor's manual test); Task 7.1 merged (PR #73, 70da19c);
+Updated: 2026-12-17 — **Task 7.2 (REES46 reader and mapping) merged** (PR #75, squash commit d07cd89 on `develop`);
+next: M7, Task 7.3 plan; Task 7.1 merged (PR #73, 70da19c);
 M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-loop`)
 
 ## Current position
@@ -14,8 +14,11 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Task 7.2 — REES46 streaming reader and mapping (M7, FR12): **in review** 2026-12-17 (plan "go" 2026-12-17,
-  defaults accepted: `session.id` HMAC-SHA256 with `EVENT_HASH_SECRET`; `cart.quantity` 1; `order.id` = `rees46-` +
+- Task 7.2 — REES46 streaming reader and mapping (M7, FR12): **merged** 2026-12-17 (PR #75, squash commit
+  d07cd89 on `develop`); manual test passed (run by the agent at the supervisor's request, 2026-12-17: 3 events of
+  2019-10-01 with 64-hex sessions and no `user_id`; `--from 2019-10-02T10:00` starts at row 1,735,535; the day
+  counted 1,244,245 events in 29.1 s; `--limit 21` and a reversed range refused; `shop test events` 69 passed).
+  Plan "go" 2026-12-17, defaults accepted: `session.id` HMAC-SHA256 with `EVENT_HASH_SECRET`; `cart.quantity` 1; `order.id` = `rees46-` +
   16 hex of the session hash, `order.line_amount` = price; preview command kept). Branch `feat/rees46-reader`;
   module, index template, pipeline and dependencies unchanged. `tools/shoptools/data/rees46_reader.py`:
   `iter_events(archive, member, run_id, secret, start, end, start_row)` yields (row, event_time, event) block by
@@ -1202,12 +1205,7 @@ M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-l
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Supervisor: manual test of Task 7.2, then "merge". Suggested steps: (1) `uv run shop data preview rees46` (3 events
-  of 2019-10-01 00:00:00, JSON: types, `session.id` 64 hex, no `user_id`); (2) `uv run shop data preview rees46
-  --from 2019-10-02T10:00 --limit 5` (rows from 1,735,535, about 20 s); (3) `uv run shop data preview rees46 --from
-  2019-10-01 --to 2019-10-01 --count` (1,244,245 events, as in `results/summary/rees46-profile.md`, 30–60 s);
-  (4) `--limit 21` and `--from 2019-10-03 --to 2019-10-02` are refused; (5) optional: `uv run shop test events`.
-- Then M7 Task 7.3 plan (replay engine: time shift, pacing, bulk ingestion, checkpoint/resume, Ctrl+C, metrics).
+- M7 Task 7.3 plan (replay engine: time shift, pacing, bulk ingestion, checkpoint/resume, Ctrl+C, metrics).
   Inputs from 7.2: mapping 22,000–43,000 events/s; a resume re-reads the zip from the start (skipping about
   300,000 rows/s); checkpoint = file + row.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
