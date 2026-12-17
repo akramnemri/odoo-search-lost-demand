@@ -192,6 +192,23 @@ def test_batch_size_caps_a_request(tmp_path: Path) -> None:
     assert [entry["row"] for entry in saved] == [4, 7]  # a checkpoint after each answered request
 
 
+def test_a_replay_behind_schedule_still_sends_full_requests(tmp_path: Path) -> None:
+    """Task 7.4 run: once every event was overdue, each one left alone (45 events/s, the lag growing)."""
+    time = FakeTime()
+    stream = FakeStream(time)
+
+    def slow(batch: Sequence[events.Event]) -> list[dict[str, Any]]:
+        time.sleep(2.0)  # Elasticsearch takes 2 s per request: the replay falls behind
+        return FakeStream.__call__(stream, batch)
+
+    run, _, _ = engine(time, stream, checkpoint(speed=10**9, batch=3))
+    run.send = slow
+
+    run.run(rows(tmp_path))
+
+    assert [len(ids) for _, ids in stream.requests] == [3, 3]
+
+
 def test_max_rate_caps_events_per_second(tmp_path: Path) -> None:
     time = FakeTime()
     stream = FakeStream(time)

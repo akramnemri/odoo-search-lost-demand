@@ -13,8 +13,10 @@ remembers where it is:
   and the anchor is again "now": the replay goes on from now, and the dashboards show the pause as a gap
   (supervisor, 2026-12-17, decision A1).
 - **Bulk requests.** Due events are sent together when `--batch` events are waiting or the oldest waiting
-  one has waited `FLUSH_SECONDS`. `--max-rate` caps the average events/s (each request waits until the
-  previous ones fit under the cap). No refresh is asked for (`events.bulk_create(refresh=None)`).
+  one has waited `FLUSH_SECONDS` since it joined the request (not since it was due: behind schedule every
+  event is overdue, and requests of one event would follow; found in the Task 7.4 run). `--max-rate` caps
+  the average events/s (each request waits until the previous ones fit under the cap). No refresh is asked
+  for (`events.bulk_create(refresh=None)`).
 - **Per-event outcome.** 201 stored; 409 already stored (`event.id` is the same for the same row of the
   same file, so a resume cannot store a row twice); 400 refused by the strict mapping or the ingest rules,
   counted and written to `refused.jsonl` (row, `event.id`, status, error type and reason: the pipeline's
@@ -239,7 +241,9 @@ class Engine:
     origin: datetime | None = None  # None: the run's --from (a resume passes the checkpoint's event time)
     schedule: Schedule | None = None
     limit: RateLimit = field(default_factory=lambda: RateLimit(None))
-    _batch: list[tuple[str, rees46_reader.ReplayRow, float]] = field(default_factory=list)
+    # (file, row, due time, time it joined the batch): a request leaves FLUSH_SECONDS after its oldest
+    # event joined, so a replay behind schedule (every event already overdue) still sends full requests.
+    _batch: list[tuple[str, rees46_reader.ReplayRow, float, float]] = field(default_factory=list)
     _metrics_at: float = 0.0
     _metrics_sent: int = 0
     lag: float = 0.0
@@ -262,7 +266,7 @@ class Engine:
             if not self._wait_until(due):
                 break
             item.event["@timestamp"] = stamp(due)
-            self._batch.append((file_name, item, due))
+            self._batch.append((file_name, item, due, self.clock()))
             if len(self._batch) >= self.checkpoint.batch:
                 self.flush()
             self._metrics()
@@ -290,12 +294,12 @@ class Engine:
             if self.stop.requested:
                 return False
             now = self.clock()
-            if self._batch and now >= self._batch[0][2] + FLUSH_SECONDS:
+            if self._batch and now >= self._batch[0][3] + FLUSH_SECONDS:
                 self.flush()
                 continue
             if now >= due:
                 return True
-            until = min(due, self._batch[0][2] + FLUSH_SECONDS) if self._batch else due
+            until = min(due, self._batch[0][3] + FLUSH_SECONDS) if self._batch else due
             self.sleep(min(until - now, WAIT_SLICE_SECONDS))
             self._metrics()
 
@@ -308,9 +312,9 @@ class Engine:
             self.sleep(min(wait, WAIT_SLICE_SECONDS))
             wait = self.limit.wait_before(self.clock())
         self.lag = max(0.0, self.clock() - batch[-1][2])
-        self._send_with_retries([item for _, item, _ in batch])
+        self._send_with_retries([item for _, item, _, _ in batch])
         self.limit.sent(len(batch), self.clock())
-        file_name, last, _ = batch[-1]
+        file_name, last, _, _ = batch[-1]
         self.checkpoint.file = file_name
         self.checkpoint.row = last.row
         self.checkpoint.event_time = last.event_time.isoformat()
