@@ -80,3 +80,28 @@ name = "shopping_queries_dataset_sources.csv"
 lfs = false
 size_bytes = 1682802
 sha256 = "a5fed8ecc016443de40bf3c63098f0e3f23bbe4daa4236f1c38b8c3184778c50"  # pragma: allowlist secret
+
+# REES46 (Task 7.1): Kaggle publishes no checksums, so the SHA-256 of each downloaded archive is recorded at the
+# first download (data/manifest.toml). Sizes below are approximate and used for the disk and time estimate only:
+# `csv_bytes` from the Kaggle page (2019-Nov.csv 9.01 GB, version 8 total 14.68 GB, checked 2026-12-17),
+# `archive_bytes` from the gzip sizes REES46 lists for the same months on that page.
+[datasets.rees46]
+dataset = "mkechinov/ecommerce-behavior-data-from-multi-category-store"
+version = 8
+license = "Data files (c) Original Authors (Kaggle license field; academic use only, ADR-012)"
+kaggle_cli = "2.2.5"
+# kaggle 2.2.5 imports `six` without declaring it (ModuleNotFoundError at start, 2026-12-17): added with `uvx --with`.
+kaggle_with = ["six==1.17.0"]
+default_months = ["oct"]
+
+[[datasets.rees46.files]]
+month = "oct"
+name = "2019-Oct.csv"
+csv_bytes = 5670000000
+archive_bytes = 1620000000
+
+[[datasets.rees46.files]]
+month = "nov"
+name = "2019-Nov.csv"
+csv_bytes = 9010000000
+archive_bytes = 2690000000

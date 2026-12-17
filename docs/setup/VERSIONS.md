@@ -31,7 +31,7 @@ Upgrade rule: patch versions only, at milestone boundaries, with an ADR line and
 | Docker Engine / Compose | Engine 27 / Compose 2.20 | — | Engine 29.2.0 / Compose v5.0.2 — OK | — | Always `docker compose` (never v1 `docker-compose`) |
 | WSL | 2.0 | — | 2.6.3 — OK | — | |
 | PyCharm | 2025.1 (unified product) | 2026.2.3 | 2026.2.3 — OK | [JetBrains releases API](https://data.services.jetbrains.com/products/releases?code=PCP&latest=true&type=release) | Docker Compose interpreter confirmed in Task 1.4b (2026-11-13, ADR-014) |
-| Kaggle CLI | — | — | — | — | Run with `uvx` in M7; version pinned then |
+| Kaggle CLI | 2.2.5 (pinned) | 2.2.5 (2026-10-22) | not installed: run with `uvx --from kaggle==2.2.5` | [PyPI kaggle](https://pypi.org/project/kaggle/), [Kaggle CLI docs v2.2.5](https://github.com/Kaggle/kaggle-cli/blob/v2.2.5/docs/README.md) | Pinned in Task 7.1 (2026-12-17), `[datasets.rees46] kaggle_cli` in `versions.toml`. Token: `~/.kaggle/access_token` or `KAGGLE_API_TOKEN` (legacy `kaggle.json` still accepted); a large single file is served as `<name>.zip` |
 
 ## 3. Python libraries (resolved and locked by uv in `uv.lock`, Task 0.4)
 

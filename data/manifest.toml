@@ -27,3 +27,12 @@ sha256 = "a5fed8ecc016443de40bf3c63098f0e3f23bbe4daa4236f1c38b8c3184778c50"  # p
 size_bytes = 1682802
 license = "Apache-2.0"
 downloaded_at = "2026-11-14T15:41:11Z"
+
+[[file]]
+path = "data/raw/rees46/2019-Oct.csv.zip"
+source_url = "https://www.kaggle.com/datasets/mkechinov/ecommerce-behavior-data-from-multi-category-store (file 2019-Oct.csv, Kaggle CLI 2.2.5)"
+version = "mkechinov/ecommerce-behavior-data-from-multi-category-store@8"
+sha256 = "cb9a926bfe9317ed07044aa185f44771795e0d00489907bdd036ca434cacc4a8"  # pragma: allowlist secret
+size_bytes = 1732595746
+license = "Data files (c) Original Authors (Kaggle license field; academic use only, ADR-012)"
+downloaded_at = "2026-12-17T00:57:23Z"

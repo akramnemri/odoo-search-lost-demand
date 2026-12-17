@@ -173,12 +173,17 @@ def data_context(root: Path) -> DoctorContext:
     return DoctorContext(FakeSystem(), load_expected(REPO_ROOT / VERSIONS_FILE), root)
 
 
+def esci_results(root: Path) -> list:
+    """The ESCI rows only (this fixture has no REES46 pin; tools/tests/test_data_rees46.py covers REES46)."""
+    return [result for result in check_data(data_context(root)) if result.name.startswith("ESCI")]
+
+
 def test_doctor_warns_before_the_fetch_and_is_ok_after(repo: tuple[Path, dict[str, bytes]]) -> None:
     root, contents = repo
 
-    assert {result.status for result in check_data(data_context(root))} == {Status.WARN}
+    assert {result.status for result in esci_results(root)} == {Status.WARN}
     esci.run_fetch(root, yes=True, opener=opener_for(contents, []), write=quiet)
-    assert {result.status for result in check_data(data_context(root))} == {Status.OK}
+    assert {result.status for result in esci_results(root)} == {Status.OK}
 
 
 def test_doctor_fails_on_a_git_lfs_pointer_and_a_truncated_parquet(
@@ -193,7 +198,7 @@ def test_doctor_fails_on_a_git_lfs_pointer_and_a_truncated_parquet(
     truncated = contents[esci.PRODUCTS][:-1] + b"X"
     (raw / esci.PRODUCTS).write_bytes(truncated)
 
-    results = {result.name: result for result in check_data(data_context(root))}
+    results = {result.name: result for result in esci_results(root)}
 
     assert results["ESCI examples.parquet"].status is Status.FAIL
     assert "pointer" in results["ESCI examples.parquet"].found
@@ -206,4 +211,4 @@ def test_doctor_fails_when_the_file_is_not_recorded(repo: tuple[Path, dict[str, 
     esci.run_fetch(root, yes=True, opener=opener_for(contents, []), write=quiet)
     (root / "data" / "manifest.toml").unlink()
 
-    assert {result.found for result in check_data(data_context(root))} == {"not in data/manifest.toml"}
+    assert {result.found for result in esci_results(root)} == {"not in data/manifest.toml"}

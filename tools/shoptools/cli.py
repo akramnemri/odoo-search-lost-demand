@@ -29,7 +29,7 @@ from shoptools import (
     snapshot,
     stack,
 )
-from shoptools.data import esci, slice_builder
+from shoptools.data import esci, rees46, slice_builder
 from shoptools.doctor.expected import VERSIONS_FILE, find_repo_root, load_expected
 from shoptools.doctor.report import SECTIONS, run_doctor
 from shoptools.envfile import PROFILES, init_env
@@ -247,15 +247,19 @@ def _add_data_arguments(parser: argparse.ArgumentParser) -> None:
     fetch = actions.add_parser(
         "fetch", help="download a dataset into data/raw/ with checksums and provenance (asks first)"
     )
-    fetch.add_argument("dataset", choices=["esci"], help="esci (Task 2.1); rees46 comes in Task 7.1")
+    fetch.add_argument("dataset", choices=["esci", "rees46"], help="esci (Task 2.1) or rees46 (Task 7.1)")
     fetch.add_argument(
         "--dry-run", action="store_true", help="show files, sizes, disk and time; download nothing"
     )
     fetch.add_argument("--yes", action="store_true", help="do not ask before downloading")
+    fetch.add_argument(
+        "--months", help="rees46 only: comma-separated months, e.g. oct or oct,nov (default: the pin's, oct)"
+    )
     profile = actions.add_parser(
         "profile", help="write aggregate statistics of a fetched dataset to results/summary/"
     )
-    profile.add_argument("dataset", choices=["esci"])
+    profile.add_argument("dataset", choices=["esci", "rees46"])
+    profile.add_argument("--months", help="rees46 only: comma-separated months (default: the pin's, oct)")
     build = actions.add_parser(
         "build-slice",
         help="build the query sets, qrels and catalog in data/processed/ from ESCI (seeded, reproducible)",
@@ -269,10 +273,18 @@ def _run_data(namespace: argparse.Namespace) -> int:
     repo_root = _repo_root("data")
     if repo_root is None:
         return 1
-    if namespace.data_action == "fetch":
-        return esci.run_fetch(repo_root, dry_run=namespace.dry_run, yes=namespace.yes)
     if namespace.data_action == "build-slice":
         return slice_builder.run_build_slice(repo_root, dry_run=namespace.dry_run)
+    if namespace.dataset == "esci" and namespace.months:
+        print("shop data: --months is for rees46 only", file=sys.stderr)
+        return 2
+    if namespace.data_action == "fetch":
+        if namespace.dataset == "rees46":
+            months = rees46.parse_months(namespace.months)
+            return rees46.run_fetch(repo_root, months, dry_run=namespace.dry_run, yes=namespace.yes)
+        return esci.run_fetch(repo_root, dry_run=namespace.dry_run, yes=namespace.yes)
+    if namespace.dataset == "rees46":
+        return rees46.run_profile(repo_root, rees46.parse_months(namespace.months))
     return esci.run_profile(repo_root)
 
 

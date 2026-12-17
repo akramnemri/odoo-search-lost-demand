@@ -1,7 +1,8 @@
 # STATUS
 
-Updated: 2026-12-17 — **M6 released** (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-loop`);
-next: M7, Task 7.1 plan
+Updated: 2026-12-17 — **M7 started: Task 7.1 (REES46 acquisition) in review** (branch `feat/rees46-fetch`, PR to
+`develop`; waiting for the supervisor's manual test);
+M6 released (release PR #71, merge commit 2525012 on `main`, annotated tag `m6-loop`)
 
 ## Current position
 - Milestone: **M6 released 2026-12-17**: docs PR #70 squash commit e058dbc on `develop`; release PR #71
@@ -13,6 +14,31 @@ next: M7, Task 7.1 plan
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
+- Task 7.1 — REES46 acquisition (M7, FR12) [HUMAN part done by the supervisor: Kaggle account, token in
+  `~/.kaggle/access_token`]: **in review** 2026-12-17 (plan "go" 2026-12-17, defaults accepted: October only, kept
+  as the zip Kaggle serves, read as a stream). Branch `feat/rees46-fetch`; module unchanged (19.0.0.12.0); no
+  Python dependency added (pyarrow already in the `data` group); Kaggle CLI 2.2.5 through `uvx` (+ `six` 1.17.0,
+  undeclared by kaggle 2.2.5, second "go" 2026-12-17). `uv run shop data fetch rees46 [--months oct,nov]
+  [--dry-run] [--yes]` and `uv run shop data profile rees46` (`tools/shoptools/data/rees46.py`); pin
+  `[datasets.rees46]` in `docs/setup/versions.toml`; doctor `data` section: REES46 archive row. Why October only:
+  14.68 GB of CSV for 34.5 GB free (doctor minimum 20 GB). First download attempt failed at the CLI's start
+  (`six`), nothing written; log `local/logs/task-7.1-fetch-rees46-attempt1.log`. Kaggle reports the license as
+  `copyright-authors`. **Downloaded** 2026-12-17 (second attempt, 1,213 s, about 1.4 MB/s):
+  `data/raw/rees46/2019-Oct.csv.zip` 1,732,595,746 bytes, SHA-256 `cb9a926bfe93…` in `data/manifest.toml`, zip CRCs
+  verified, CSV inside 5,668,612,855 bytes; log `local/logs/task-7.1-fetch-rees46.log`. **Profile**
+  (`results/summary/rees46-profile.md`, 42 s): 42,448,764 events, 2019-10-01 00:00:00 to 2019-10-31 23:59:59 UTC;
+  view 40,779,399, cart 926,516, purchase 742,849, **no `remove_from_cart` in October** (`04` §1 foresaw it);
+  9,244,421 sessions, 166,794 products, 624 `category_id`, 126 `category_code`; empty `category_code` 31.8 %, empty
+  `brand` 14.4 %; **rows sorted by `event_time`** (0 steps back; 93.8 % of rows share the second of the row before);
+  **10 million events reached on 2019-10-08** (cumulative 10,199,948 after 8 days). The first profile run crashed
+  at its first session-hash compaction (after 64 blocks), nothing written; fixed with a test, log
+  `local/logs/task-7.1-profile-rees46-attempt1.log`. Checks 2026-12-17: `shop test tools` 1,004 passed (19 new in
+  `tools/tests/test_data_rees46.py`; `test_data_esci.py` and `test_doctor_report.py` adapted to the REES46 row);
+  doctor 59 OK, 1 WARN (free disk 32.7 GB < 50 GB), 0 FAIL; lint before the commit. PR #73's first CI run failed
+  (`tools` jobs: the doctor called a recorded archive absent from CI's clone FAIL); now WARN "not fetched", as ESCI. Not run: `shop test module`
+  (module unchanged). Free disk after: 32.7 GB. Read-only checks for the next tasks: the lost-demand job counts
+  `source = shop` only (`services/lost_demand.py:181`); `shop-events` holds about 567 bytes per event now (15,022
+  events, 8.5 MB), so 10 million REES46 events would take at most about 5.7 GB (to measure in 7.4).
 - Task 6.4b — Regression gate, M6 note, release, tag `m6-loop`: **done** 2026-12-17 (docs PR #70, e058dbc; release
   PR #71, 2525012; tag `m6-loop`) (M6; plan "go" 2026-12-16, defaults
   accepted: item 7 by `shop scenario full-loop --auto`, gate and docs in one PR, item 8 not run (M7)). Branch
@@ -1158,9 +1184,14 @@ next: M7, Task 7.1 plan
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- M7 — REES46 replay (FR12): post the plan of Task 7.1 (acquisition, [HUMAN]: Kaggle account, dataset terms, API
-  token; `uv run shop data fetch rees46` with a disk check and a size/time estimate before "go"). Free disk on C: is
-  26 GB (2026-12-17): check the dataset's size against it first. Good moment for a fresh session.
+- Supervisor: manual test of Task 7.1, then "merge". Suggested steps: (1) `uv run shop data fetch rees46 --dry-run`
+  (October "already fetched and recorded, skipped"; credential location only); (2) `uv run shop doctor --section
+  data` (REES46 row OK); (3) read `results/summary/rees46-profile.md`; (4) optional, about 1 minute:
+  `uv run shop data profile rees46` again and `git diff results/summary/rees46-profile.md` (only the profile time
+  may change); (5) check `git status` shows no data file and `data/manifest.toml` has the REES46 entry.
+- Then M7 Task 7.2 plan (streaming reader and mapping). Decisions to take with it: `session.id` as an HMAC with a
+  key (like the shop's) or a plain hash; checkpoints as row number + `event_time` (the zip cannot seek: a resume
+  re-reads from the start, about 40 s for October); October has no `remove_from_cart`.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
