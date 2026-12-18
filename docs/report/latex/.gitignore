@@ -1,0 +1,12 @@
+main.pdf
+*.aux
+*.log
+*.toc
+*.lof
+*.lot
+*.lol
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+images/stills/

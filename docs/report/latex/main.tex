@@ -1,0 +1,80 @@
+\documentclass[12pt,a4paper]{report}
+
+% ---------- Packages ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[a4paper,left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{setspace}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing,shapes.multipart}
+\usepackage{rotating}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\setstretch{1.15}
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\graphicspath{{images/}}
+
+% ---------- Helpers ----------
+
+\input{frontmatter/tikz-styles}
+
+% Small logo inside text or tables: \logo{odoo} uses images/logos/odoo.pdf
+\newcommand{\logo}[1]{\raisebox{-0.2\height}{\includegraphics[height=0.42cm]{logos/#1}}}
+
+% ---------- Code listings ----------
+\definecolor{codebg}{RGB}{247,247,250}
+\definecolor{codekw}{RGB}{31,94,166}
+\definecolor{codecomment}{RGB}{110,110,110}
+\definecolor{codestring}{RGB}{163,21,21}
+\lstset{
+  basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{black!25},
+  keywordstyle=\color{codekw}\bfseries, commentstyle=\color{codecomment}\itshape, stringstyle=\color{codestring},
+  breaklines=true, breakatwhitespace=false, columns=fullflexible, keepspaces=true, showstringspaces=false,
+  numbers=left, numberstyle=\tiny\color{gray}, xleftmargin=1.5em, framexleftmargin=1.5em,
+  captionpos=b, upquote=true, literate={→}{{$\rightarrow$}}1
+}
+\lstdefinelanguage{yaml}{keywords={true,false,null}, sensitive=false, comment=[l]{\#}, morestring=[b]", morestring=[b]'}
+\lstdefinelanguage{json}{morestring=[b]", stringstyle=\color{codestring}, literate={:}{{\textcolor{black}{:}}}1}
+\renewcommand{\lstlistingname}{Listing}
+\renewcommand{\lstlistlistingname}{List of Listings}
+
+\begin{document}
+
+% ---------- Front pages ----------
+\input{frontmatter/cover}
+\pagenumbering{roman}
+\input{frontmatter/abstract}
+\tableofcontents
+\listoffigures
+\listoftables
+\lstlistoflistings
+\cleardoublepage
+\pagenumbering{arabic}
+
+% ---------- Body ----------
+\input{chapters/introduction}
+\input{chapters/chapter1}
+\input{chapters/chapter2}
+\input{chapters/chapter3}
+\input{chapters/chapter4}
+\input{chapters/conclusion}
+
+% ---------- Bibliography ----------
+\input{chapters/bibliography}
+
+\end{document}

@@ -1,0 +1,833 @@
+\chapter{Implementation and results}
+
+\section{Introduction}
+This chapter presents what we built and the results we measured. We start with the search engine of the shop, then
+the events and the Kibana dashboards, then the virtual shoppers that create traffic, and the lost-demand detection, which is the part still in
+progress. Along the way, we show the main parts of the code. The chapter ends with a summary of the test results
+and of the difficulties we met and their solutions.
+
+\section{The search engine}
+This section presents the heart of the shop: a search that finds products despite typos and different words, ranks
+them by relevance and shows in-stock products first (FR1 to FR3). We present the product index and how it stays
+up to date, how the shop's search uses it without breaking when Elasticsearch fails, how we tuned it, and the
+results.
+
+\subsection{The product index}
+Every product of the shop is copied into an Elasticsearch index with the fields needed to search and rank it:
+name, description and bullet points, brand, categories, price, free stock (\texttt{free\_qty}, as the shop
+computes ``Out of stock''), an \texttt{in\_stock} flag, the published flag and the website.
+
+The index is defined as code in the repository. It is called \texttt{shop-products-v<N>} and the shop always uses
+it through an \textbf{alias}, \texttt{shop-products}. A full rebuild creates a new version, loads all the products,
+checks the counts, then moves the alias in one step. So a rebuild never interrupts the search. The administrator can
+start it from the settings page or with \texttt{uv run shop index rebuild}.
+
+\subsection{Keeping the index up to date (FR1)}
+When a product, its category or its stock changes, the module writes the product's ID in an outbox table
+(\texttt{lost\_demand.index.queue}) \textbf{in the same transaction as the change}. Right after, it asks Odoo to
+run the sync job. The job reads the current product data, sends all waiting products in one bulk request, and
+deletes the rows only when Elasticsearch has stored them. If Elasticsearch is down, the rows wait and nothing is
+lost.
+
+Listing~\ref{lst:sync} shows how the module catches the changes, by inheritance of two Odoo classes. A stock
+change in Odoo always goes through one method of \texttt{stock.quant}, so one small override is enough.
+
+\begin{lstlisting}[language=Python, caption={Catching product and stock changes (models/product\_template.py and models/stock\_quant.py)}, label={lst:sync}]
+class ProductTemplate(models.Model):
+    _inherit = "product.template"
+
+    def write(self, vals):
+        result = super().write(vals)
+        if INDEXED_TEMPLATE_FIELDS.intersection(vals):
+            self.env["lost_demand.index.queue"]._enqueue(self.ids)
+        return result
+
+
+class StockQuant(models.Model):
+    _inherit = "stock.quant"
+
+    @api.model
+    def _update_available_quantity(self, product_id, location_id, *args, **kwargs):
+        result = super()._update_available_quantity(product_id, location_id, *args, **kwargs)
+        # Only an ID added to a set: cheap enough for every line of a big delivery.
+        self.env["lost_demand.index.queue"]._enqueue(product_id.product_tmpl_id.ids)
+        return result
+\end{lstlisting}
+
+To measure this, a probe tool (\texttt{uv run shop probe products}) changes the price or the stock of products
+through Odoo's API, then measures the time until a search in the index returns the new value.
+
+Table~\ref{tab:fresh-products} gives the measured times.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|c|c|c|c|c|c|}
+\hline
+\rowcolor{lightblue}\textbf{Changes} & \textbf{Visible} & \textbf{p50} & \textbf{p95} & \textbf{max} & \textbf{Target}\\ \hline
+30 & 30 & 1.00 s & 1.33 s & 1.75 s & $<$ 60 s\\ \hline
+\end{tabular}
+\caption{Time from a product change to the index (results/summary/freshness-products.md)}
+\label{tab:fresh-products}
+\end{table}
+
+Every change was visible in less than 2 seconds, far below the 60-second target.
+
+\subsection{Searching the shop with Elasticsearch (FR2, FR3)}
+The module extends one method of Odoo's shop controller:
+\begin{center}\texttt{WebsiteSale.\_shop\_lookup\_products}\end{center}
+This method turns the search text into a list of products. Our version:
+\begin{enumerate}
+  \item builds the Elasticsearch query (relevance, typo tolerance, synonyms, stock rule);
+  \item asks Elasticsearch for the ranked product IDs (at most 1,000), with a hard limit of 0.5 seconds;
+  \item lets Odoo filter these IDs with its own rules (published, website, category, price, attributes) and keeps
+  Elasticsearch's order, unless the shopper chose another sort;
+  \item lets Odoo draw the page as usual: pagination, product grid, filters.
+\end{enumerate}
+
+Listing~\ref{lst:controller} shows the main part of this method.
+
+\begin{lstlisting}[language=Python, caption={The shop search with Elasticsearch and its fallback (controllers/main.py, shortened)}, label={lst:controller}]
+def _shop_lookup_products(self, options, post, search, website):
+    text = clean_query(search)
+    if not text:                       # category browsing: Odoo's own lookup
+        return self._lost_demand_native(...)
+    try:
+        service = es_service()
+        filters = SearchFilters(
+            website_id=website.id,
+            category_ids=self._lost_demand_categories(options))
+        hits = search_template_ids(
+            service, search_alias(), choice.engine, text, filters,
+            service.config.search_max_hits,
+            request.env["lost_demand.synonym"]._active_rules())
+    except (EsUnavailable, ConfigError, MalformedResponse):
+        # Elasticsearch is down, too slow or the breaker is open: Odoo answers.
+        return self._lost_demand_native(choice, search, ODOO_FALLBACK, ...)
+    products = self._lost_demand_products(hits.ids, options, post, website)
+    self._lost_demand_record(                 # the "search" event
+        choice, SearchOutcome(search, choice.engine, hits.ids, hits.took_ms))
+    return False, len(products), products
+\end{lstlisting}
+
+\paragraph{Fallback.} If Elasticsearch answers with an error or too late, the method simply calls Odoo's own
+search. After repeated failures, a circuit breaker skips Elasticsearch for 30 seconds. In our tests, with
+Elasticsearch stopped, the shop kept answering (HTTP 200) with Odoo's own results, and came back to Elasticsearch
+by itself after Elasticsearch restarted.
+
+Listing~\ref{lst:breaker} shows the core of the circuit breaker. Odoo answers several requests at the same time,
+so its state is protected by a lock.
+
+\begin{lstlisting}[language=Python, caption={The circuit breaker (services/breaker.py, shortened)}, label={lst:breaker}]
+class CircuitBreaker:
+    def __init__(self, failures=3, reset_seconds=30.0, clock=time.monotonic):
+        self._threshold, self._reset_seconds = failures, reset_seconds
+        self._lock = threading.Lock()
+        self._state, self._failures = BreakerState.CLOSED, 0
+
+    def allow_request(self) -> bool:
+        """True when the caller may call Elasticsearch now."""
+        with self._lock:
+            state = self._current()          # OPEN becomes HALF_OPEN after 30 s
+            if state is BreakerState.CLOSED:
+                return True
+            if state is BreakerState.HALF_OPEN and not self._trial_running:
+                self._trial_running = True   # exactly one trial call
+                return True
+            return False
+
+    def record_failure(self) -> bool:
+        with self._lock:
+            state = self._current()
+            self._failures += 1
+            if state is BreakerState.HALF_OPEN or self._failures >= self._threshold:
+                self._state, self._opened_at = BreakerState.OPEN, self._clock()
+                return state is not BreakerState.OPEN
+            return False
+\end{lstlisting}
+
+\paragraph{In-stock products first (FR3).} The shop shows every in-stock product before every out-of-stock one
+(rule ``tiered''). Out-of-stock products are still found, after the in-stock ones.
+
+Figure~\ref{fig:es-typo} shows a typo, ``theottle cable'', answered with throttle cables.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{stills/S3.8-shop-search-typo-theottle-cable.png}
+  \caption{The same typo, now found by the shop's search}
+  \label{fig:es-typo}
+\end{figure}
+
+\subsection{Synonyms}
+The administrator manages synonyms in Odoo (\textit{Website › Configuration › Search synonyms}), for example
+``television'' = ``tv''. The module sends them to Elasticsearch. Results are ranked in tiers: first the products
+that contain the words the shopper typed, then those found through a synonym, then the rest. An earlier version
+gave a simple bonus to synonym matches, but it put toy trains above sneakers; the tiers fixed this.
+
+Table~\ref{tab:synonyms} lists the 20 starting rules that the module installs
+(\texttt{data/lost\_demand\_synonym\_data.xml}). They are loaded only once, so a module upgrade never overwrites the
+administrator's edits. Two rules are one-way: ``torch'' also finds flashlights, but ``flashlight'' does not find
+blowtorches.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{7.2cm}|p{7.2cm}|}
+\hline
+\rowcolor{lightblue}\multicolumn{2}{|l|}{\textbf{Two-way rules (all the words are equal)}}\\ \hline
+tv, television & cell phone, cellphone, mobile phone\\ \hline
+sneakers, trainers & sofa, couch\\ \hline
+hoodie, hooded sweatshirt & pants, trousers\\ \hline
+sweater, pullover & diaper, nappy\\ \hline
+stroller, pram, pushchair & laptop, notebook computer\\ \hline
+eyeglasses, spectacles & refrigerator, fridge\\ \hline
+backpack, rucksack, knapsack & trash can, garbage can, waste bin\\ \hline
+earbuds, earphones & duvet, comforter\\ \hline
+nightstand, bedside table & bedspread, coverlet\\ \hline
+\rowcolor{lightblue}\multicolumn{2}{|l|}{\textbf{One-way rules (the left word also finds the right one)}}\\ \hline
+torch $\rightarrow$ flashlight & tap $\rightarrow$ faucet\\ \hline
+\end{tabular}
+\caption{The 20 starting synonym rules, editable in \textit{Website › Configuration › Search synonyms}}
+\label{tab:synonyms}
+\end{table}
+
+\subsection{Tuning the search}
+We compared several versions of the Elasticsearch query, one change at a time, \textbf{on the 300 development
+queries only}. The rule to accept a change was written \textbf{before} any measurement, with a budget of 15
+experiments. Only two changes passed:
+\begin{itemize}
+  \item a \textbf{tie-breaker}: the score of the best-matching field plus 30\,\% of the other fields' scores;
+  \item an exact match on the product's internal reference, as Odoo's own search does.
+\end{itemize}
+Other ideas were dropped because they lost quality, for example turning off typo tolerance (a large loss on the
+typo set). The kept version is called \texttt{TUNED\_V1}.
+
+Listing~\ref{lst:query} shows how the tuned query is built. The words are searched in several fields with typo
+tolerance; the \texttt{tie\_breaker} adds 30\,\% of the score of the other fields, and a query equal to a
+product's internal reference finds that product directly.
+
+\begin{lstlisting}[language=Python, caption={Building the tuned query (services/query\_builder.py, shortened)}, label={lst:query}]
+TUNED_V1 = TunedConfig(tie_breaker=0.3, ref_exact_boost=10.0)
+
+def _words(text, tuned):
+    multi_match = {"query": text, "fields": list(tuned.fields), "type": tuned.match_type}
+    if tuned.fuzziness is not None:
+        multi_match["fuzziness"] = tuned.fuzziness          # "AUTO": 1 or 2 typos
+        multi_match["prefix_length"] = tuned.prefix_length  # first letter exact
+    if tuned.tie_breaker is not None:
+        multi_match["tie_breaker"] = tuned.tie_breaker
+    return multi_match
+
+def _tuned_match(text, tuned):
+    match = {"multi_match": _words(text, tuned)}
+    reference = {"term": {"ref": {"value": text, "case_insensitive": True,
+                                  "boost": tuned.ref_exact_boost}}}
+    return {"bool": {"should": [match, reference], "minimum_should_match": 1}}
+\end{lstlisting}
+
+\subsection{Results: search quality}
+Search quality is measured with \textbf{NDCG@10} (from 0 to 1) on the 300 development queries, through the real
+shop page. Four engines are compared:
+\begin{itemize}
+  \item \texttt{odoo}: Odoo's own search;
+  \item \texttt{es\_plain}: Elasticsearch with no tuning;
+  \item \texttt{es\_tuned}: our tuned search (\texttt{TUNED\_V1}, with synonyms);
+  \item \texttt{es\_tuned\_stock}: the tuned search with in-stock products first (the shop's default).
+\end{itemize}
+
+Table~\ref{tab:ndcg} gives the scores with their confidence intervals.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|l|c|c|}
+\hline
+\rowcolor{lightblue}\textbf{Engine} & \textbf{NDCG@10 [95\,\% interval]} & \textbf{Queries with no result}\\ \hline
+\texttt{odoo} & 0.3247 [0.2887, 0.3608] & 73\\ \hline
+\texttt{es\_plain} & 0.5003 [0.4656, 0.5329] & 4\\ \hline
+\texttt{es\_tuned} & \textbf{0.5320} [0.4975, 0.5661] & 2\\ \hline
+\texttt{es\_tuned\_stock} & 0.4669 [0.4349, 0.4988] & 2\\ \hline
+\end{tabular}
+\caption{NDCG@10 on the 300 development queries (results/summary/ndcg-dev-both.md)}
+\label{tab:ndcg}
+\end{table}
+
+Figure~\ref{fig:ndcg} compares the four engines.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=8cm]
+  \draw[black!50] (0,0) -- (8.6,0);
+  \foreach \v in {0,0.2,0.4,0.6} {
+    \draw[black!15] (0,\v) -- (8.6,\v);
+    \node[left, font=\scriptsize] at (0,\v) {\v};
+  }
+  \foreach \x/\v/\n/\c in {1/0.3247/odoo/black!35, 3/0.5003/es\_plain/mainblue!45, 5/0.5320/es\_tuned/mainblue, 7/0.4669/es\_tuned\_stock/mainblue!70} {
+    \fill[\c] (\x-0.6,0) rectangle (\x+0.6,\v);
+    \node[above, font=\scriptsize] at (\x,\v) {\v};
+    \node[below, font=\scriptsize] at (\x,0) {\texttt{\n}};
+  }
+  \node[rotate=90, font=\scriptsize] at (-0.9,0.3) {NDCG@10};
+\end{tikzpicture}
+\caption{NDCG@10 of the four engines (development queries)}
+\label{fig:ndcg}
+\end{figure}
+
+Figure~\ref{fig:walls} shows the difference on twelve of the development queries, searched in the shop with each
+engine.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.49\linewidth]{stills/twelve-dev-queries-odoo.png}\hfill
+  \includegraphics[width=0.49\linewidth]{stills/twelve-dev-queries-elasticsearch.png}
+  \caption{Twelve development queries: Odoo's own search (left) and Elasticsearch (right)}
+  \label{fig:walls}
+\end{figure}
+
+What these results show:
+\begin{itemize}
+  \item Both Elasticsearch engines are much better than Odoo's own search: \texttt{es\_tuned} is ahead by
+  +0.21 NDCG@10, a difference that is statistically significant (corrected p-value 0.0003).
+  \item The tuning helps: \texttt{es\_tuned} is ahead of \texttt{es\_plain} by +0.03 (corrected p-value 0.018).
+  \item Queries with no result fall from 73 to 2.
+  \item Showing in-stock products first costs about 0.07 NDCG@10. This is expected: the human labels ignore stock,
+  so a sold-out exact match counts as a loss. It is a product choice that we measure and report.
+\end{itemize}
+These are development results, used for tuning. The final numbers will come from the 700 test queries, run only
+once at the evaluation (milestone M8).
+
+\subsection{Problems met}
+\begin{itemize}
+  \item \textbf{The stock rule removed sold-out exact matches} from the results entirely. A manual test found it;
+  the rule was changed so that they come after the in-stock products.
+  \item \textbf{The first synonym bonus} put unrelated products first; it was replaced by tiers.
+  \item \textbf{Scheduled jobs of the test database} wrote to the real synonym set; the tests were isolated.
+  \item \textbf{The first search after an Elasticsearch restart} can fall back to Odoo's search for a while (cold
+  start). This is a known limit: the shop still answers.
+\end{itemize}
+
+\section{Events and dashboards}
+To find lost demand, the system must first know what shoppers do. This section explains how every search, click,
+add-to-cart and purchase becomes an event in Elasticsearch (FR6), how we chose the way Odoo sends these events, and
+the Kibana dashboards that show them live (FR7).
+
+\subsection{The events}
+The module records six types of events: \texttt{search}, \texttt{click}, \texttt{product\_view},
+\texttt{add\_to\_cart}, \texttt{remove\_from\_cart} and \texttt{purchase} (one event per order line, when the order
+is confirmed). They are stored in one Elasticsearch data stream, \texttt{shop-events}. Table~\ref{tab:event-fields}
+shows the main fields.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabularx}{\linewidth}{|p{4cm}|X|}
+\hline
+\rowcolor{lightblue}\textbf{Field} & \textbf{Meaning}\\ \hline
+\texttt{@timestamp} & when it happened\\ \hline
+\texttt{event.id} & a unique ID, also used as the document ID, so a retry is never stored twice\\ \hline
+\texttt{event.type} & search, click, product\_view, add\_to\_cart, remove\_from\_cart, purchase\\ \hline
+\texttt{session.id} & an anonymous hash of the shopper's session\\ \hline
+\texttt{traffic} & \texttt{human}, \texttt{virtual}, \texttt{eval} or \texttt{probe}, so test traffic can be hidden\\ \hline
+\texttt{search.id}, \texttt{search.query} & links a click or an add-to-cart to the search that led to it; the
+query is masked and cut at 200 characters\\ \hline
+\texttt{search.result\_count}, \texttt{engine} & the number of results and the engine that answered
+(Elasticsearch or the fallback)\\ \hline
+\texttt{product.*} & the product, its category, price and stock\\ \hline
+\end{tabularx}
+\caption{Main fields of an event}
+\label{tab:event-fields}
+\end{table}
+
+The stream \textbf{checks every event}: its mapping is strict, and an ingest pipeline refuses an event with a
+missing field or an unknown value. A click is linked to its search because the result links carry the search ID
+and the position of the product.
+
+\subsection{How Odoo sends the events}\label{sec:pipeline-ref}
+Sending an event must never slow down or break the shopper's page, and must never lose an event. Before building
+it, we compared five designs on a copy of the shop, with limits written \textbf{before} measuring: the time added to
+the page, the delay until the event is searchable, and what happens when Elasticsearch refuses, hangs or
+disappears, or when Odoo is killed with events waiting.
+
+Table~\ref{tab:pipeline} compares the designs we measured.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabularx}{\linewidth}{|p{1.2cm}|X|>{\raggedright\arraybackslash}p{2.3cm}|>{\raggedright\arraybackslash}p{2.6cm}|}
+\hline
+\rowcolor{lightblue}\textbf{Option} & \textbf{In the shopper's request} & \textbf{Time added (median)} & \textbf{Events kept when Odoo is killed}\\ \hline
+A1 & writes an outbox row and wakes the job & about 15--17 ms & 40 of 40\\ \hline
+A2 & writes an outbox row; wakes the job after the commit & about 16--19 ms & 40 of 40\\ \hline
+B & nothing; writes the row after the commit & about 16 ms & 40 of 40\\ \hline
+C & nothing; the event goes to a memory buffer & about 0 ms & \textbf{0 of 40}\\ \hline
+\textbf{D} & writes an outbox row; a background thread wakes the job & \textbf{about 3--3.5 ms} & 40 of 40\\ \hline
+\end{tabularx}
+\caption{The event pipeline designs compared (search page, observations)}
+\label{tab:pipeline}
+\end{table}
+
+We chose \textbf{option D} (Figure~\ref{fig:pipeline}). The event is a row written in the shopper's own
+transaction: it exists if and only if the request succeeds. After the commit, a background thread wakes the flush
+job, which sends the rows in bulk to Elasticsearch and deletes them. If nothing wakes the job, its run every minute
+sends the rows anyway. To be honest: no design met every limit fixed before measuring. With 4 Odoo workers, the
+upper end of the 95\,\% interval of D's added time was 10.19 ms, just above the 10 ms limit. This is recorded in a
+decision record.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[node distance=0.9cm]
+  \node[box, text width=2.8cm] (req) {Shopper's request\\ (search, click, cart)};
+  \node[box, text width=2.8cm, right=of req] (out) {Outbox row\\ in the same transaction};
+  \node[box, text width=2.8cm, right=of out] (job) {Flush job\\ woken after commit\\ (and every minute)};
+  \node[box, text width=2.6cm, below=1.0cm of job] (es) {\texttt{shop-events}\\ (checks each event)};
+  \node[box, text width=2.6cm, left=of es] (kib) {Kibana\\ dashboards};
+  \draw[arrow] (req) -- (out);
+  \draw[arrow] (out) -- (job);
+  \draw[arrow] (job) -- node[right, font=\scriptsize] {bulk} (es);
+  \draw[arrow] (es) -- (kib);
+\end{tikzpicture}}
+\caption{The chosen event pipeline (option D)}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Privacy}
+The events are designed to carry no personal data. There is no IP address, no browser name, no name, no e-mail and
+no Odoo user ID. The session is an HMAC-SHA256 hash of Odoo's session ID. E-mail addresses and phone numbers typed
+in a search are replaced by \texttt{<email>} and \texttt{<phone>} before the query is stored.
+
+\subsection{The dashboards (FR7)}
+The dashboards are stored as code in the repository and imported with \texttt{uv run shop kibana import}. They
+refresh every 5 seconds and hide test traffic by default.
+
+Table~\ref{tab:dashboards} lists the dashboards.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabularx}{\linewidth}{|p{3.6cm}|X|}
+\hline
+\rowcolor{lightblue}\textbf{Dashboard} & \textbf{What it shows}\\ \hline
+0 · Overview & headline tiles (searches, share of searches with no result, fallback rate, conversion), gauges,
+the ordered funnel and the key panels of the other dashboards\\ \hline
+1 · Live activity & events per minute by type, active sessions, the latest searches\\ \hline
+2 · Purchase funnel & sessions going from search to click, add-to-cart and purchase\\ \hline
+3 · Top searches & the most frequent queries\\ \hline
+4 · Zero-result searches & the queries with no result and their share over time\\ \hline
+5 · Demand by category & events by category, demand on out-of-stock products\\ \hline
+6 · Search performance & search time, engine used, fallback rate\\ \hline
+7 · Volume & stored events by source, replay rate (Section~\ref{sec:volume})\\ \hline
+\end{tabularx}
+\caption{The Kibana dashboards}
+\label{tab:dashboards}
+\end{table}
+
+The funnel exists in two versions: a simple one that counts the sessions at each step, and an ordered one that
+counts a step only if the step before it happened first in the same session. A large ``wall screen'' (Kibana
+Canvas) also shows the last 24 hours of the shop. Figures~\ref{fig:dash-overview}, \ref{fig:dash-zero} and
+\ref{fig:dash-demand} show three of the dashboards with traffic from virtual shoppers.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{stills/S4.7-dashboard-1-live-activity.png}
+  \caption{Dashboard ``1 · Live activity'' during a run of virtual shoppers}
+  \label{fig:dash-overview}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{stills/S4.15-dashboard-4-zero-result-share.png}
+  \caption{Dashboard ``4 · Zero-result searches'': share of searches with no result over time}
+  \label{fig:dash-zero}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{stills/S4.11-dashboard-5-demand-by-category.png}
+  \caption{Dashboard ``5 · Demand by category''}
+  \label{fig:dash-demand}
+\end{figure}
+
+\subsection{Results: event freshness}
+A probe tool sends real searches to the shop and measures the time until each event can be found in the stream.
+
+Table~\ref{tab:fresh-events} gives the measured times.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|c|c|c|c|c|c|}
+\hline
+\rowcolor{lightblue}\textbf{Events} & \textbf{Found} & \textbf{p50} & \textbf{p95} & \textbf{max} & \textbf{Target}\\ \hline
+200 & 200 & 0.97 s & 1.14 s & 2.06 s & $<$ 10 s\\ \hline
+\end{tabular}
+\caption{Time from a search to its event in Elasticsearch (results/summary/freshness-events.md)}
+\label{tab:fresh-events}
+\end{table}
+
+All 200 events arrived within 10 seconds, and none was lost. With the dashboards' 5-second refresh, an event is
+visible in Kibana in about 6 seconds (p95).
+
+\subsection{Problems met}
+\begin{itemize}
+  \item \textbf{The Docker clock steps back} by 0.5 to 1.4 seconds about every 30 seconds. Because of this, about
+  2\,\% of the events waited about a minute for the next regular run of the job. A 5-second margin on the wake-up
+  times fixed it: before the fix the slowest event took 58 s, after it 2.06 s.
+  \item Elasticsearch answered ``server error'' to a refused event, so a sender would have retried it forever. The
+  checks now answer ``bad request'', and a bad event is not retried.
+  \item Re-ordering a past order used Odoo's own cart code and skipped our events; it is now covered too.
+\end{itemize}
+
+\section{Virtual shoppers}
+Our shop has no real customers, but the whole loop (search, events, detection) needs traffic. This section presents
+the virtual shoppers (FR11): programs that visit the shop like real customers, using real queries from Amazon
+ESCI. They are also used to test the speed of the shop under load.
+
+\subsection{The shopper model}
+Each virtual shopper follows a model, written in a configuration file and run with \textbf{Locust}:
+\begin{itemize}
+  \item it picks a real ESCI query, the popular ones more often (a Zipf law);
+  \item it sometimes makes a typo (15\,\% of the queries), like real shoppers;
+  \item it clicks on results according to their \textbf{human relevance labels}: an Exact product is clicked more
+  often than a Substitute, a Complement or an Irrelevant one, and a product higher on the page more often;
+  \item after a search with no result, it may try again with another query;
+  \item it adds products to the cart and pays as a guest, with Odoo's demo payment provider;
+  \item it waits between actions, like a person reading the page.
+\end{itemize}
+
+Every choice comes from the model file and a fixed seed, so a run can be repeated. The rates of the model are
+assumptions, not measured behavior, and we say so.
+
+The virtual shoppers send \textbf{the same HTTP requests as a browser}: the cart, the address form, the payment and
+the confirmation. No special test route was added, so their orders, stock moves and purchase events are exactly
+those of a real customer. Every request is marked \texttt{traffic: virtual} with the run's ID, so the dashboards
+can show or hide this traffic. The guests are synthetic (``Virtual shopper N'', with \texttt{@example.com}
+addresses).
+
+\subsection{Run profiles}
+A run is started with \texttt{uv run shop shoppers run --profile <name>}, which writes a result folder with a
+summary file.
+\begin{itemize}
+  \item \texttt{smoke}: 5 shoppers for 2 minutes, a quick check;
+  \item \texttt{load}: 50 shoppers for 10 minutes, a load test.
+\end{itemize}
+
+Figure~\ref{fig:locust} shows the Locust report of the load run.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{stills/locust-report-load.png}
+  \caption{Locust report of the 50-shopper load run of 17 December 2026 (run folder
+  \texttt{results/shoppers-load-20261217T223513Z}). The HTML report counts 4,021 requests because it also counts
+  the requests that ended after the stop; the recorded statistics, used in Table~\ref{tab:tests-summary}, count 4,016.}
+  \label{fig:locust}
+\end{figure}
+
+\subsection{Results}
+Table~\ref{tab:shoppers} gives the readings of the main runs. They are informal readings on the development
+laptop, one run each; the official speed measurement comes at the evaluation (milestone M8).
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabularx}{\linewidth}{|p{2.0cm}|X|r|r|p{2.6cm}|}
+\hline
+\rowcolor{lightblue}\textbf{Profile} & \textbf{Odoo setup} & \textbf{Requests} & \textbf{Failures} & \textbf{Search page p50 / p95}\\ \hline
+smoke & 1 process (development) & 128 & 0 & 0.32 s / 0.40 s\\ \hline
+load & 1 process & 3,824 & 1 & 2.0 s / 25 s\\ \hline
+load & 4 workers & 3,146 & 10 & 0.70 s / 9.6 s\\ \hline
+load & 4 workers, e-mails in background & 6,011 & 0 & 0.32 s / 2.0 s\\ \hline
+\end{tabularx}
+\caption{Readings of the virtual shopper runs (results/shoppers-*/run.json)}
+\label{tab:shoppers}
+\end{table}
+
+After the fix described below, the load run made 187 paid orders, all confirmed, with all their e-mails sent.
+
+\subsection{Problem met: the shop froze under load}
+With 4 Odoo workers, the shop sometimes froze for several minutes, and every worker was killed by Odoo's
+120-second limit. We built a diagnosis tool (\texttt{uv run shop shoppers watch-db}) that samples what the
+database sessions are waiting on every 2 seconds and takes stack dumps of the Odoo workers.
+\begin{itemize}
+  \item The database showed \textbf{no lock waits}, so our first suspect (two jobs locking each other) was wrong.
+  \item The stack dumps showed every worker building the \textbf{order confirmation PDF}. The PDF tool
+  (wkhtmltopdf) was waiting for a style sheet from the same Odoo, which had no free worker left: a deadlock.
+\end{itemize}
+The fix uses an Odoo option that sends the order e-mails in the background
+(\texttt{sale.async\_emails}), with the
+e-mail job running every minute. After the fix, the load run had 0 failures and the search page p95 fell from
+9.6 s to 2.0 s.
+
+\section{Lost-demand detection}
+This section presents how the system finds lost demand in the events (FR8) and turns it into restock proposals
+for the buyer (FR9) and a ``customers asked for'' list (FR10). We present the three signals, how they are built in
+Odoo, the whole loop timed once, and what remains.
+
+\subsection{The three signals}
+The detection reads the shop's events of the last 7 days (human and virtual traffic only) and looks for three
+kinds of lost demand. All the thresholds are settings that the administrator can change.
+
+Table~\ref{tab:signals} gives the three signals and their default thresholds.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabularx}{\linewidth}{|p{3.2cm}|X|}
+\hline
+\rowcolor{lightblue}\textbf{Signal} & \textbf{Rule (default values)}\\ \hline
+Zero-result search & the same query found nothing at least 3 times, from at least 2 different sessions\\ \hline
+Unsatisfied search & the query found products, but nobody clicked or added a product to the cart within 120
+seconds: at least 5 such searches, at least 60\,\% of the searches for this query, from at least 2 sessions\\ \hline
+Out-of-stock demand & a product with a demand score of at least 10 (1 per view, 2 per click, 5 per add-to-cart),
+from at least 2 sessions, and no stock now\\ \hline
+\end{tabularx}
+\caption{The signals of lost demand}
+\label{tab:signals}
+\end{table}
+
+For each signal, the system also computes a \textbf{trend}: the count in the last 7 days against the 7 days before
+(up, down or flat).
+
+\subsection{How the detection is built}
+\begin{itemize}
+  \item \textbf{Add-to-cart events carry their search.} To know whether a search was answered, an add-to-cart must
+  be linked to the search that led to it. When a shopper clicks a search result, the module remembers the search ID
+  in the shopper's session; the next add-to-cart of that product carries it.
+  \item \textbf{The detection service} (\texttt{services/lost\_demand.py}) computes the three signals with
+  Elasticsearch aggregations, page by page, and judges the unsatisfied searches in Python. Only the first page of a
+  search counts as the search; a click on a later page still answers it.
+  \item \textbf{Settings}: the eight thresholds are in \textit{Website › Settings › Lost-demand detection}, and a
+  wrong value (for example a window of 0 days) is refused with the name of the field.
+  \item \textbf{Runs and signals in Odoo.} An Odoo scheduled action runs the detection every hour and stores each
+  run and its signals as Odoo records. The shop manager can also press ``Run now''; a lock makes sure that only one
+  run works at a time. A signal stays \emph{active} while the detection still finds it, and becomes
+  \emph{resolved} after a full window without it. Buyers read the signals (\textit{Purchase › Lost demand}); shop
+  managers read the signals and the runs; nobody writes them by hand.
+  \item \textbf{Restock proposals (FR9).} For out-of-stock demand, the job creates a proposal with the product, its
+  vendor and a suggested quantity. The quantity is a simple rule, not a forecast: the add-to-carts of the window,
+  spread over 14 days, and at least the vendor's minimum quantity. When the buyer approves, the module creates or
+  extends a \emph{draft} request for quotation (RFQ) for that vendor; it is never confirmed automatically. A
+  dismissal needs a reason and holds for one window (Figure~\ref{fig:restock}).
+  \item \textbf{``Customers asked for'' (FR10, basic version).} Searches that found nothing useful, and
+  out-of-stock products with no vendor, become entries that the buyer marks \emph{handled} (with the action taken:
+  synonym added, product published, restocked\dots) or \emph{ignored} (Figure~\ref{fig:asked-for}). The full list
+  with candidate products and actions is planned (M9).
+\end{itemize}
+
+In a manual test, the made-up word ``zqvortle'' was searched 3 times from 2 sessions. The detection returned a
+zero-result signal for it, with a count of 3, 2 sessions and a trend ``up'', as expected.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{stills/S6.5-odoo-restock-proposals-by-vendor.png}
+  \caption{Restock proposals in Odoo, grouped by vendor (synthetic vendors and stock)}
+  \label{fig:restock}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{stills/S6.7-odoo-customers-asked-for.png}
+  \caption{The ``customers asked for'' list, as a buyer}
+  \label{fig:asked-for}
+\end{figure}
+
+\subsection{The full loop, timed}
+Figure~\ref{fig:loop-activity} shows the whole loop as an activity diagram: from the shoppers' searches to the
+product back in stock in the search results. We timed it once with a committed scenario
+(\texttt{uv run shop scenario full-loop}): virtual shoppers search for one product and click it, the product sells
+out, the job runs, and a person plays the buyer in Odoo. Table~\ref{tab:full-loop} gives the times
+(\texttt{results/summary/scenario-full-loop.md}, run of 16 December 2026; the product, vendor and stock are
+synthetic).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  act/.style={rectangle, rounded corners=7pt, draw=mainblue, fill=lightblue, align=center, font=\small,
+              minimum width=7.6cm, minimum height=0.8cm},
+  dec/.style={diamond, draw=mainblue, fill=white, aspect=2.2, font=\small, inner sep=1pt},
+  lane/.style={font=\scriptsize\itshape, text=black!60, anchor=east},
+  flow/.style={-{Stealth[length=2.2mm]}, draw=black!70}]
+  \node[circle, fill=black, minimum size=0.35cm] (start) at (0,0.9) {};
+  \node[act] (a1) at (0,0)     {Shoppers search for the product and click it};
+  \node[act] (a2) at (0,-1.1)  {Searches and clicks become events (FR6)};
+  \node[act] (a3) at (0,-2.2)  {The product sells out; the index is updated (FR1)};
+  \node[act] (a4) at (0,-3.3)  {The job detects out-of-stock demand (FR8)};
+  \node[act] (a5) at (0,-4.4)  {A restock proposal is created (FR9)};
+  \node[dec] (d1) at (0,-5.6)  {Buyer decides};
+  \node[act, minimum width=3.4cm, text width=3.2cm] (dis) at (6.2,-5.6) {Dismissed with a reason};
+  \node[act] (a6) at (0,-6.8)  {A draft RFQ is created for the vendor};
+  \node[act] (a7) at (0,-7.9)  {The buyer confirms the RFQ (purchase order)};
+  \node[act] (a8) at (0,-9.0)  {The goods are received; stock $>$ 0};
+  \node[act] (a9) at (0,-10.1) {The search shows the product in stock again};
+  \node[circle, draw=black, minimum size=0.45cm] (end) at (0,-11.0) {};
+  \node[circle, fill=black, minimum size=0.28cm] at (0,-11.0) {};
+  \draw[flow] (start) -- (a1);
+  \foreach \x/\y in {a1/a2, a2/a3, a3/a4, a4/a5, a5/d1, a6/a7, a7/a8, a8/a9, a9/end} \draw[flow] (\x) -- (\y);
+  \draw[flow] (d1) -- node[right=2pt, pos=0.4, font=\scriptsize] {approve} (a6);
+  \draw[flow] (d1) -- node[above, font=\scriptsize] {dismiss} (dis);
+  \node[lane] at (-4.5,0)     {Shop};
+  \node[lane] at (-4.5,-1.1)  {Odoo $\rightarrow$ Elasticsearch};
+  \node[lane] at (-4.5,-2.2)  {Odoo};
+  \node[lane] at (-4.5,-3.3)  {Scheduler};
+  \node[lane] at (-4.5,-4.4)  {Scheduler};
+  \node[lane] at (-4.5,-5.6)  {Buyer};
+  \node[lane] at (-4.5,-6.8)  {Odoo};
+  \node[lane] at (-4.5,-7.9)  {Buyer};
+  \node[lane] at (-4.5,-9.0)  {Buyer, Odoo};
+  \node[lane] at (-4.5,-10.1) {Shop};
+\end{tikzpicture}
+\caption{Activity diagram of the lost-demand loop (who acts is written on the left)}
+\label{fig:loop-activity}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|p{8.2cm}|r|}
+\hline
+\rowcolor{lightblue}\textbf{Stage} & \textbf{Time}\\ \hline
+1. Virtual shoppers search and click (6 shoppers) & 6.43 s\\ \hline
+2. Clicks searchable in the event stream & 1.72 s\\ \hline
+3. Product sold out, index updated & 2.40 s\\ \hline
+4. Lost-demand job (run through \texttt{odoo shell}) & 6.99 s\\ \hline
+5. Proposal approved, draft RFQ (person) & 139.12 s\\ \hline
+6. RFQ confirmed (person) & 112.36 s\\ \hline
+7. Receipt validated (person) & 102.17 s\\ \hline
+8. Stock $>$ 0 in Odoo and in the index & 0.09 s\\ \hline
+9. Search shows the product in stock (position 1) & 0.63 s\\ \hline
+\textbf{Total} (of which the person's steps 353.65 s, the system 18.26 s) & \textbf{371.91 s}\\ \hline
+\end{tabular}
+\caption{The full loop, stage by stage (\texttt{results/summary/scenario-full-loop.md})}
+\label{tab:full-loop}
+\end{table}
+
+The system's own part of the loop takes about 18 seconds; the rest is the time a person needs to click through
+Odoo. This is one run, on one laptop, with a crafted scenario: it shows that the loop works end to end, not how
+often the detection is right.
+
+\paragraph{A negative result: a sold-out product cannot be found.} While preparing this scenario we found a
+conflict between two requirements. Under the FR3 rule, an out-of-stock product goes behind every in-stock one: in the
+scenario, once the product sold out it was no longer in the first 3 pages of its own search. Shoppers therefore stop
+clicking it, and the ``out-of-stock demand'' signal (FR8) can only see demand that came \emph{before} the
+stock-out. The detection still works for products that sell out while people want them, but not for products that
+have been out of stock for a long time. A fix (for example showing sold-out exact matches with a ``notify me''
+button) is left for future work.
+
+\subsection{What remains}
+\begin{enumerate}
+  \item \textbf{The evaluation of the detection} with the hidden products of Chapter~3: virtual shoppers search for
+  the 1,081 hidden test products, and the target is that the system flags at least 80\,\% of them. This campaign
+  (M8) has not been run yet, so we give no detection recall in this report.
+  \item \textbf{The full ``customers asked for'' list} (FR10): candidate products, trend and the actions from the
+  list (M9).
+\end{enumerate}
+
+\section{Event replay and volume (FR12)}\label{sec:volume}
+To test the event side at a larger scale than one shop can make, a replay tool streams the real REES46 events
+(October 2019, an electronics shop) into the same event stream, at an adjustable speed. Each event is mapped to
+our event format, its time is shifted to today, and the replay can stop and resume without sending an event twice.
+Replayed events are tagged \texttt{source: rees46}, so they are always told apart from the shop's own events.
+
+We replayed the first 8 days of October 2019 at 200 times real speed. Table~\ref{tab:volume} gives the readings
+(\texttt{results/summary/rees46-volume.md}). They are informal: one laptop, a rate set by the replay schedule, not
+the most Elasticsearch can take.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|p{7.5cm}|p{4.5cm}|}
+\hline
+\rowcolor{lightblue}\textbf{Reading} & \textbf{Value}\\ \hline
+Events stored by the run & 10,199,947\\ \hline
+Mean rate / peak rate & 1,904 / 2,355 events per second\\ \hline
+Store growth of the node & 3.32 GB (about 326 bytes per event)\\ \hline
+Highest heap used & 73\,\% (1.57 GB)\\ \hline
+Target: at least 10 million events stored & met\\ \hline
+\end{tabular}
+\caption{REES46 volume run (\texttt{results/summary/rees46-volume.md})}
+\label{tab:volume}
+\end{table}
+
+Figure~\ref{fig:dash-volume} shows the volume dashboard after the run.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{stills/S7.3-dashboard-7-volume-30-days.png}
+  \caption{Dashboard ``7 · Volume'' over 30 days, after the volume run}
+  \label{fig:dash-volume}
+\end{figure}
+
+\paragraph{Dashboard speed with 10 million events.} We then opened each dashboard 5 times over the last 30 days
+(\texttt{results/summary/dashboard-load-30d.md}, informal, Kibana's start-up included). The median load time goes
+from 2.33 s (``3 · Top searches'') to 7.25 s (``6 · Search performance''). Three dashboards miss the 5-second
+display target on this laptop, among them the two the protocol names: ``5 · Demand by category'' (5.81 s) and
+``7 · Volume'' (6.71 s). This is a negative result: with 16 GB of RAM shared by Odoo, Elasticsearch and Kibana, the
+heavier dashboards are slow on a cold start.
+
+\section{Summary of the test results}
+Table~\ref{tab:tests-summary} gathers the main results measured in this chapter, and the automatic tests that run
+on every change of the code (counts of 16 December 2026). The search-quality numbers are on the 300
+\emph{development} queries: the hidden test queries have not been run yet, so they are not final results. The
+speed readings are informal, on one laptop.
+
+\begin{longtable}{|p{4.6cm}|p{5.6cm}|p{3.8cm}|}
+\hline
+\rowcolor{lightblue}\textbf{Test} & \textbf{Result} & \textbf{Target}\\ \hline
+\endfirsthead
+\hline
+\rowcolor{lightblue}\textbf{Test} & \textbf{Result} & \textbf{Target}\\ \hline
+\endhead
+Search quality, NDCG@10 (300 dev queries) & 0.53 with Elasticsearch, 0.32 with Odoo's search (+0.21, significant) & Better than Odoo's search\\ \hline
+Queries with no result & 2 of 300, against 73 of 300 for Odoo's search & As few as possible\\ \hline
+Product change visible in search & 30 of 30, p95 1.33 s, max 1.75 s & $<$ 60 s\\ \hline
+Event visible in Elasticsearch & 200 of 200, p95 1.14 s, max 2.06 s & $<$ 10 s\\ \hline
+Elasticsearch stopped & The shop still answers with Odoo's results & No error for shoppers\\ \hline
+Load run with virtual shoppers (M5) & 6,011 requests, 0 failures, search p95 2.0 s, 187 paid orders & 0 failures\\ \hline
+Load run, 50 shoppers, with 10.2 M events stored (informal) & 4,016 requests, 0 \% errors; search page p95 9.1 s & 0 failures; p95 $<$ 1 s \textbf{(missed)}\\ \hline
+Full lost-demand loop (one run) & 371.91 s, of which the system 18.26 s & Works end to end\\ \hline
+REES46 replay volume & 10,199,947 events, 1,904 events/s, 326 B per event & $\ge$ 10 M events\\ \hline
+Dashboard load, 30 days (informal) & median 2.33--7.25 s; 3 of 8 above 5 s & $<$ 5 s \textbf{(partly missed)}\\ \hline
+Unit tests of the tools & 928 passed & All pass\\ \hline
+Tests of the event pipeline & 68 passed & All pass\\ \hline
+Tests of the Odoo module & 126 passed (143 with a real Elasticsearch) & All pass\\ \hline
+\caption{Summary of the test results}
+\label{tab:tests-summary}
+\end{longtable}
+
+\section{Difficulties and solutions}
+Table~\ref{tab:difficulties} sums up the main difficulties we met during the project and how we solved them.
+
+\begin{longtable}{|p{5.8cm}|p{8.4cm}|}
+\hline
+\rowcolor{lightblue}\textbf{Difficulty} & \textbf{Solution}\\ \hline
+\endfirsthead
+\hline
+\rowcolor{lightblue}\textbf{Difficulty} & \textbf{Solution}\\ \hline
+\endhead
+Odoo's own search shows nothing for 24\,\% of real queries. & Replace it by Elasticsearch through one method of the shop, with typo tolerance and synonyms.\\ \hline
+The shop must not break when Elasticsearch is down. & Hard time limit, fallback to Odoo's search, and a circuit breaker that skips Elasticsearch for 30 s.\\ \hline
+Product changes could be lost between Odoo and Elasticsearch. & Outbox table written in the same transaction as the change, and a job that deletes rows only once stored.\\ \hline
+The stock rule hid sold-out exact matches. & Change the rule: the best results are kept, then in-stock products come first.\\ \hline
+The first synonym bonus put unrelated products first. & Replace it by tiers: exact words first, then synonyms.\\ \hline
+Tests wrote to the real synonym set. & Isolate the test database and its scheduled jobs.\\ \hline
+The Docker clock steps back, so some events waited a minute. & A 5-second margin on the wake-up times: the slowest event went from 58 s to 2.06 s.\\ \hline
+Elasticsearch answered ``server error'' to a bad event, which would be retried forever. & The checks now answer ``bad request'' and a bad event is not retried.\\ \hline
+Re-ordering a past order skipped our events. & Cover Odoo's re-order path too.\\ \hline
+The shop froze under load (PDF deadlock). & Diagnosis tool on the database and the workers; order e-mails sent in the background (\texttt{sale.async\_emails}).\\ \hline
+Sending events must not slow the shop. & Four options measured; the outbox with a background sender was chosen.\\ \hline
+\caption{Difficulties met and their solutions}
+\label{tab:difficulties}
+\end{longtable}
+
+\section{Conclusion}
+In this chapter, we presented the implementation of the system. Our search keeps the product index up to date in
+about one second, falls back to Odoo's search when needed, and scores 0.53 NDCG@10 against 0.32 for Odoo's own
+search on the development queries, leaving only 2 queries without results instead of 73. Every action of the
+shoppers becomes an anonymous event in Elasticsearch in about one second and is shown in Kibana dashboards. The
+lost-demand job turns these events into restock proposals and draft purchase orders that the buyer approves in
+Odoo, and the whole loop works end to end. The replay of 10.2 million real REES46 events showed that the event side
+holds the volume on one laptop. Some targets are missed and we report them: the search page under load, the
+loading time of the heavier dashboards, and the sold-out products that search can no longer find.
