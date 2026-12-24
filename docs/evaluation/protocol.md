@@ -1,4 +1,4 @@
-# Evaluation protocol v1.3
+# Evaluation protocol v1.4
 
 Status: **v1 APPROVED by the supervisor on 2026-11-14** (decisions D1–D11, §11), pre-registered with the git tag
 `protocol-v1` (§9). **v1.1** (2026-11-14, supervisor, decision D12) changes only how the hidden sets and the
@@ -6,7 +6,9 @@ out-of-stock set are drawn (§4); the reason and the measurements are in "Change
 supervisor, decision D13) replaces the shop-owner interviews of E6 with a study of public sources (§7), because no real
 shop is available; reason in "Changes". **v1.3** (2026-12-24, supervisor, decisions D14–D19) settles, before any detection
 result and before the freeze, what a search is for the unsatisfied signal (§5.1), how the thresholds are chosen (§5.3),
-the speed and dashboard set-up (§7) and the run rules (§8). The academic
+the speed and dashboard set-up (§7) and the run rules (§8). **v1.4** (2026-12-24, decisions D20–D22; D22 is the
+agent's proposal, to be confirmed by the supervisor before campaign D1) says how the scoring reads the events of a run
+(§5.2) and keeps the test judgments out of the threshold choice (§5.3). The academic
 supervisor's approval is the supervisor's call (D11) and is recorded below if obtained; v1.1 departs from the
 specification's wording "hide 20 % of the catalog", so it may need that approval. The ESCI counts in §2 are data facts
 filled from the profile (filled 2026-11-14), not decisions. The protocol changes only through a new version with an ADR
@@ -124,6 +126,20 @@ not click or buy: that is the signal to detect.
 - Secondary: recall of the out-of-stock signal on the out-of-stock set.
 - Misses are listed with their reason (not searched enough, query normalised differently, below a threshold).
 
+**How the scoring reads a run (v1.4).** `uv run shop eval detection` runs the detection code of the module on the events:
+
+- **Window (D20):** only the events of the run (its run ID), from its start to the end of its run time, not the 7-day
+  window of Odoo's job. Restoring the database does not remove events from Elasticsearch, so a 7-day window would mix the
+  campaigns. The last visits, which end after the run time, are left out.
+- **Over time:** each point *t* is the detection over [start, *t*], every 5 minutes. A product counts at *t* if it was
+  searched at least 3 times by then, so a 20-minute run compares with another run's point at 20 minutes. The first report
+  of a product is known to one step of 5 minutes; its median covers the products reported at least once.
+- **Typos (D21):** a reported text that is no query of the pool is a wrong flag, and the number of them is reported.
+  Likewise only searches of exactly the normalized query count towards the 3 searches: the events hold what was typed, not
+  what was meant.
+- **Query text:** queries are compared as the shop logs them (masked, cut at 200 characters, normalized), so the reason
+  "normalised differently" can only come from a typo, which cannot be told apart from another query.
+
 ### 5.3 Campaigns
 
 All campaigns: baseline snapshot restored, Locust `detection` profile (50 users, Zipf popularity over the traffic pool),
@@ -150,6 +166,9 @@ lost-demand job over a window covering the run, report exported, hidden set reve
   *c* is, and the rule may simply favour the lowest value: the results at all three values are reported.
 - The whole grid is reported, not only the chosen row, with the number of hidden queries that count. That number is
   small (60 hidden dev queries, many of them rarely searched under Zipf popularity), so the choice is uncertain (§10).
+- **Test queries in D1 (v1.4, D22):** the traffic of D1 contains the test queries too, and judging a flag needs the labels
+  of its query. The test judgments stay closed until the freeze, so a reported test query is set aside in D1: neither
+  right nor wrong, and counted. From D2 on, after the freeze, every reported query is judged.
 - The supervisor approves the chosen values at the freeze (Task 8.1); they are recorded in ADR-010.
 
 - The **noisy variant** flattens click attractiveness (E 0.4, S 0.25, C 0.15, I 0.10, unjudged 0.10) and adds 5 %
@@ -257,9 +276,9 @@ Untracked files count as changes. The one exception is the volume run (§7), rep
 features. Before D1 it is restored once, the module is upgraded, the shop is configured, the product index is rebuilt
 and a new baseline is saved; every campaign restores that one. The demo database is saved first.
 
-**Freeze rule (Task 8.1):** the configuration (analyzers, synonyms, boosts, signal thresholds from D1, shopper models)
-is frozen and tagged before the test-set run and campaigns D2–D6. A change after the freeze means a new freeze and new
-runs, all reported.
+**Freeze rule (Task 8.1, tag `m8-freeze`):** the configuration (analyzers, synonyms, boosts, signal thresholds from D1,
+shopper models) is frozen and tagged before the test-set run and campaigns D2–D6. A change after the freeze means a new
+freeze and new runs, all reported. The tools refuse to hide hidden-test, and to score D2–D6, without that tag.
 
 ## 9. Pre-registration
 
@@ -314,6 +333,9 @@ runs, all reported.
 | D17 (v1.3) | Dashboards: target kept, all of them measured, cheaper panels allowed, fixed range after 2027-01-10 | Yes (§7) |
 | D18 (v1.3) | Reported runs on a clean commit; the 10.2M replay kept as a stated deviation | Yes (§7, §8) |
 | D19 (v1.3) | New baseline snapshot built from `baseline-catalog` | Yes (§8) |
+| D20 (v1.4) | Detection scored on the events of the run only, not on the job's 7 days | Yes (§5.2) |
+| D21 (v1.4) | A reported typo is a wrong flag, counted separately as well | Yes (§5.2) |
+| D22 (v1.4) | In D1, reported test queries are set aside: no test judgment helps to choose a threshold | Yes (§5.3); to be confirmed |
 
 ## Approval
 
@@ -323,6 +345,7 @@ runs, all reported.
 | 2026-11-14 | The supervisor (student developer) | D12 (v1.1), option B2 | Before any detection result; see "Changes" |
 | 2026-12-12 | The supervisor (student developer) | D13 (v1.2) | Before any E6 work; see "Changes" |
 | 2026-12-24 | The supervisor (student developer) | D14–D19 (v1.3) | Before any detection result and before the freeze; see "Changes" |
+| 2026-12-24 | The supervisor (student developer) | D20–D21 (v1.4) | Before any detection result; see "Changes" |
 | — | Academic supervisor | — | Not needed (supervisor, 2026-12-12): the specification is the student's own document and the professor supervises the project; v1.1 and v1.2 depart from its wording ("20 % of the catalog"; "demo to a real shop owner") and the report says so |
 
 ## Changes
@@ -373,3 +396,13 @@ No detection campaign has been run and no search-quality score has been computed
 | Two dashboards, 30 days (§7) | All dashboards, the range fixed after 2027-01-10 | The informal reading also missed the target on a third one; the replayed events leave "last 30 days" in mid-January |
 | Runs recorded with a dirty flag (§8) | Reported runs need a clean commit, the volume run excepted | The replay was marked dirty; repeating it would cost time and disk for the same count |
 | "Baseline snapshot restored" (§5.3, §7) | A new baseline built from the old one | The old one is older than the features to be measured |
+
+### v1.3 → v1.4 (2026-12-24, Task 8.0c, before any detection result)
+
+Found while the scoring was built, before any campaign has been run.
+
+| What v1.3 said | What v1.4 says | Why |
+|---|---|---|
+| "Lost-demand job over a window covering the run" (§5.3) | The job's detection code, on the events of the run only | The job looks back 7 days: D1's events would count in D3 |
+| Precision over "all reported queries" (§5.2) | The same; a reported typo is wrong, and shown separately | Guessing the query a typo meant would flatter the result |
+| D1 chooses the thresholds with that precision (§5.3) | Reported test queries are set aside in D1 | 700 of the 1,000 queries of the traffic are test queries: judging their flags would use test labels for tuning (§3) |

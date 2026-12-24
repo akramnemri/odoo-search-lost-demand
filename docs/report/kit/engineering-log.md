@@ -399,3 +399,12 @@ Found while building and testing:
 |---|---|---|---|
 | Locust cannot leave a 2-minute warm-up out of its statistics | its `--reset-stats` option resets when every shopper has started (10 s here); its figures also include the last visits, after the run time, when fewer and fewer shoppers load the shop | the Locust file writes one row per request (`requests.csv`); the figures come from the requests started in the measured time | keep the raw measurements: another window can then be computed without another run |
 | Two campaigns meant to have the same traffic would have had different shoppers | the random stream of a shopper was named after the run ID, which holds the start time | campaign runs name their stream (`traffic-1`…), as the protocol says | a seed is reproducible only if everything mixed into it is |
+
+## M8 — Task 8.0c (hide and detection scoring)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Choosing the thresholds on the dev campaign would have used test labels | the shoppers of every campaign search dev **and** test queries, and precision needs the labels of each reported query | in D1 a reported test query is set aside and counted (protocol v1.4, D22); the tool never keeps the test judgments for `hidden-dev` | a split of the data must also hold for the traffic, not only for the query sets |
+| Campaigns would have leaked into each other | the job looks back 7 days, and restoring the database leaves the events in Elasticsearch | the scoring adds the run ID to every request of the module's own detection code | a database snapshot is not a snapshot of the whole system |
+| A crash in the middle of hiding would leave products unpublished with no trace of which | hundreds of products are written in batches | the list is saved before the first write; the revert reads it and can run twice | write the undo before the change |
+| A summary table would make the next campaign unreportable | reported runs need a clean commit, and the scoring writes a tracked file | documented: commit the table before the next run (`loadtest/README.md`) | look at the whole sequence of a campaign, not at one command |

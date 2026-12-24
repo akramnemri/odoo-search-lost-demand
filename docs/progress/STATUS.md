@@ -1,17 +1,24 @@
 # STATUS
 
-Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0b (campaign profiles) in review; see "Next step"
+Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0c (hide, detection scoring) in review; see "Next step"
 
 ## Current position
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
   (`docs/ai/05_ROADMAP.md`, M8). After M8: M9, M10 only if the M8 scope review keeps it, M11, E6 study, final report, v1.0.
 - Task 8.0a — protocol v1.3 (decisions D14–D19: page-1 rule, threshold grid and rule, speed with 4 workers, dashboards,
   clean commit, new baseline): **merged** 2026-12-24 (PR #87, squash 1ee0a9c), tag `protocol-v1.3`.
-- Task 8.0b — campaign profiles: branch `feat/campaign-profiles`. Profiles `detection`, `detection-short`, `detection-noisy`,
+- Task 8.0b — campaign profiles: **merged** 2026-12-24 (PR #88, squash 5c5fc2c). Profiles `detection`, `detection-short`, `detection-noisy`,
   `speed`; traffic streams; noisy variant of the shopper model; `requests.csv` and the measured window of the speed run;
   `shop_setup` in `run.json`; `compose.loadtest.yaml` (4 workers). Built with the stack down: unit tests, and a 15 s
   Locust start against the stopped shop. **Not run yet against the real shop** (it would create orders in the demo
   database): first real run after the exam, before D1, including the reading of the Odoo workers in the container.
+- Task 8.0c — hide and detection scoring: branch `feat/detection-scoring`. `shop eval hide --set <set> --apply|--revert`
+  (`tools/shoptools/eval/hidden.py`), `shop eval detection --run <run ID> --set <set> [--control <run ID>]`
+  (`tools/shoptools/eval/detection.py`): recall, precision, grid of D1, curve every 5 min, misses with reasons, excess flags.
+  Protocol v1.4 (D20–D22; **D22 to be confirmed by the supervisor**: test queries reported in D1 are set aside). The tools
+  need the tag `m8-freeze` for `hidden-test` and `none`. Checks: 1,120 tools tests passed (30 new, with a fake shop and a
+  fake Elasticsearch), lint, compose config. **Not run yet against the real shop or Elasticsearch** (stack down; `hide`
+  changes the shop database): first real use with D1 (Task 8.0g).
 - Merged since M7: PR #84 (demo script, informal speed readings), #85 (demo timing), #86 (final LaTeX report, 032141b). The Big
   Data demo film is done.
 - Milestone: **M7 released 2026-12-17**: docs PR #81 squash commit 08b9489 on `develop`; release PR #82
@@ -1259,6 +1266,7 @@ Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0b (campaig
 
 ## Waiting on human / supervisor
 - Approve the detection thresholds at the freeze (Task 8.1), from campaign D1 (Task 8.0g), by the rule of protocol v1.3 §5.3
+- Confirm decision D22 of protocol v1.4 (before campaign D1)
 - After the ERP exam (2026-12-26): rotate `LOAD_TEST_KEY` in `.env` and restart Odoo; confirm deleting `film/state.json`,
   `film/out` and `film/frames` (next to the repository)
 - Screenshots S3.1–S3.14 not done
@@ -1276,9 +1284,9 @@ Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0b (campaig
   the protocol requires the long version, ask first.
 - **Until the ERP exam is over (Saturday 2026-12-26):** no change in `addons/` (the shop loads it from the working folder), no
   module upgrade on the shop database, no snapshot restore, no key rotation, no deletion of film files.
-- **Next task: 8.0c** (`shop eval hide`, detection scoring with the threshold grid, time to detection); it can be built with the
-  stack down. It waits for the supervisor's "go".
-- After the exam: 8.0d (administrator "No results" bug), 8.0e (speed), 8.0f (dashboards), 8.0g (new baseline, campaign D1).
+- **Task 8.0c is in review** (PR to `develop`). It is the last M8 task that can be done before the exam. After the merge: tag
+  `protocol-v1.4` on the squash commit (supervisor's go).
+- After the exam, each with its own "go": 8.0d (administrator "No results" bug), 8.0e (speed), 8.0f (dashboards), 8.0g (new baseline, campaign D1).
 - Dashboard loads before 2027-01-10 (the replayed events leave "last 30 days" in mid-January).
 - Never delete `docs/report/latex/main.pdf` and `images/stills/`: git-ignored, only on this laptop.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).

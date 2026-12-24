@@ -482,6 +482,7 @@ Each one is a bounded task with its own "go" and PR. Until the ERP exam (2026-12
 - Autocomplete typos: left to Task 9.1 (not measured in M8).
 
 ### Task 8.1 — Freeze [SUPERVISOR]
+- Tag `m8-freeze` on the frozen commit: the detection tools need it. The chosen thresholds become the defaults of the module's code.
 - Freeze configurations (tuned search ADR, thresholds, shopper model), versions, data checksums; protocol final version approved.
   Any later change requires a new protocol version and re-running every affected campaign.
 

@@ -34,7 +34,7 @@ from shoptools.data import esci, rees46, rees46_reader, slice_builder
 from shoptools.doctor.expected import VERSIONS_FILE, find_repo_root, load_expected
 from shoptools.doctor.report import SECTIONS, run_doctor
 from shoptools.envfile import PROFILES, init_env
-from shoptools.eval import baseline_search, ndcg, tuning
+from shoptools.eval import baseline_search, detection, hidden, ndcg, tuning
 
 ACTION_METAVAR = "<action>"
 
@@ -440,11 +440,40 @@ def _add_eval_arguments(parser: argparse.ArgumentParser) -> None:
         help="only the first N dev queries (a quick look: writes the run folder, not the table)",
     )
 
+    hide_parser = kinds.add_parser(
+        "hide", help="hide a set of products for a detection campaign, or put them back (Task 8.0c; WRITES)"
+    )
+    hide_parser.add_argument("--set", dest="hidden_set", choices=hidden.HIDDEN_SETS, default=None)
+    direction = hide_parser.add_mutually_exclusive_group(required=True)
+    direction.add_argument("--apply", action="store_true", help="unpublish the products of --set")
+    direction.add_argument("--revert", action="store_true", help="publish again what was hidden")
+    detection_parser = kinds.add_parser(
+        "detection", help="score the lost-demand detection on one shopper run (Task 8.0c; read-only)"
+    )
+    detection_parser.add_argument("--run", dest="run_id", required=True, help="run ID, e.g. shoppers-...")
+    detection_parser.add_argument(
+        "--set",
+        dest="hidden_set",
+        choices=detection.SETS,
+        required=True,
+        help="the set hidden during the run; hidden-dev also computes the threshold grid",
+    )
+    detection_parser.add_argument(
+        "--control", default=None, help="run ID of the campaign with nothing hidden: gives the excess flags"
+    )
+
 
 def _run_eval(namespace: argparse.Namespace) -> int:
     repo_root = _repo_root("eval")
     if repo_root is None:
         return 1
+    if namespace.eval_kind == "hide":
+        if namespace.apply != (namespace.hidden_set is not None):
+            print("shop eval hide: use `--set <name> --apply`, or `--revert` alone", file=sys.stderr)
+            return 2
+        return hidden.run_hide(repo_root, namespace.hidden_set)
+    if namespace.eval_kind == "detection":
+        return detection.run_detection(repo_root, namespace.run_id, namespace.hidden_set, namespace.control)
     if namespace.eval_kind == "tune":
         return tuning.run_tune(
             repo_root, namespace.variant, list_only=namespace.list, table_only=namespace.table

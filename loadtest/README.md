@@ -64,6 +64,19 @@ A traffic stream (`traffic-1`…) fixes the shoppers' choices: two runs with the
 is hidden, the baseline and the job are the campaign's own steps, not the profile's. A campaign run on a working copy
 with changes prints a warning: it cannot be reported.
 
+The steps around a detection run (Task 8.0c; `hide` changes the shop database, never use it on the demo database):
+
+```powershell
+uv run shop eval hide --set hidden-dev --apply
+uv run shop shoppers run --profile detection
+uv run shop eval detection --run <run ID> --set hidden-dev
+uv run shop eval hide --revert
+```
+
+D2 has nothing to hide and is scored with `--set none`; D3 to D6 use `hidden-test`, D3 with `--control <run ID of D2>`.
+Both need the freeze tag. Score before the next run or a restore: the stock is read at the first scoring. The table goes
+to `results/summary/`; commit it before the next campaign, or that run is marked as made on a changed working copy.
+
 The `speed` profile needs 4 Odoo workers and background order e-mails, and refuses to start otherwise:
 
 ```powershell
