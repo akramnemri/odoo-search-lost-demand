@@ -470,6 +470,17 @@ when stock arrives the product is findable again.
 **Exit criteria:** `docs/evaluation/results.md` complete with run IDs, tables and figures; scope review done.
 **Read:** `04` §11–13.
 
+### Tasks 8.0a–8.0g — Before the freeze (supervisor, 2026-12-24)
+Each one is a bounded task with its own "go" and PR. Until the ERP exam (2026-12-26) nothing touches `addons/` or the shop database.
+- 8.0a — Protocol v1.3 (decisions D14–D19), STATUS refresh. Docs only.
+- 8.0b — Locust profiles `detection`, its noisy variant and `speed`; `run.json` records the Odoo workers. Stack not needed.
+- 8.0c — `shop eval hide --apply|--revert`, detection scoring with the threshold grid, time to detection. Stack not needed to build it.
+- 8.0d — Bug: a signed-in administrator gets "No results" in the shop search.
+- 8.0e — Speed: cause of the slow search page with 4 workers; one round of fixes that leave the ranking unchanged.
+- 8.0f — Scripted dashboard load times; cheaper panels for the slow dashboards.
+- 8.0g — Demo database saved, new baseline, campaign D1, proposed thresholds.
+- Autocomplete typos: left to Task 9.1 (not measured in M8).
+
 ### Task 8.1 — Freeze [SUPERVISOR]
 - Freeze configurations (tuned search ADR, thresholds, shopper model), versions, data checksums; protocol final version approved.
   Any later change requires a new protocol version and re-running every affected campaign.

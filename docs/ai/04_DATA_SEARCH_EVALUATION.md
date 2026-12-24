@@ -406,7 +406,7 @@ screen, with ES|QL queries.
 
 ## 11. Evaluation protocol (spec section 11)
 
-The approved, binding protocol is `docs/evaluation/protocol.md` (v1, 2026-11-14, tag `protocol-v1`); this section is
+The approved, binding protocol is `docs/evaluation/protocol.md` (v1.3, 2026-12-24; first version tagged `protocol-v1`); this section is
 its summary. Where they differ, the protocol wins.
 
 Every campaign: restore the baseline snapshot, record `run.json`, keep raw outputs in `results/<run-id>/`,
@@ -450,7 +450,7 @@ Secondary metric: recall of the out-of-stock signal on the out-of-stock set.
 
 ### 11.3 Speed (targets: page p95 < 1 s; Elasticsearch query p95 < 100 ms)
 
-Baseline restored; Odoo workers set for load tests (`01` §5.3); 2-minute warm-up; Locust `speed` profile: 50 users,
+Baseline restored; 4 Odoo workers (`01` §5.3, protocol v1.3); 2-minute warm-up; Locust `speed` profile: 50 users,
 spawn rate 5/s, 10 minutes, search-heavy mix; three repetitions. Metrics: search-page p50/p95/p99 and failure rate (Locust),
 `took_ms` p95 from the run's search events. Record the machine profile, RAM profile and settings.
 

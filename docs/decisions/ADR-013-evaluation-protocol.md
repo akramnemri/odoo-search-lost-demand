@@ -1,7 +1,7 @@
 # ADR-013 — Evaluation: separate dev and test query sets, NDCG@10, hidden catalog
 
 - Status: Accepted (2026-11-14, supervisor; `docs/evaluation/protocol.md` v1, decisions D1–D11; v1.1, D12; v1.2, D13 on
-  2026-12-12)
+  2026-12-12; v1.3, D14–D19 on 2026-12-24)
 - Date: 2026-10-28
 - Source: `docs/ai/01_ARCHITECTURE.md` §3
 
@@ -30,6 +30,12 @@ fixed in advance, a comparison with commercial site-search analytics from their 
 of each need on the demo (protocol §7, "Changes"). It cannot show satisfaction or adoption (protocol §10). The structured
 interview ratings above are dropped. No academic approval is needed (supervisor, 2026-12-12): the specification is the
 student's own document; the report states every departure from its wording.
+
+**v1.3 (2026-12-24, supervisor, decisions D14–D19), before any detection result:** a search is its first page for the
+unsatisfied signal; the threshold grid and the rule that chooses from it are fixed before campaign D1; speed is measured
+with 4 Odoo workers after at most one round of fixes that leave the ranking unchanged; every dashboard is measured, with a
+fixed range after 2027-01-10; reported runs need a clean commit, except the 10.2M replay, kept as a stated deviation; the
+campaigns use a new baseline built from `baseline-catalog` (protocol §5.1, §5.3, §7, §8, "Changes").
 
 ## Consequences
 No tuning on the test set; every reported number traces back to a recorded run. Detection takes about 3 h 15 min of

@@ -1,10 +1,12 @@
-# Evaluation protocol v1.2
+# Evaluation protocol v1.3
 
 Status: **v1 APPROVED by the supervisor on 2026-11-14** (decisions D1–D11, §11), pre-registered with the git tag
 `protocol-v1` (§9). **v1.1** (2026-11-14, supervisor, decision D12) changes only how the hidden sets and the
 out-of-stock set are drawn (§4); the reason and the measurements are in "Changes" at the end. **v1.2** (2026-12-12,
 supervisor, decision D13) replaces the shop-owner interviews of E6 with a study of public sources (§7), because no real
-shop is available; reason in "Changes". The academic
+shop is available; reason in "Changes". **v1.3** (2026-12-24, supervisor, decisions D14–D19) settles, before any detection
+result and before the freeze, what a search is for the unsatisfied signal (§5.1), how the thresholds are chosen (§5.3),
+the speed and dashboard set-up (§7) and the run rules (§8). The academic
 supervisor's approval is the supervisor's call (D11) and is recorded below if obtained; v1.1 departs from the
 specification's wording "hide 20 % of the catalog", so it may need that approval. The ESCI counts in §2 are data facts
 filled from the profile (filled 2026-11-14), not decisions. The protocol changes only through a new version with an ADR
@@ -91,10 +93,17 @@ Defaults from `04` §8.2; thresholds are module settings, chosen on the dev camp
 | Signal | Definition |
 |---|---|
 | Zero-result query | ≥ *a* searches with 0 results for the same normalized query, from ≥ 2 distinct sessions, in the window (default *a* = 3) |
-| **Unsatisfied query (proposed: add)** | Searches with results but no click or add-to-cart carrying the same `search.id` within 120 s: count ≥ *b*, unsatisfied rate ≥ *r*, ≥ 2 distinct sessions (defaults *b* = 5, *r* = 0.6) |
+| **Unsatisfied query** (approved, D1) | Searches with results but no click or add-to-cart carrying the same `search.id` within 120 s: count ≥ *b*, unsatisfied rate ≥ *r*, ≥ 2 distinct sessions (defaults *b* = 5, *r* = 0.6). **A search is its first page** (v1.3, below) |
 | Out-of-stock demand | Per product: `1·views + 2·clicks + 5·add_to_cart ≥ c`, ≥ 2 distinct sessions, and current stock ≤ 0 (default *c* = 10) |
 
-**Why the unsatisfied signal is proposed.** In a 20k-product catalog, a search for a hidden product almost always still
+**A search is its first page (v1.3, D14).** The shop logs one `search` event, with its own `search.id`, for every result
+page viewed. Only page-1 searches are counted, or a shopper who reads three pages would count as three searches. A later
+page belongs to the latest page-1 search of the same session and query before it. A click or add-to-cart carrying the ID
+of any of these pages, within 120 s of that page, answers the search. Count = unsatisfied page-1 searches; rate =
+unsatisfied / page-1 searches with results; sessions = the sessions of the unsatisfied ones. The job has worked this way
+since Task 6.1b (`04` §8.2).
+
+**Why the unsatisfied signal was added.** In a 20k-product catalog, a search for a hidden product almost always still
 returns *other* products (the same words appear in many titles), so it rarely produces zero results. With the
 zero-result signal alone, recall on the hidden set would be close to 0 by construction, and the 80 % target could not be
 met whatever the quality of the system. A shopper who looks for a product that is gone typically gets results but does
@@ -122,17 +131,32 @@ lost-demand job over a window covering the run, report exported, hidden set reve
 
 | Campaign | Hidden | Shopper model | Seed | Length | Purpose |
 |---|---|---|---|---|---|
-| D1 dev | hidden-dev | default | traffic-1 | 45 min | Choose *a*, *b*, *r*, *c* (grid over a few values, best F1 on hidden-dev), then **freeze** them |
+| D1 dev | hidden-dev | default | traffic-1 | 45 min | Choose *a*, *b*, *r*, *c* (grid and rule below, v1.3), then **freeze** them |
 | D2 control | none | default | traffic-1 | 45 min | False alarms with nothing missing (precision baseline) |
 | D3 test | hidden-test | default | traffic-1 | 45 min | **Reported** recall, precision, excess flags, time-to-detection curve |
 | D4–D5 seeds | hidden-test | default | traffic-2, traffic-3 | 20 min | Spread across simulation randomness |
 | D6 noisy shoppers | hidden-test | noisy variant | traffic-1 | 20 min | Robustness to the click model |
 
+**Choice of the thresholds (v1.3, D15), fixed before D1 is run:**
+
+- **Grid:** *a* ∈ {2, 3}, *b* ∈ {3, 4, 5}, *r* ∈ {0.5, 0.6, 0.7} together (18 combinations), and *c* ∈ {5, 10, 15}
+  separately. The 2 distinct sessions and the 120 s stay fixed. Every combination is computed from the same D1 events:
+  no extra traffic.
+- ***a*, *b*, *r*:** the best F1 = 2·P·R / (P + R), with the recall R (over hidden products) and the precision P (over
+  reported queries) of §5.2, on hidden-dev. Ties: the higher precision, then the higher *b*, *r* and *a*, in that order.
+- ***c*:** the best F1 of the out-of-stock signal on the out-of-stock set (R = flagged products of the set / products of
+  the set that received at least one view, click or add-to-cart in the run; P = flagged products that are in the set /
+  all flagged products). Ties: the higher *c*. The signal requires a stock of 0, so P is expected to be high whatever
+  *c* is, and the rule may simply favour the lowest value: the results at all three values are reported.
+- The whole grid is reported, not only the chosen row, with the number of hidden queries that count. That number is
+  small (60 hidden dev queries, many of them rarely searched under Zipf popularity), so the choice is uncertain (§10).
+- The supervisor approves the chosen values at the freeze (Task 8.1); they are recorded in ADR-010.
+
 - The **noisy variant** flattens click attractiveness (E 0.4, S 0.25, C 0.15, I 0.10, unjudged 0.10) and adds 5 %
   random clicks: shoppers who sometimes click on anything, so "no click" is a weaker signal.
 - D4–D6 are compared with D3's recall at 20 minutes (from the time-to-detection curve), so all lengths match.
   Reported: D3 at 20 and 45 minutes; min, mean and max over D3–D5 at 20 minutes; D6 at 20 minutes.
-- Total about 3 h 15 min of laptop time in Milestone 8.
+- Total about 3 h 15 min of traffic in Milestone 8, as separate runs of at most 45 min.
 
 ## 6. Search quality (E1)
 
@@ -182,9 +206,12 @@ NDCG@10 per engine on these subsets of `test` (sizes reported; subsets under 30 
 
 ## 7. Speed, resilience, freshness, volume, usefulness (E3–E7)
 
-- **Speed (E3):** baseline restored; Odoo workers set for load tests (`01` §5.3); 2-minute warm-up; Locust `speed`
+- **Speed (E3):** baseline restored; **4 Odoo workers** (`01` §5.3, `standard` profile; v1.3, D16) and order e-mails sent
+  in the background (`sale.async_emails`), both recorded in `run.json`; 2-minute warm-up; Locust `speed`
   profile: 50 users, spawn rate 5/s, 10 minutes, search-heavy mix; three repetitions (mean and range). Search-page
   p50/p95/p99 and failure rate (Locust); `took_ms` p95 from the run's search events. Machine and RAM profile recorded.
+  Before the freeze, one round of speed fixes is allowed (v1.3, D16) if the ranking does not change: the dev-set
+  rankings before and after must be identical. After it, a missed target is reported as missed.
 - **Resilience (E7):** a fourth speed run in which Elasticsearch is stopped at minute 5 and started at minute 7.
   Reported: failed requests (target 0), page p95 before, during and after the outage, time until the circuit breaker
   closes again, and that searches during the outage were answered by Odoo's own search (events or logs).
@@ -194,7 +221,12 @@ NDCG@10 per engine on these subsets of `test` (sizes reported; subsets under 30 
   visible; p50/p95/max.
 - **Volume (E5):** REES46 replay until `source: rees46` holds ≥ 10 M events; ingest throughput, store size, heap; load
   the Volume and Demand-by-category dashboards 5 times over 30 days of data; time until all panels render (automated if
-  feasible, otherwise a stopwatch on a screen recording; the method is stated).
+  feasible, otherwise a stopwatch on a screen recording; the method is stated). v1.3 (D17): the other dashboards are
+  measured the same way and reported as extra rows; the target stays < 5 s, Kibana's start-up included; panels may be
+  made cheaper before the freeze if they still show the same information. The replayed events are dated 2026-12-17: the
+  loads are measured before 2027-01-10 over the last 30 days, later over a fixed 30-day range that contains them.
+  v1.3 (D18): the replay of 2026-12-17 (`replay-20261217T032659Z`) is the volume run. It is not repeated although its
+  working copy was marked as changed; `results.md` lists this as a deviation (§8).
 - **Usefulness (E6, v1.2):** a study of public sources (Task 11.2), in `docs/pilot/`, in three parts:
   1. *Needs.* Public posts in which owners of small online shops describe not knowing what customers search for and
      do not find, or what to restock. Sources: the Odoo forum, the Shopify Community, and Reddit r/ecommerce and
@@ -218,6 +250,13 @@ command, frozen configuration or its hash, seeds, versions, data checksums, mach
 clean checkout of that SHA, the data checksums match `data/manifest.toml`, and the table or figure is generated by a
 committed script. Numbers are never edited by hand.
 
+**Clean commit (v1.3, D18):** a reported campaign runs on a working copy without changes (`run.json` not marked dirty).
+Untracked files count as changes. The one exception is the volume run (§7), reported as a deviation.
+
+**Baseline (v1.3, D19):** the snapshot of 2026-11-15 (`baseline-catalog`) is older than the event, detection and restock
+features. Before D1 it is restored once, the module is upgraded, the shop is configured, the product index is rebuilt
+and a new baseline is saved; every campaign restores that one. The demo database is saved first.
+
 **Freeze rule (Task 8.1):** the configuration (analyzers, synonyms, boosts, signal thresholds from D1, shopper models)
 is frozen and tagged before the test-set run and campaigns D2–D6. A change after the freeze means a new freeze and new
 runs, all reported.
@@ -225,7 +264,7 @@ runs, all reported.
 ## 9. Pre-registration
 
 - After approval, the protocol is tagged **`protocol-v1`** in git: the method is provably fixed before any test result.
-  Each later version gets its own tag on the commit that approves it (`protocol-v1.1`, `protocol-v1.2`).
+  Each later version gets its own tag on the commit that approves it (`protocol-v1.1`, `protocol-v1.2`, `protocol-v1.3`).
 - Every analysis script (NDCG, statistics, breakdowns, detection metrics, time-to-detection) is written, tested and run
   on **dev** data before the first test run.
 - `docs/evaluation/results.md` lists every deviation from the tagged protocol, with its reason.
@@ -242,6 +281,9 @@ runs, all reported.
 - Prices, stock, categories and vendors are synthetic.
 - Hidden queries (v1.1) assume a shopper is satisfied by any Exact product. Hidden-test covers 5.4 % of the catalog,
   not the specification's 20 %, and 14 % of the traffic pool's queries target hidden products during campaign D3.
+- The thresholds are chosen on few hidden dev queries (v1.3, §5.3), so another traffic sample could choose others. A
+  hidden product counts from 3 searches, but a query with results cannot be reported below *b* unsatisfied searches: a
+  high *b* limits the recall whatever the system does.
 - One laptop: speed numbers depend on the machine and the RAM profile, which are recorded.
 - REES46 is replayed from 2019 data at high speed; it tests volume, not shopper behaviour.
 - E6 (v1.2) uses public posts, not an interview: it shows that the needs exist and whether the module answers them,
@@ -266,6 +308,12 @@ runs, all reported.
 | D11 | Who approves | The supervisor; the academic supervisor too if required |
 | D12 (v1.1) | Hidden sets by query (all E products of 20 % of each set's queries), out-of-stock set among searched products | Option B2, chosen by the supervisor 2026-11-14 (options in "Changes") |
 | D13 (v1.2) | E6 by a public-sources study (needs from public posts, commercial comparison, walkthrough) instead of the two interviews | Chosen by the supervisor 2026-12-12 (options in "Changes") |
+| D14 (v1.3) | A search is its first page, for the unsatisfied signal | Yes (§5.1) |
+| D15 (v1.3) | Threshold grid and selection rule, fixed before campaign D1 | Yes (§5.3) |
+| D16 (v1.3) | Speed with 4 Odoo workers; one round of fixes that leave the ranking unchanged, then report a miss | Yes (§7) |
+| D17 (v1.3) | Dashboards: target kept, all of them measured, cheaper panels allowed, fixed range after 2027-01-10 | Yes (§7) |
+| D18 (v1.3) | Reported runs on a clean commit; the 10.2M replay kept as a stated deviation | Yes (§7, §8) |
+| D19 (v1.3) | New baseline snapshot built from `baseline-catalog` | Yes (§8) |
 
 ## Approval
 
@@ -274,6 +322,7 @@ runs, all reported.
 | 2026-11-14 | The supervisor (student developer) | D1–D11, all as recommended | After the review that added §5.3 campaigns, §6.3–6.5, E7, §9 |
 | 2026-11-14 | The supervisor (student developer) | D12 (v1.1), option B2 | Before any detection result; see "Changes" |
 | 2026-12-12 | The supervisor (student developer) | D13 (v1.2) | Before any E6 work; see "Changes" |
+| 2026-12-24 | The supervisor (student developer) | D14–D19 (v1.3) | Before any detection result and before the freeze; see "Changes" |
 | — | Academic supervisor | — | Not needed (supervisor, 2026-12-12): the specification is the student's own document and the professor supervises the project; v1.1 and v1.2 depart from its wording ("20 % of the catalog"; "demo to a real shop owner") and the report says so |
 
 ## Changes
@@ -311,3 +360,16 @@ nothing); **C — a public-sources study**: shop owners' own words from public p
 from their documentation, and a walkthrough on the demo. The supervisor chose **C**: it keeps an outside view of what
 shop owners need, uses free public data, and can be checked by a reader. It cannot show satisfaction or adoption, which
 is stated in §10.
+
+### v1.2 → v1.3 (2026-12-24, Task 8.0a, before any detection result)
+
+No detection campaign has been run and no search-quality score has been computed on the test queries, so nothing below could be fitted to a result.
+
+| What v1.2 said | What v1.3 says | Why |
+|---|---|---|
+| Unsatisfied: "the same `search.id`" (§5.1) | A search is its first page; its later pages belong to it | Each result page is its own event with its own ID: paging would count one search several times. Already how the job works (Task 6.1b) |
+| Thresholds: "grid over a few values, best F1" (§5.3) | The values, the F1, the ties and what is reported | Fixed before the data exists, the choice cannot be steered |
+| "Odoo workers set for load tests" (§7) | 4 workers, recorded in the run | The informal runs did not record the number of workers, so they cannot be compared safely |
+| Two dashboards, 30 days (§7) | All dashboards, the range fixed after 2027-01-10 | The informal reading also missed the target on a third one; the replayed events leave "last 30 days" in mid-January |
+| Runs recorded with a dirty flag (§8) | Reported runs need a clean commit, the volume run excepted | The replay was marked dirty; repeating it would cost time and disk for the same count |
+| "Baseline snapshot restored" (§5.3, §7) | A new baseline built from the old one | The old one is older than the features to be measured |
