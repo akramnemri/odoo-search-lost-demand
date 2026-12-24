@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0c (hide, detection scoring) in review; see "Next step"
+Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0d (administrator search) in review; see "Next step"
 
 ## Current position
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
@@ -12,13 +12,20 @@ Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0c (hide, d
   `shop_setup` in `run.json`; `compose.loadtest.yaml` (4 workers). Built with the stack down: unit tests, and a 15 s
   Locust start against the stopped shop. **Not run yet against the real shop** (it would create orders in the demo
   database): first real run after the exam, before D1, including the reading of the Odoo workers in the container.
-- Task 8.0c — hide and detection scoring: branch `feat/detection-scoring`. `shop eval hide --set <set> --apply|--revert`
+- Task 8.0c — hide and detection scoring: **merged** 2026-12-24 (PR #89, squash ea22b94), tag `protocol-v1.4`. `shop eval hide --set <set> --apply|--revert`
   (`tools/shoptools/eval/hidden.py`), `shop eval detection --run <run ID> --set <set> [--control <run ID>]`
   (`tools/shoptools/eval/detection.py`): recall, precision, grid of D1, curve every 5 min, misses with reasons, excess flags.
   Protocol v1.4 (D20–D22, approved by the supervisor 2026-12-24; D22: test queries reported in D1 are set aside). The tools
   need the tag `m8-freeze` for `hidden-test` and `none`. Checks: 1,120 tools tests passed (30 new, with a fake shop and a
   fake Elasticsearch), lint, compose config. **Not run yet against the real shop or Elasticsearch** (stack down; `hide`
   changes the shop database): first real use with D1 (Task 8.0g).
+- Task 8.0d — "No results" for a signed-in administrator: branch `fix/admin-search-claim`. **Not an administrator bug**: the event of
+  that search (2026-12-18 00:48:36) says `odoo_fallback`; Elasticsearch missed the 0.5 s limit on a first search. Not reproduced
+  on the campaign stack (4 queries, 4 times each, administrator and anonymous). One module test added, 152 passed; the report's
+  source is corrected, **`main.pdf` is not rebuilt**. The slow first search goes to 8.0e.
+- **Campaign stack** (2026-12-24): Compose project `lost-demand-m8` with its own volumes, same ports, so only one stack runs at a
+  time. Use it with `COMPOSE_PROJECT_NAME=lost-demand-m8`. It holds `baseline-catalog` restored, the module upgraded (19.0.0.12.0)
+  and the index rebuilt. The demo's volumes (`odoo-search-lost-demand_*`) are not changed. **Demo commit: ea22b94.**
 - Merged since M7: PR #84 (demo script, informal speed readings), #85 (demo timing), #86 (final LaTeX report, 032141b). The Big
   Data demo film is done.
 - Milestone: **M7 released 2026-12-17**: docs PR #81 squash commit 08b9489 on `develop`; release PR #82
@@ -1281,11 +1288,10 @@ Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0c (hide, d
 - **Working mode (supervisor, 2026-12-24; replaces the "15 % budget, lean mode" note):** work normally, with the usual
   checks. Shorten, split or parallelise any run over 1 hour without making it unreliable, and say what was reduced; if
   the protocol requires the long version, ask first.
-- **Until the ERP exam is over (Saturday 2026-12-26):** no change in `addons/` (the shop loads it from the working folder), no
-  module upgrade on the shop database, no snapshot restore, no key rotation, no deletion of film files.
-- **Task 8.0c is in review** (PR to `develop`). It is the last M8 task that can be done before the exam. After the merge: tag
-  `protocol-v1.4` on the squash commit (supervisor's go).
-- After the exam, each with its own "go": 8.0d (administrator "No results" bug), 8.0e (speed), 8.0f (dashboards), 8.0g (new baseline, campaign D1).
+- **Supervisor, 2026-12-24:** finish M8 and M9 now, and keep what the demo, the report and the presentation need. So: all work runs on
+  the campaign stack; the demo database and events, `main.pdf`, `images/stills/` and the film files stay untouched; no key
+  rotation before the exam (Saturday 2026-12-26). For the demo: check out ea22b94, then `uv run shop up` without `COMPOSE_PROJECT_NAME`.
+- **Next task: 8.0e** (speed with 4 workers, and the slow first search), then 8.0f, 8.0g, the freeze (8.1) and the campaigns.
 - Dashboard loads before 2027-01-10 (the replayed events leave "last 30 days" in mid-January).
 - Never delete `docs/report/latex/main.pdf` and `images/stills/`: git-ignored, only on this laptop.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
