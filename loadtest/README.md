@@ -5,8 +5,8 @@ guest checkout with the demo payment provider (Task 5.2); run profiles and repor
 
 | File | What it is |
 |---|---|
-| `shopper_model.toml` | The model's settings (`docs/ai/04_DATA_SEARCH_EVALUATION.md` §9): seed, Zipf popularity, typo rate, zero-result retry, click attractiveness by label, think time |
-| `profiles.toml` | Run profiles (`smoke` 5 shoppers 2 min, `load` 50 shoppers 10 min; `detection` and `speed` in M8) and the WSL settings |
+| `shopper_model.toml` | The model's settings (`docs/ai/04_DATA_SEARCH_EVALUATION.md` §9): seed, Zipf popularity, typo rate, zero-result retry, click attractiveness by label, think time; variants (`noisy`) |
+| `profiles.toml` | Run profiles (informal: `smoke` 5 shoppers 2 min, `load` 50 shoppers 10 min; campaigns: `detection`, `detection-short`, `detection-noisy`, `speed`) and the WSL settings |
 | `locustfile.py` | One Locust user class: one visit = a fresh Odoo session, searches, clicks, cart, checkout (the routes are listed in its docstring) |
 | `../tools/shoptools/shoppers.py` | The decisions (query choice, typos, clicks), tested in `tools/tests/test_shoppers.py` without Locust |
 
@@ -46,7 +46,34 @@ The command runs on Windows and starts Locust in WSL by itself (`wsl.exe --exec`
 writes `results/shoppers-<profile>-<UTC time>/` (git-ignored): Locust's CSV statistics, `report.html`,
 `stats.json`, `locust.log`, and `run.json` (commit, profile, shopper model, seed, versions, data checksums,
 machine). It prints the count, error rate, p50 and p95 per request, the search page first, and fails if a request
-failed. These are informal readings: the reported speed measurement (E3) is the `speed` profile of M8.
+failed. The speeds of these profiles are informal readings: the reported measurement (E3) is the `speed` profile.
+
+`run.json` also records how the shop is set up (`shop_setup`: Odoo workers, background order e-mails, memory limits),
+and `requests.csv` holds one row per request (start in seconds since the start of the test, response time, failed or not).
+
+## Campaign runs (M8, protocol v1.3)
+
+| Campaign | Command | Length |
+|---|---|---|
+| D1, D2, D3 | `uv run shop shoppers run --profile detection` | 45 min |
+| D4, D5 | `uv run shop shoppers run --profile detection-short --traffic traffic-2` (then `traffic-3`) | 20 min |
+| D6 | `uv run shop shoppers run --profile detection-noisy` | 20 min |
+| E3, three repetitions | `uv run shop shoppers run --profile speed --traffic traffic-1` (then `traffic-2`, `traffic-3`) | 2 + 10 min |
+
+A traffic stream (`traffic-1`…) fixes the shoppers' choices: two runs with the same stream have the same shoppers. What
+is hidden, the baseline and the job are the campaign's own steps, not the profile's. A campaign run on a working copy
+with changes prints a warning: it cannot be reported.
+
+The `speed` profile needs 4 Odoo workers and background order e-mails, and refuses to start otherwise:
+
+```powershell
+docker compose -f compose.yaml -f compose.loadtest.yaml up -d --wait odoo
+uv run shop shoppers run --profile speed --traffic traffic-1
+uv run shop up
+```
+
+The last command puts the development server back. The reported figures (`measured` in `run.json`) are the requests started
+in the 10 minutes after the warm-up. `report.html` and Locust's CSV files cover the whole run.
 
 The stack must be up (`uv run shop up` on Windows) and `data/processed/` built (`uv run shop data build-slice`).
 

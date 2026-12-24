@@ -365,6 +365,11 @@ Labels come from the qrels via the id map (ESCI ID ↔ Odoo template ID). Implem
 `tools/shoptools/shoppers.py` (decisions, tested without Locust), `loadtest/shopper_model.toml`,
 `loadtest/locustfile.py`; each visit is a fresh Odoo session; each shopper draws from its own seeded stream.
 
+Noisy variant (protocol §5.3, campaign D6; Task 8.0b, `[variants.noisy]` of the model file): attractiveness E 0.4, S 0.25,
+C 0.15, I 0.10, unjudged 0.10. The protocol's "5 % random clicks" is built as: after a search with results, with probability
+0.05, one extra click on any result of the page not clicked yet, on top of the 2 clicks. The default model is unchanged.
+Campaign runs name their traffic stream (`traffic-1`…): the same stream gives the same shoppers' choices.
+
 ## 10. Kibana dashboards (FR7)
 
 Default filter on dashboards 0–6: `source: shop and not traffic: (eval or probe)`. Auto-refresh 5 s on live dashboards.
@@ -453,6 +458,10 @@ Secondary metric: recall of the out-of-stock signal on the out-of-stock set.
 Baseline restored; 4 Odoo workers (`01` §5.3, protocol v1.3); 2-minute warm-up; Locust `speed` profile: 50 users,
 spawn rate 5/s, 10 minutes, search-heavy mix; three repetitions. Metrics: search-page p50/p95/p99 and failure rate (Locust),
 `took_ms` p95 from the run's search events. Record the machine profile, RAM profile and settings.
+As built (Task 8.0b): `uv run shop shoppers run --profile speed --traffic traffic-<n>` refuses to start without 4 Odoo workers
+(`compose.loadtest.yaml`) and background order e-mails. The figures come from `requests.csv`, one row per request: the
+requests **started** in the 10 minutes after the warm-up, percentiles by nearest rank. Requests of the warm-up and of the
+last visits, when shoppers leave, are not counted.
 
 ### 11.4 Freshness (targets: event < 10 s; product change < 60 s)
 
