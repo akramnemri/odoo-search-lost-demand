@@ -408,3 +408,10 @@ Found while building and testing:
 | Campaigns would have leaked into each other | the job looks back 7 days, and restoring the database leaves the events in Elasticsearch | the scoring adds the run ID to every request of the module's own detection code | a database snapshot is not a snapshot of the whole system |
 | A crash in the middle of hiding would leave products unpublished with no trace of which | hundreds of products are written in batches | the list is saved before the first write; the revert reads it and can run twice | write the undo before the change |
 | A summary table would make the next campaign unreportable | reported runs need a clean commit, and the scoring writes a tracked file | documented: commit the table before the next run (`loadtest/README.md`) | look at the whole sequence of a campaign, not at one command |
+
+## M8 — Task 8.0d (the "administrator" bug that was not one)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| "A signed-in administrator gets No results", written in the report as a known bug | one search on 2026-12-18 00:48:36. Its event says `engine: odoo_fallback`: Elasticsearch, idle until then, missed the 0.5 s limit and Odoo's own search answered, which finds nothing for "royal blue bedspreads". The two searches that worked 13 s later were anonymous **and** warm | no code change: on a separate stack the administrator and an anonymous shopper got the same engine and counts on 4 queries, 4 times each, also after an Elasticsearch restart; a module test locks it (`test_a_signed_in_administrator_sees_what_a_shopper_sees`); the report's sentence is corrected | two things differed between the failing and the working search; change one at a time. The shop's own events held the answer from the first minute |
+| The first search after a quiet period can fall back | cold Elasticsearch and a 0.5 s limit for the shopper | open: Task 8.0e, together with the speed measurements | a fallback that hides an error also hides its cause: read the engine before blaming the page |

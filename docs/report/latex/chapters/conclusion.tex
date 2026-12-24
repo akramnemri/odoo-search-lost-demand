@@ -31,9 +31,9 @@ second and are explored in Kibana.
   we chose one and recorded the trade-off (Chapter~4).
   \item \textbf{Shop owners' needs.} The planned interviews with shop owners were cancelled; their needs come from
   public sources only.
-  \item \textbf{Known bugs.} A signed-in administrator gets ``No results'' in the shop search, and Odoo's own
-  autocomplete finds nothing for typos. Both are logged and will be fixed after the exams. The first search after
-  an Elasticsearch restart can fall back to Odoo's search for a while.
+  \item \textbf{Known limits of the search.} Odoo's own autocomplete finds nothing for typos. The first search after a
+  quiet period or an Elasticsearch restart can miss the 0.5-second limit; Odoo's own search then answers, and shows
+  ``No results'' for words it cannot match.
 \end{itemize}
 
 \paragraph{Next steps.} The evaluation campaign comes first: search quality on the hidden test queries, detection
