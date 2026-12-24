@@ -34,12 +34,15 @@ class FakeDetectionClient:
 
     def __init__(self, demand):
         self.demand = demand
+        self.catalog = []  # product IDs that answer a search of the product index (Task 9.3)
         self.indices = []
         self.down = False
 
     def search(self, index, body):
         if self.down:
             raise FakeEsError("ConnectionError: connection refused")
+        if index == "shop-products":
+            return {"hits": {"hits": [{"_id": str(number)} for number in self.catalog]}}
         self.indices.append(index)
         group = body["aggs"]["g"]
         if "after" in group["composite"]:

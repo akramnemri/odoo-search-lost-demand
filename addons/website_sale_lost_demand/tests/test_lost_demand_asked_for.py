@@ -1,4 +1,4 @@
-"""Basic "customers asked for" entries (Task 6.3b): made by the lost-demand job for the queries that found
+"""The "customers asked for" list (Tasks 6.3b and 9.3): made by the lost-demand job for the queries that found
 nothing useful and the out-of-stock products without a vendor; marked handled, ignored or reopened by buyers.
 Buttons are called through `call_kw`, as the web client does.
 
@@ -206,3 +206,91 @@ class TestAskedFor(TransactionCase):
             self.AskedFor.with_user(self.buyer).create({"kind": "query", "key": "by hand"})
         with self.assertRaises(AccessError):
             teapot.with_user(self.buyer).unlink()
+
+    # --- candidates and direct actions (Task 9.3) ---
+
+    def with_candidate(self, **values):
+        product = self.env["product.template"].create(
+            {"name": "Zqa teapot", "type": "consu", "sale_ok": True, "is_published": False, **values}
+        )
+        self.client.catalog = [product.id]
+        self.Run._run_job("cron", end=END)
+        return product, self.entry("query", "teapot")
+
+    def test_the_job_finds_products_of_the_full_catalog(self):
+        product, teapot = self.with_candidate()
+
+        self.assertEqual(teapot.candidate_ids, product)
+        self.assertEqual((teapot.candidate_count, teapot.unpublished_candidate_count), (1, 1))
+        product.is_published = True
+        self.assertEqual(teapot.unpublished_candidate_count, 0)
+        self.assertFalse(self.entry("product", self.orphan.id).candidate_ids)
+
+    def test_the_lookup_includes_unpublished_products(self):
+        asked = []
+        search = self.client.search
+        self.client.search = lambda index, body: asked.append((index, body)) or search(index, body)
+        self.Run._run_job("cron", end=END)
+
+        body = next(body for index, body in asked if index == "shop-products")
+        self.assertNotIn({"term": {"published": True}}, body["query"]["bool"]["filter"])
+
+    def test_find_products_on_demand_and_during_an_outage(self):
+        self.Run._run_job("cron", end=END)
+        teapot = self.entry("query", "teapot")
+        self.client.catalog = [self.kettle.id]
+        self.call("action_find_candidates", teapot)
+        self.assertEqual(teapot.candidate_ids, self.kettle)
+
+        self.client.down = True
+        with self.assertRaises(UserError):
+            self.call("action_find_candidates", teapot)
+        self.assertEqual(teapot.candidate_ids, self.kettle)  # the last answer stays
+
+    def test_publishing_a_candidate_handles_the_entry(self):
+        product, teapot = self.with_candidate()
+        product_manager = new_test_user(
+            self.env,
+            login="zqa_products",
+            groups="base.group_user,purchase.group_purchase_user,product.group_product_manager,"
+            "website.group_website_restricted_editor",
+        )
+        candidate = product.with_user(product_manager).with_context(lost_demand_asked_for_id=teapot.id)
+        candidate.action_lost_demand_publish()
+
+        self.assertTrue(product.is_published)
+        self.assertEqual((teapot.state, teapot.action_taken), ("handled", "published"))
+        self.assertEqual(teapot.decided_by, product_manager)
+
+    def test_a_buyer_without_product_rights_cannot_publish(self):
+        product, teapot = self.with_candidate()
+        with self.assertRaises(AccessError):
+            product.with_user(self.buyer).with_context(
+                lost_demand_asked_for_id=teapot.id
+            ).action_lost_demand_publish()
+        self.assertEqual(teapot.state, "new")
+
+    def test_saving_the_synonym_or_the_product_handles_the_entry(self):
+        self.Run._run_job("cron", end=END)
+        teapot = self.entry("query", "teapot")
+
+        action = teapot.action_add_synonym()
+        self.assertEqual((action["res_model"], teapot.state), ("lost_demand.synonym", "new"))
+        form = Form(self.env["lost_demand.synonym"].with_context(**action["context"]))
+        self.assertEqual(form.terms, "teapot")
+        form.terms = "teapot, zqxkettle"
+        form.save()
+        self.assertEqual((teapot.state, teapot.action_taken), ("handled", "synonym"))
+        self.assertEqual(teapot.note, "teapot, zqxkettle")
+
+        teapot.action_reopen()
+        action = teapot.action_create_product()
+        product = self.env["product.template"].with_context(**action["context"]).create({"name": "Teapot"})
+        self.assertEqual((teapot.state, teapot.action_taken), ("handled", "created"))
+        self.assertEqual(teapot.note, product.display_name)
+
+    def test_other_synonyms_and_products_change_no_entry(self):
+        self.Run._run_job("cron", end=END)
+        self.env["lost_demand.synonym"].create({"terms": "zqxone, zqxtwo"})
+        self.env["product.template"].create({"name": "Zqa other"})
+        self.assertEqual(self.entry("query", "teapot").state, "new")

@@ -78,7 +78,14 @@ class LostDemandSynonym(models.Model):
     def create(self, vals_list):
         records = super().create(vals_list)
         self._request_sync()
+        if len(records) == 1:  # from "Add synonym" on a customers-asked-for entry (Task 9.3)
+            self.env["lost_demand.asked_for"]._answered_by("synonym", records)
         return records
+
+    @api.depends("terms")
+    def _compute_display_name(self):
+        for record in self:
+            record.display_name = record.terms or ""
 
     def write(self, vals):
         result = super().write(vals)

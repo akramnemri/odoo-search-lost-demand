@@ -53,7 +53,15 @@ class ProductTemplate(models.Model):
     def create(self, vals_list):
         templates = super().create(vals_list)
         _queue(self.env)._enqueue(templates.ids)
+        if len(templates) == 1:  # from "Create product" on a customers-asked-for entry (Task 9.3)
+            self.env["lost_demand.asked_for"]._answered_by("created", templates)
         return templates
+
+    def action_lost_demand_publish(self):
+        """ "Publish" on a candidate of a customers-asked-for entry: Odoo's own rights on products apply."""
+        self.ensure_one()
+        self.is_published = True
+        self.env["lost_demand.asked_for"]._answered_by("published", self)
 
     def write(self, vals):
         result = super().write(vals)

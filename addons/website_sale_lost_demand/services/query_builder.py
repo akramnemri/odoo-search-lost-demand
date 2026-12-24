@@ -120,6 +120,8 @@ class SearchFilters:
     website_id: int
     # The selected category and its subcategories; empty: no category filter.
     category_ids: tuple[int, ...] = ()
+    # False: the full catalog, unpublished products too. For a buyer, never for a shopper (Task 9.3).
+    published_only: bool = True
 
 
 def clean_query(text: str | None) -> str:
@@ -134,7 +136,6 @@ def clean_query(text: str | None) -> str:
 def shopper_filters(filters: SearchFilters) -> list[dict[str, Any]]:
     """What a shopper may find: published, on this website, in the chosen categories."""
     clauses: list[dict[str, Any]] = [
-        {"term": {"published": True}},
         {
             "bool": {
                 "should": [
@@ -145,6 +146,8 @@ def shopper_filters(filters: SearchFilters) -> list[dict[str, Any]]:
             }
         },
     ]
+    if filters.published_only:
+        clauses.insert(0, {"term": {"published": True}})
     if filters.category_ids:
         clauses.append({"terms": {"category_ids": sorted(set(filters.category_ids))}})
     return clauses

@@ -27,7 +27,7 @@ class SwitchableClient(FakeDetectionClient):
 
     def search(self, index, body):
         response = super().search(index, body)
-        if not self.teapot:
+        if not self.teapot and "aggregations" in response:
             buckets = response["aggregations"]["g"]["buckets"]
             response["aggregations"]["g"]["buckets"] = [b for b in buckets if b["key"].get("q") != "teapot"]
         return response
