@@ -10,6 +10,7 @@ from . import (
     test_product_brand,
     test_product_index,
     test_product_index_es,
+    test_search_bar,
     test_settings_page,
     test_shop_search,
     test_shop_search_es,

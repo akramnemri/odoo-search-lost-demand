@@ -162,9 +162,22 @@ class FakeSearchClient:
         self.down = False
         self.hang = None  # a threading.Event to make calls hang
         self.requests = []
+        self.popular = []  # popular searches of the search bar (Task 9.1)
 
     def options(self, request_timeout):
         return self
+
+    def msearch(self, searches):
+        """The search bar's request: popular searches, then products."""
+        body = searches[3]
+        products = self.search(searches[2]["index"], body)
+        products["hits"]["total"] = {"value": len(self.ranked)}
+        return {
+            "responses": [
+                {"hits": {"hits": [{"_source": {"query": query}} for query in self.popular]}},
+                products,
+            ]
+        }
 
     def search(self, index, body):
         self.requests.append({"index": index, **body})

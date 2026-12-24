@@ -131,7 +131,8 @@ def clean_query(text: str | None) -> str:
     return " ".join(kept.split())[:MAX_QUERY_CHARS].strip()
 
 
-def _filters(filters: SearchFilters) -> list[dict[str, Any]]:
+def shopper_filters(filters: SearchFilters) -> list[dict[str, Any]]:
+    """What a shopper may find: published, on this website, in the chosen categories."""
     clauses: list[dict[str, Any]] = [
         {"term": {"published": True}},
         {
@@ -212,8 +213,10 @@ def _tuned_match(text: str, tuned: TunedConfig) -> dict[str, Any]:
 def _query(engine: str, text: str, filters: SearchFilters, tuned: TunedConfig) -> dict[str, Any]:
     if engine == ES_PLAIN:
         plain = {"multi_match": {"query": text, "fields": list(PLAIN_FIELDS)}}
-        return {"bool": {"must": [plain], "filter": _filters(filters)}}
-    query: dict[str, Any] = {"bool": {"must": [_tuned_match(text, tuned)], "filter": _filters(filters)}}
+        return {"bool": {"must": [plain], "filter": shopper_filters(filters)}}
+    query: dict[str, Any] = {
+        "bool": {"must": [_tuned_match(text, tuned)], "filter": shopper_filters(filters)}
+    }
     should: list[dict[str, Any]] = []
     if tuned.name_phrase_boost is not None:
         should.append({"match_phrase": {"name": {"query": text, "boost": tuned.name_phrase_boost}}})

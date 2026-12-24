@@ -11,5 +11,7 @@ from . import (
     res_config_settings,
     sale_order,
     stock_quant,
+    suggestion,
     synonym,
+    website,
 )

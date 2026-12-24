@@ -61,11 +61,13 @@ es POST /_security/user/kibana_system/_password "{\"password\": \"${KIBANA_SYSTE
 # auto_configure nobody can create `shop-events` by writing to it (a plain index without our rules).
 echo "es-setup: role odoo_app (the Odoo module)"
 # monitor: settings-page status (version, license, health). manage_search_synonyms: synonym sets (Task 3.6).
+# shop-suggestions: popular searches of the search bar, rebuilt by the module (Task 9.1).
 # manage on shop-products*: versioned indices and the alias swap (Task 3.1).
 es PUT /_security/role/odoo_app '{
   "cluster": ["monitor", "manage_search_synonyms"],
   "indices": [
     {"names": ["shop-products*"], "privileges": ["create_index", "read", "write", "manage", "view_index_metadata"]},
+    {"names": ["shop-suggestions"], "privileges": ["create_index", "read", "write", "manage"]},
     {"names": ["shop-events"], "privileges": ["create_doc", "read", "view_index_metadata"]}
   ]
 }' > /dev/null
