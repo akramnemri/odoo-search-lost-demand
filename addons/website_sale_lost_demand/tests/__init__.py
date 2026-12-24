@@ -2,6 +2,7 @@ from . import (
     test_cart_events,
     test_es_integration,
     test_events,
+    test_facets,
     test_index_sync,
     test_lost_demand_asked_for,
     test_lost_demand_detector,

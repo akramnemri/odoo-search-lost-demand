@@ -224,6 +224,8 @@ class SearchFilters:
     category_id: int | None = None
     price_min: float | None = None
     price_max: float | None = None
+    brand: str | None = None
+    in_stock_only: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -309,6 +311,8 @@ def search_event(
         "category_id": filters.category_id,
         "price_min": filters.price_min,
         "price_max": filters.price_max,
+        "brand": filters.brand,
+        "in_stock_only": filters.in_stock_only,
     }
     chosen = {name: value for name, value in chosen.items() if value is not None}
     if chosen:

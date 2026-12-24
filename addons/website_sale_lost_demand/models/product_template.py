@@ -15,6 +15,7 @@ Index hooks (Task 3.2): every override calls `super()` first and then only adds 
 """
 
 from odoo import api, fields, models
+from odoo.tools.sql import escape_psql
 
 # Template fields that change a document (services/product_index.py, build_document) or whether the product
 # is indexed at all (`lost_demand.product.index._indexable_domain`, plus `active`).
@@ -48,6 +49,17 @@ class ProductTemplate(models.Model):
     brand = fields.Char(
         string="Brand", help="Brand of the product, as in the source catalog (ESCI for the demo shop)."
     )
+
+    @api.model
+    def _search_get_detail(self, website, order, options):
+        """The shop's own filters plus the brand (every search) and the stock (when Odoo answers): Task 9.2.
+        Odoo 19.0: website_sale/models/product_template.py builds `base_domain`, applied to every search."""
+        detail = super()._search_get_detail(website, order, options)
+        if options.get("lost_demand_brand"):
+            detail["base_domain"].append([("brand", "=ilike", escape_psql(options["lost_demand_brand"]))])
+        if options.get("lost_demand_in_stock"):
+            detail["base_domain"].append(["|", ("is_storable", "=", False), ("qty_available", ">", 0)])
+        return detail
 
     @api.model_create_multi
     def create(self, vals_list):
