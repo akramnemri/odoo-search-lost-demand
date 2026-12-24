@@ -392,3 +392,10 @@ Found while building and testing:
 | The informal speed runs under 50 shoppers cannot be compared: the last one (`results/summary/dashboard-load-30d.md`) is far slower than the best one of M5 | `run.json` does not record the number of Odoo workers; `STATUS.md` says Odoo was back on `workers = 0` after the M5 runs, so the last one was probably on the development setup (not proven) | protocol v1.3: 4 workers, recorded in the run (Task 8.0b) | record every setting that changes the result, not only the ones of the tool |
 | Every run was marked as made on a changed working copy | the check counts untracked files, and one folder stays untracked on purpose | that folder is excluded in the laptop's local git settings; the check stays strict | a warning that is always on hides the real cases |
 | The default threshold of the unsatisfied signal and the detection denominator do not fit together | a hidden product counts from 3 searches, but the signal needs 5 unsatisfied ones: queries searched 3 or 4 times are misses by construction unless they return nothing | the grid of campaign D1 includes 3 and 4 (protocol v1.3 §5.3) | check that a target is reachable before measuring against it |
+
+## M8 — Task 8.0b (campaign profiles)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Locust cannot leave a 2-minute warm-up out of its statistics | its `--reset-stats` option resets when every shopper has started (10 s here); its figures also include the last visits, after the run time, when fewer and fewer shoppers load the shop | the Locust file writes one row per request (`requests.csv`); the figures come from the requests started in the measured time | keep the raw measurements: another window can then be computed without another run |
+| Two campaigns meant to have the same traffic would have had different shoppers | the random stream of a shopper was named after the run ID, which holds the start time | campaign runs name their stream (`traffic-1`…), as the protocol says | a seed is reproducible only if everything mixed into it is |

@@ -20,6 +20,10 @@ Every request carries the load-test key, `traffic: virtual` and the run ID (docs
 §6), so the module tags its events `traffic=virtual` with `labels.run_id`. Run ID: `LOST_DEMAND_RUN_ID`, or
 `locust-<UTC time>` when unset.
 
+Set by `shop shoppers run` (Task 8.0b): `LOST_DEMAND_TRAFFIC_STREAM`, the seeded stream of the shoppers'
+choices (protocol §3; the run ID when unset); `LOST_DEMAND_SHOPPER_VARIANT`, a variant of the shopper model;
+`LOST_DEMAND_REQUEST_LOG`, the file that receives one row per request (shoptools/request_log.py).
+
 Run it from WSL (loadtest/README.md): `locust -f loadtest/locustfile.py`, then open http://localhost:8089.
 """
 
@@ -33,9 +37,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from locust import HttpUser, task
+from locust import HttpUser, events, task
 
-from shoptools import shoppers, stack
+from shoptools import request_log, shoppers, stack
 from shoptools.envfile import parse_env
 from shoptools.eval.baseline_search import BaselineError, parse_shop_page
 
@@ -65,14 +69,21 @@ def _load_test_key() -> str:
     return key
 
 
-MODEL = shoppers.read_model(REPO_ROOT)
+MODEL = shoppers.read_model(REPO_ROOT, os.environ.get("LOST_DEMAND_SHOPPER_VARIANT", ""))
 POOL, LABELS = shoppers.read_traffic_pool(REPO_ROOT)
 SAMPLER = shoppers.QuerySampler(POOL, MODEL.zipf_s, MODEL.seed)
 RUN_ID = os.environ.get("LOST_DEMAND_RUN_ID") or datetime.now(UTC).strftime("locust-%Y%m%dT%H%M%SZ")
+TRAFFIC_STREAM = os.environ.get("LOST_DEMAND_TRAFFIC_STREAM") or RUN_ID
 HEADERS = {KEY_HEADER: _load_test_key(), TRAFFIC_HEADER: "virtual", RUN_HEADER: RUN_ID}
 _SHOPPER_NUMBERS = itertools.count(1)
 # (country id, state id) of the synthetic guest address, read once from the shop and shared by all shoppers.
 _ADDRESS_IDS: list[tuple[int, int]] = []
+
+if os.environ.get("LOST_DEMAND_REQUEST_LOG"):
+    _LOG = request_log.RequestLogWriter(Path(os.environ["LOST_DEMAND_REQUEST_LOG"]), time.monotonic)
+    events.test_start.add_listener(lambda **_: _LOG.restart())
+    events.request.add_listener(_LOG.on_request)
+    events.quitting.add_listener(lambda **_: _LOG.close())
 
 
 class Shopper(HttpUser):
@@ -80,7 +91,7 @@ class Shopper(HttpUser):
 
     def on_start(self) -> None:
         self.number = next(_SHOPPER_NUMBERS)
-        self.rng = shoppers.shopper_rng(MODEL.seed, RUN_ID, self.number)
+        self.rng = shoppers.shopper_rng(MODEL.seed, TRAFFIC_STREAM, self.number)
         self.visits = 0
 
     def wait_time(self) -> float:  # between two visits

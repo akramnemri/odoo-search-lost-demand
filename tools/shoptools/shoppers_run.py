@@ -4,14 +4,18 @@ Locust runs in WSL (supervisor's choice, 2026-12-15; loadtest/README.md); this c
 the other tools and starts it through `wsl.exe`. The arguments go one by one with `--exec` (no shell between,
 so the spaces of the repository path stay intact); Windows paths become WSL paths with `wslpath -a`.
 
-Profiles: `loadtest/profiles.toml` (smoke, load; detection and speed are placeholders until M8).
+Profiles: `loadtest/profiles.toml`: smoke and load (informal), detection, detection-short, detection-noisy and
+speed (the M8 campaigns, protocol v1.3). A campaign profile names its traffic streams (`--traffic`).
 
 Outputs (git-ignored): `results/shoppers-<profile>-<UTC time>/` with Locust's `locust_stats.csv`,
 `locust_stats_history.csv`, `locust_failures.csv`, `locust_exceptions.csv`, `report.html`, `stats.json`,
-`locust.log`, and `run.json` (docs/ai/04_DATA_SEARCH_EVALUATION.md §12). The run ID goes to the shop in the
+`locust.log`, `requests.csv` (one row per request, request_log.py) and `run.json`
+(docs/ai/04_DATA_SEARCH_EVALUATION.md §12). The run ID goes to the shop in the
 `X-Lost-Demand-Run` header, so the events of the run carry it in `labels.run_id`.
 
-The printed summary is an informal reading (M5): the reported speed measurement is E3, in M8.
+`run.json` records how the shop is set up (odoo_setup.py). The `speed` profile refuses to start on another
+set-up than the protocol's, and its figures come from `requests.csv`, without the warm-up and the last visits.
+The summary of the other profiles is an informal reading of the speed.
 """
 
 from __future__ import annotations
@@ -31,7 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from shoptools import events, shoppers, snapshot, stack
+from shoptools import events, odoo_setup, request_log, shoppers, snapshot, stack
 from shoptools.eval import ndcg
 
 PROFILES_FILE = Path("loadtest") / "profiles.toml"
@@ -57,8 +61,11 @@ class Profile:
     description: str
     users: int = 0
     spawn_rate: float = 0.0
-    run_time_s: int = 0
-    placeholder: str = ""  # the milestone that defines it; a placeholder cannot run
+    run_time_s: int = 0  # without the warm-up
+    warmup_s: int = 0  # before the run time; its requests are not in the reported figures
+    traffic_streams: tuple[str, ...] = ()  # the streams a run may use; none = the run ID (informal profiles)
+    shopper_variant: str = ""  # a variant of the shopper model; "" = the default model
+    odoo_workers: int = 0  # needed by the measurement; 0 = any number, only recorded
 
 
 @dataclass(frozen=True)
@@ -88,18 +95,19 @@ def parse_profiles(parsed: Mapping[str, Any]) -> tuple[dict[str, Profile], WslSe
         wsl = WslSettings(str(parsed["wsl"]["distro"]), str(parsed["wsl"]["environment"]).strip("/"))
         profiles: dict[str, Profile] = {}
         for name, values in parsed["profiles"].items():
-            if "placeholder" in values:
-                profiles[name] = Profile(
-                    name, str(values["description"]), placeholder=str(values["placeholder"])
-                )
-                continue
             profile = Profile(
                 name,
                 str(values["description"]),
                 users=int(values["users"]),
                 spawn_rate=float(values["spawn_rate"]),
                 run_time_s=int(values["run_time_s"]),
+                warmup_s=int(values.get("warmup_s", 0)),
+                traffic_streams=tuple(str(stream) for stream in values.get("traffic_streams", ())),
+                shopper_variant=str(values.get("shopper_variant", "")),
+                odoo_workers=int(values.get("odoo_workers", 0)),
             )
+            if profile.warmup_s < 0 or profile.odoo_workers < 0:
+                raise ShoppersRunError(f"profile {name}: warmup_s and odoo_workers cannot be negative")
             if profile.users < 1 or profile.spawn_rate <= 0 or profile.run_time_s < 1:
                 raise ShoppersRunError(f"profile {name}: users, spawn_rate and run_time_s must be positive")
             profiles[name] = profile
@@ -121,9 +129,40 @@ def choose_profile(profiles: Mapping[str, Profile], name: str) -> Profile:
     profile = profiles.get(name)
     if profile is None:
         raise ShoppersRunError(f"no profile {name!r}; profiles: {', '.join(sorted(profiles))}")
-    if profile.placeholder:
-        raise ShoppersRunError(f"profile {name!r} is a placeholder: it is defined in {profile.placeholder}")
     return profile
+
+
+def choose_traffic(profile: Profile, wanted: str | None) -> str:
+    """The traffic stream of a run; "" for a profile without streams."""
+    streams = profile.traffic_streams
+    if wanted is None:
+        if len(streams) > 1:
+            raise ShoppersRunError(f"profile {profile.name!r} needs --traffic: {', '.join(streams)}")
+        return streams[0] if streams else ""
+    if wanted not in streams:
+        allowed = ", ".join(streams) or "none, its shoppers follow the run ID"
+        raise ShoppersRunError(
+            f"profile {profile.name!r} has no traffic stream {wanted!r}; streams: {allowed}"
+        )
+    return wanted
+
+
+def check_setup(profile: Profile, setup: odoo_setup.ShopSetup | None, problem: str) -> None:
+    """A measurement needs its set-up (protocol v1.3, D16); the other profiles only record it."""
+    if not profile.odoo_workers:
+        return
+    if setup is None:
+        raise ShoppersRunError(f"profile {profile.name!r} must know the shop's set-up: {problem}")
+    if setup.odoo_workers != profile.odoo_workers:
+        raise ShoppersRunError(
+            f"profile {profile.name!r} needs {profile.odoo_workers} Odoo workers, the shop runs with "
+            f"{setup.odoo_workers}: start it with compose.loadtest.yaml (loadtest/README.md)"
+        )
+    if not setup.async_emails:
+        raise ShoppersRunError(
+            f"profile {profile.name!r} needs the order e-mails in the background (sale.async_emails): "
+            "with workers, their PDFs can block the whole shop (docs/report/kit/engineering-log.md, M5)"
+        )
 
 
 def _wsl(wsl: WslSettings, *args: str) -> list[str]:
@@ -174,7 +213,7 @@ def locust_version(wsl: WslSettings, run: Runner = subprocess.run) -> str:
 
 
 def locust_command(
-    wsl: WslSettings, profile: Profile, repo_wsl: str, folder_wsl: str, run_id: str
+    wsl: WslSettings, profile: Profile, repo_wsl: str, folder_wsl: str, run_id: str, traffic: str = ""
 ) -> list[str]:
     """The `wsl.exe` command line of a headless run (no shell: each argument is passed as it is)."""
     return [
@@ -186,6 +225,9 @@ def locust_command(
         "--exec",
         "env",
         f"LOST_DEMAND_RUN_ID={run_id}",
+        f"LOST_DEMAND_TRAFFIC_STREAM={traffic}",
+        f"LOST_DEMAND_SHOPPER_VARIANT={profile.shopper_variant}",
+        f"LOST_DEMAND_REQUEST_LOG={folder_wsl}/{request_log.FILE_NAME}",
         *_locust_in_environment(wsl),
         "-f",
         LOCUSTFILE.as_posix(),
@@ -195,7 +237,7 @@ def locust_command(
         "--spawn-rate",
         f"{profile.spawn_rate:g}",
         "--run-time",
-        f"{profile.run_time_s}s",
+        f"{profile.warmup_s + profile.run_time_s}s",
         "--stop-timeout",
         str(STOP_TIMEOUT_S),
         "--only-summary",
@@ -241,13 +283,27 @@ def ordered(rows: Sequence[StatsRow]) -> list[StatsRow]:
 def render_summary(run_id: str, profile: Profile, rows: Sequence[StatsRow]) -> str:
     lines = [
         f"{run_id}: {profile.users} shoppers, {profile.run_time_s} s "
-        "(informal reading; E3 is measured in M8)",
+        "(informal reading of the speed; E3 is the speed profile)",
         f"{'request':<46} {'count':>7} {'errors':>8} {'p50 ms':>8} {'p95 ms':>8}",
     ]
     for row in ordered(rows):
         lines.append(
             f"{row.name[:46]:<46} {row.requests:>7} {row.failure_rate:>7.1%} "
             f"{row.median_ms:>8.0f} {row.p95_ms:>8.0f}"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def render_measured(run_id: str, profile: Profile, rows: Sequence[request_log.WindowRow]) -> str:
+    lines = [
+        f"{run_id}: {profile.users} shoppers, {profile.run_time_s} s measured after a warm-up of "
+        f"{profile.warmup_s} s (E3, one repetition)",
+        f"{'request':<46} {'count':>7} {'errors':>8} {'p50 ms':>8} {'p95 ms':>8} {'p99 ms':>8}",
+    ]
+    for row in sorted(rows, key=lambda row: (row.name == AGGREGATED, row.name != SEARCH_ROW, row.name)):
+        lines.append(
+            f"{row.name[:46]:<46} {row.requests:>7} {row.failures / row.requests:>7.1%} "
+            f"{row.p50_ms:>8.0f} {row.p95_ms:>8.0f} {row.p99_ms:>8.0f}"
         )
     return "\n".join(lines) + "\n"
 
@@ -280,32 +336,51 @@ class Environment:
     shop_answers: Callable[[], bool] = _shop_answers
     elasticsearch_version: Callable[[Path], str] = _elasticsearch_version
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
+    shop_setup: Callable[[Path], odoo_setup.ShopSetup] = odoo_setup.read_setup
 
 
-def run_shoppers(repo_root: Path, profile_name: str, env: Environment | None = None) -> int:
+def run_shoppers(
+    repo_root: Path, profile_name: str, traffic: str | None = None, env: Environment | None = None
+) -> int:
     env = env or Environment()
     try:
         profiles, wsl = read_profiles(repo_root)
         profile = choose_profile(profiles, profile_name)
-        model = shoppers.read_model(repo_root)
+        stream = choose_traffic(profile, traffic)
+        model = shoppers.read_model(repo_root, profile.shopper_variant)
         if not env.shop_answers():
             raise ShoppersRunError(
                 f"the shop does not answer at {stack.ODOO_URL}: is the stack up? `uv run shop status`"
             )
+        setup, setup_problem = None, ""
+        try:
+            setup = env.shop_setup(repo_root)
+        except odoo_setup.SetupReadError as error:
+            setup_problem = str(error)
+        check_setup(profile, setup, setup_problem)
+        git = snapshot.git_sha(repo_root)
         version = locust_version(wsl, env.run)
         started_at = env.now()
         run_id = f"shoppers-{profile.name}-{started_at.strftime('%Y%m%dT%H%M%SZ')}"
         folder = repo_root / "results" / run_id
         folder.mkdir(parents=True, exist_ok=False)
         command = locust_command(
-            wsl, profile, wsl_path(wsl, repo_root, env.run), wsl_path(wsl, folder, env.run), run_id
+            wsl, profile, wsl_path(wsl, repo_root, env.run), wsl_path(wsl, folder, env.run), run_id, stream
         )
-    except ShoppersRunError as error:
+    except (ShoppersRunError, shoppers.ShopperError) as error:
         print(f"shop shoppers run: {error}", file=sys.stderr)
         return 1
 
+    if setup_problem:
+        print(f"shop shoppers run: set-up not recorded: {setup_problem}", file=sys.stderr)
+    if stream and git.endswith("-dirty"):
+        print(
+            "shop shoppers run: the working copy has changes: this run cannot be reported (protocol v1.3 §8)",
+            file=sys.stderr,
+        )
     print(
-        f"{run_id}: Locust in WSL ({wsl.distro}), {profile.users} shoppers for {profile.run_time_s} s ...",
+        f"{run_id}: Locust in WSL ({wsl.distro}), {profile.users} shoppers for "
+        f"{profile.warmup_s + profile.run_time_s} s ...",
         flush=True,
     )
     # No timeout: Locust stops itself after the run time and the stop timeout.
@@ -313,18 +388,30 @@ def run_shoppers(repo_root: Path, profile_name: str, env: Environment | None = N
     ended_at = env.now()
     stats_file = folder / "locust_stats.csv"
     rows = read_stats(stats_file) if stats_file.is_file() else []
-    git = snapshot.git_sha(repo_root)
+    measured: list[request_log.WindowRow] = []
+    measured_problem = ""
+    if profile.warmup_s:
+        try:
+            logged = request_log.read_requests(folder / request_log.FILE_NAME)
+            measured = request_log.window_rows(
+                logged, profile.warmup_s, profile.warmup_s + profile.run_time_s
+            )
+            measured_problem = "" if measured else "no request in the measured time"
+        except request_log.RequestLogError as error:
+            measured_problem = str(error)
     processed = repo_root / shoppers.PROCESSED
     meta = {
         "run_id": run_id,
         "kind": "shoppers",
         "git_sha": git.removesuffix("-dirty"),
         "git_dirty": git.endswith("-dirty"),
-        "command": f"uv run shop shoppers run --profile {profile.name}",
+        "command": f"uv run shop shoppers run --profile {profile.name}"
+        + (f" --traffic {stream}" if stream else ""),
         "config": {
             "profile": asdict(profile),
             "wsl": asdict(wsl),
             "shopper_model": asdict(model),
+            "traffic_stream": stream,
             "shopper_model_sha256": _sha256(repo_root / shoppers.MODEL_FILE),
             "profiles_sha256": _sha256(repo_root / PROFILES_FILE),
             "locustfile_sha256": _sha256(repo_root / LOCUSTFILE),
@@ -338,8 +425,11 @@ def run_shoppers(repo_root: Path, profile_name: str, env: Environment | None = N
         },
         "data": {name: _sha256(processed / name) for name in DATA_FILES if (processed / name).is_file()},
         "machine": ndcg._machine(repo_root),
+        "shop_setup": asdict(setup) if setup else None,
         "locust_exit_code": exit_code,
         "results": [asdict(row) for row in ordered(rows)],
+        # Only with a warm-up: the requests started in the measured time (request_log.py).
+        "measured": [asdict(row) for row in measured],
         "started_at": started_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ended_at": ended_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "seconds": round((ended_at - started_at).total_seconds(), 1),
@@ -353,7 +443,13 @@ def run_shoppers(repo_root: Path, profile_name: str, env: Environment | None = N
             file=sys.stderr,
         )
         return 1
-    print(render_summary(run_id, profile, rows), end="")
+    if measured_problem:
+        print(f"shop shoppers run: no measured figures: {measured_problem}", file=sys.stderr)
+        return 1
+    if measured:
+        print(render_measured(run_id, profile, measured), end="")
+    else:
+        print(render_summary(run_id, profile, rows), end="")
     # Flushed before any error line: stderr is not buffered, a piped stdout is.
     print(f"Run folder: results/{run_id}/ (report.html, run.json)", flush=True)
     failures = sum(row.failures for row in rows if row.name != AGGREGATED)

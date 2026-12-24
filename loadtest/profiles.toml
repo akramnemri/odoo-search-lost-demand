@@ -18,10 +18,36 @@ users = 50
 spawn_rate = 5
 run_time_s = 600
 
+# Campaign profiles (M8, protocol v1.3). `traffic_streams`: the seeded streams a run may use (protocol §3, §5.3); with
+# several, `--traffic` chooses. Two runs of one stream have the same shoppers making the same choices.
+
 [profiles.detection]
-description = "detection campaigns D1-D6 (protocol section 5.3)"
-placeholder = "M8 (detection campaigns)"
+description = "detection campaigns D1 (dev), D2 (control) and D3 (test)"
+users = 50
+spawn_rate = 5
+run_time_s = 2700
+traffic_streams = ["traffic-1"]
+
+[profiles.detection-short]
+description = "detection campaigns D4 (traffic-2) and D5 (traffic-3)"
+users = 50
+spawn_rate = 5
+run_time_s = 1200
+traffic_streams = ["traffic-2", "traffic-3"]
+
+[profiles.detection-noisy]
+description = "detection campaign D6: shoppers who sometimes click on anything"
+users = 50
+spawn_rate = 5
+run_time_s = 1200
+traffic_streams = ["traffic-1"]
+shopper_variant = "noisy"
 
 [profiles.speed]
-description = "the reported speed measurement (E3, 50 shoppers)"
-placeholder = "M8 (speed measurement)"
+description = "the reported speed measurement (E3): one stream per repetition"
+users = 50
+spawn_rate = 5
+warmup_s = 120          # before the measured time, never in the reported figures
+run_time_s = 600        # the measured time
+traffic_streams = ["traffic-1", "traffic-2", "traffic-3"]
+odoo_workers = 4        # refused with another number, or without background order e-mails (protocol v1.3, D16)

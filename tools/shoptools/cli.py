@@ -560,7 +560,10 @@ def _add_shoppers_arguments(parser: argparse.ArgumentParser) -> None:
         "run",
         help="headless Locust run in WSL with a profile of loadtest/profiles.toml; writes results/<run-id>/",
     )
-    action.add_argument("--profile", required=True, help="smoke or load (detection and speed come in M8)")
+    action.add_argument("--profile", required=True, help="a profile of that file, for example smoke or speed")
+    action.add_argument(
+        "--traffic", help="the traffic stream of a campaign profile with several (protocol section 5.3)"
+    )
     watch = actions.add_parser(
         "watch-db",
         help="sample what Odoo's database sessions wait on during a run; writes results/pgwatch-<time>/",
@@ -581,7 +584,7 @@ def _run_shoppers(namespace: argparse.Namespace) -> int:
         return 1
     if namespace.shoppers_action == "watch-db":
         return pg_watch.watch(repo_root, namespace.seconds, namespace.interval, namespace.dump_after)
-    return shoppers_run.run_shoppers(repo_root, namespace.profile)
+    return shoppers_run.run_shoppers(repo_root, namespace.profile, namespace.traffic)
 
 
 def _add_scenario_arguments(parser: argparse.ArgumentParser) -> None:
