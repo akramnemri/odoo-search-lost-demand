@@ -1,0 +1,201 @@
+\chapter{General context of the project}
+
+\section{Introduction}
+This chapter presents the general context of our project: an online shop built on the Odoo ERP, whose search
+runs on Elasticsearch, and which turns what customers search for into restocking decisions. We first present the
+host organization and the frame of the project. Then we explain the problem, we study the solutions that already
+exist and their limits, and we present our proposed solution. We end with the way the work was organized.
+
+\section{Presentation of the organization}
+IT Business School (ITBS) is a private higher-education school in Nabeul that trains engineers and managers in
+information technology and business. It combines courses, practical projects and experience in companies, so
+that students learn to build real software and to work on real problems.
+
+\section{Project frame}
+The project is part of the \textbf{ERP and Big Data} module. It joins the two sides of the module in one system:
+\begin{itemize}
+  \item \textbf{The ERP side:} Odoo 19 Community, with its eCommerce, Sales, Inventory and Purchase apps. Odoo
+  runs the business: products, stock, sales and purchases.
+  \item \textbf{The Big Data side:} Elasticsearch and Kibana. Elasticsearch is the search engine of the shop and
+  stores every action of the shoppers as an event. Kibana shows these events on live dashboards.
+\end{itemize}
+
+The project uses real public data: the \textbf{Amazon ESCI} dataset (real shopper search queries with human
+relevance labels) \cite{esci} and the \textbf{REES46} dataset (about 110 million real events from a large online
+store) \cite{rees46}. Simulated shoppers also visit our shop to create live traffic.
+
+The budget is zero. All the tools are free, and the whole system runs on one student laptop and starts with one
+Docker Compose command.
+
+\section{Problem statement}
+Small online shops lose sales in two ways that their sales reports never show:
+\begin{enumerate}
+  \item \textbf{Customers do not find what the shop has.} A typo, a different word (``sneakers'' instead of
+  ``trainers'') or a poor ranking gives no useful result, and the customer leaves.
+  \item \textbf{Customers want what the shop does not have.} Sales data only records what was sold. Nobody sees
+  the searches that ended with no result, so restocking is based on past sales and guesswork.
+\end{enumerate}
+
+We call these lost sales \textbf{lost demand}. The search logs of a shop hold this information, but in a normal
+shop nobody reads them, and they never reach the ERP where purchasing decisions are made.
+
+This leads to our main question:
+
+\begin{center}
+\begin{minipage}{0.88\linewidth}
+\itshape How can we give a small online shop a search that finds products despite typos and different words,
+and turn the searches that fail into restocking decisions inside the ERP?
+\end{minipage}
+\end{center}
+
+\section{Study and critique of the existing solutions}
+
+\subsection{Study of the existing solutions}
+Several solutions already exist to improve the search of an online shop.
+We studied two real solutions that a small shop could use today.
+
+\paragraph{1. Algolia}
+Algolia \cite{algolia} is a hosted search service used by many online shops. The shop sends its products to
+Algolia's servers, and Algolia answers the searches with relevance ranking, typo tolerance and synonyms. Its
+dashboard offers search analytics such as popular searches, searches with \textbf{no results} and click-through
+rates \cite{algoliaanalytics}. It is a strong product, but it is a paid service, the shop's data is stored
+outside the shop, and its reports stay in Algolia's dashboard: nothing is created in the ERP.
+
+Figure~\ref{fig:algolia} shows Algolia's home page.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{stills/algolia-home.png}
+  \caption{Algolia, a hosted search service (home page, \texttt{www.algolia.com}, 18 December 2026)}
+  \label{fig:algolia}
+\end{figure}
+
+\paragraph{2. Doofinder}
+Doofinder \cite{doofinder} is an AI site search and discovery platform made for online shops. It adds a search
+layer with filters, suggestions and a conversational assistant, and it connects to common shop platforms. Like
+Algolia, it is a paid service (it offers a free trial), it runs outside the shop, and its statistics are not
+connected to the shop's stock and purchases.
+
+Figure~\ref{fig:doofinder} shows Doofinder's home page.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{stills/doofinder-home.png}
+  \caption{Doofinder, a site search platform for online shops (home page, \texttt{www.doofinder.com}, 18 December 2026)}
+  \label{fig:doofinder}
+\end{figure}
+
+\subsection{Critique of the existing solutions}
+Table~\ref{tab:existing} compares the two solutions on the needs of a small shop.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabularx}{\linewidth}{|X|*{2}{>{\centering\arraybackslash}p{3.2cm}|}}
+\hline
+\rowcolor{lightblue}\textbf{Criterion} & \logo{algolia}\ \textbf{Algolia} & \textbf{Doofinder}\\ \hline
+Tolerates typos and synonyms & Yes & Yes\\ \hline
+Shows searches with no result & Yes & Yes\\ \hline
+Free & Small free plan only & Free trial only\\ \hline
+Data stays in the shop & No & No\\ \hline
+Connects failed searches to stock and purchases & No & No\\ \hline
+\end{tabularx}
+\caption{Comparison of the existing solutions}
+\label{tab:existing}
+\end{table}
+
+From this study, we can see these limits:
+\begin{itemize}
+  \item Both services are paid beyond a small free plan or a trial, store the data outside the shop, and keep their
+  analytics outside the ERP.
+  \item \textbf{No solution connects the searches that fail to the stock and the purchases in the ERP.} This is
+  the gap our project fills.
+\end{itemize}
+
+\section{Proposed solution}
+We propose \textbf{one custom Odoo module}, with Elasticsearch and Kibana beside it, that closes the loop between
+search and purchasing. The solution does four things:
+\begin{itemize}
+  \item \textbf{Search:} it replaces the shop's search with Elasticsearch, with relevance ranking, typo
+  tolerance, synonyms, and in-stock products first. If Elasticsearch is down, the shop falls back to Odoo's own
+  search, so it never breaks.
+  \item \textbf{Capture:} it records every search, click, add-to-cart and purchase as an event in
+  Elasticsearch, visible on Kibana dashboards within seconds.
+  \item \textbf{Detect:} a scheduled job finds lost demand: searches with no result, searches where nobody
+  clicks or adds a product to the cart, and products in high demand that are out of stock.
+  \item \textbf{Act:} it turns what it finds into Odoo actions: restock proposals and draft purchase orders that
+  the administrator approves.
+\end{itemize}
+Finally, we \textbf{prove} the results with numbers: search quality on real shopper queries, detection accuracy,
+speed and freshness. Figure~\ref{fig:loop} shows the loop.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.6cm and 0.9cm]
+  \node[box, text width=2.6cm] (search) {\textbf{1. Search}\\ the shopper searches the shop};
+  \node[box, text width=2.6cm, right=of search] (capture) {\textbf{2. Capture}\\ the search becomes an event};
+  \node[box, text width=2.6cm, right=of capture] (detect) {\textbf{3. Detect}\\ the job finds lost demand};
+  \node[box, text width=2.6cm, below=1.1cm of detect] (propose) {\textbf{4. Propose}\\ a draft purchase order};
+  \node[box, text width=2.6cm, left=of propose] (approve) {\textbf{5. Approve}\\ the administrator validates it};
+  \node[box, text width=2.6cm, left=of approve] (stock) {\textbf{6. Restock}\\ the product is back in the shop};
+  \draw[arrow] (search) -- (capture);
+  \draw[arrow] (capture) -- (detect);
+  \draw[arrow] (detect) -- (propose);
+  \draw[arrow] (propose) -- (approve);
+  \draw[arrow] (approve) -- (stock);
+  \draw[arrow] (stock) -- (search);
+\end{tikzpicture}
+\caption{The lost-demand loop of our solution}
+\label{fig:loop}
+\end{figure}
+
+\section{Work organization}
+The project was split into \textbf{milestones}. Each milestone has one goal (for example ``search works'' or
+``events and dashboards''), is made of small tasks, and ends with a working version of the system. The order of
+the milestones follows the dependencies: the search must exist before its events can be recorded, and the events
+must exist before lost demand can be detected. Table~\ref{tab:milestones} gives the milestones.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabularx}{\linewidth}{|p{0.9cm}|X|p{3.4cm}|}
+\hline
+\rowcolor{lightblue}\textbf{No.} & \textbf{Milestone} & \textbf{State}\\ \hline
+M0 & Environment and repository: tools, GitHub repository, automatic checks & Done\\ \hline
+M1 & Docker stack, Odoo module skeleton, debugging in PyCharm & Done, 14 Nov 2026\\ \hline
+M2 & Datasets, evaluation protocol, catalog import into Odoo & Done, 19 Nov 2026\\ \hline
+M3 & Search engine: product index, search with fallback, tuning, synonyms & Done, 28 Nov 2026\\ \hline
+M4 & Events and Kibana dashboards & Done, 4 Dec 2026\\ \hline
+M5 & Virtual shoppers & Done, 16 Dec 2026\\ \hline
+M6 & Lost-demand detection and restock proposals & Done, 17 Dec 2026\\ \hline
+M7 & REES46 event replay & Done, 17 Dec 2026\\ \hline
+M8 & Evaluation campaign & Planned\\ \hline
+M9--M10 & Extras if time allows: autocomplete, filters, semantic search & Planned\\ \hline
+M11 & Final report and presentation & In progress\\ \hline
+\end{tabularx}
+\caption{The milestones of the project}
+\label{tab:milestones}
+\end{table}
+
+Every task follows the same steps:
+\begin{enumerate}
+  \item A short written plan: the files to change, the parts of Odoo that are extended, the tests and the risks.
+  \item The work is done on its own Git branch.
+  \item Automatic checks run on every change: code style, about 900 tests of the tools, more than 130 tests of the
+  Odoo module against a real Elasticsearch, and a code quality analysis (SonarCloud).
+  \item A manual test in the real shop, then the merge.
+\end{enumerate}
+
+At the end of each milestone, a \textbf{regression check} rebuilds the whole system from nothing (empty
+databases, new containers) and checks that everything built so far still works: start-up time, catalog import,
+search, fallback, freshness and search quality. Every important choice is written down in a short decision record
+(ADR) in the repository, and every number in this report comes from a script and a recorded run.
+
+\section{Conclusion}
+In this chapter, we presented the general context of the project: the host organization, the frame of the ERP
+and Big Data module, and the problem of lost demand in small online shops. We studied the existing solutions and
+showed their limits, then we presented our solution, which connects the shop's search to restocking inside
+Odoo. Finally, we explained how the work was organized. The next chapter presents the state of
+the art and the requirements of our system.

@@ -1,0 +1,41 @@
+\chapter*{General Conclusion}
+\addcontentsline{toc}{chapter}{General Conclusion}
+\markboth{General Conclusion}{}
+
+In this project, we built an online shop on the Odoo 19 ERP whose search runs on Elasticsearch, and which records
+everything its shoppers do in order to find lost demand. Everything runs on one laptop, with free tools only, and
+starts with one command.
+
+The results are measured with real data. On real shopper queries from Amazon ESCI, Odoo's own search shows
+nothing for 24\,\% of them, although the products are in the shop. On the 300 development queries, our search scores
+0.53 NDCG@10 against 0.32 for Odoo's search and leaves only 2 queries without results instead of 73. A product change
+reaches the search in about one second, and a shopper's event reaches Elasticsearch in about one second, far below
+the targets of 60 and 10 seconds. The shop keeps working when Elasticsearch is down, and the events carry no
+personal data. On the ERP side, the lost-demand job turns the events into restock proposals and draft purchase
+orders that the buyer approves in Odoo; the whole loop works end to end, and the system's own part of it takes
+about 18 seconds. On the Big Data side, 10.2 million real REES46 events were replayed at about 1,900 events per
+second and are explored in Kibana.
+
+\paragraph{Limits.} We report these limits as they are:
+\begin{itemize}
+  \item \textbf{Development results only.} The search-quality numbers come from the development queries. The hidden
+  test queries have not been run, and the detection has not yet been evaluated on the hidden products. The volume run and the full-loop run are informal readings, made on a working copy with uncommitted changes.
+  \item \textbf{Synthetic data.} Prices, stock, categories and vendors are synthetic. The virtual shoppers follow a
+  model whose rates are assumptions: they are a simulation, not real customers.
+  \item \textbf{Speed.} The readings are informal, on one development laptop. Under 50 virtual shoppers the search
+  page p95 was 9.1 s, far above the 1-second target, and three of the eight dashboards take more than 5 seconds to
+  open on a cold start.
+  \item \textbf{Sold-out products.} Under the in-stock-first rule (FR3), a product that has been sold out for long
+  is no longer found, so its demand stays invisible to the detection (FR8).
+  \item \textbf{The event pipeline.} None of the four designs we measured met every limit we had set in advance;
+  we chose one and recorded the trade-off (Chapter~4).
+  \item \textbf{Shop owners' needs.} The planned interviews with shop owners were cancelled; their needs come from
+  public sources only.
+  \item \textbf{Known bugs.} A signed-in administrator gets ``No results'' in the shop search, and Odoo's own
+  autocomplete finds nothing for typos. Both are logged and will be fixed after the exams. The first search after
+  an Elasticsearch restart can fall back to Odoo's search for a while.
+\end{itemize}
+
+\paragraph{Next steps.} The evaluation campaign comes first: search quality on the hidden test queries, detection
+of the hidden products, speed, freshness and volume, measured once. Then the shop extras (autocomplete, filters and
+the full ``customers asked for'' list) and, if time allows, semantic search.

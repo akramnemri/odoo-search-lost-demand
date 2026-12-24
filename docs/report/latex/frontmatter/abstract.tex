@@ -1,0 +1,28 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+This project was carried out as part of the ERP and Big Data module of the Software Engineering program at the
+École Supérieure Privée des Technologies de l'Information et de Management de Nabeul. Small online shops lose
+sales in two ways that their sales reports never show: customers do not find products that the shop has, and
+customers search for products that the shop does not have. The goal of the project is to build an online shop on
+the Odoo 19 Community ERP whose search runs on Elasticsearch, with typo tolerance, synonyms and in-stock products
+first. Every search, click, add-to-cart and purchase is recorded as an event and shown on live Kibana dashboards.
+A scheduled job then finds the lost demand (searches with no result, searches nobody clicks on, and wanted
+products that are out of stock) and turns it into restock proposals that the administrator approves in Odoo. The results are
+measured with real public data: the Amazon ESCI shopping queries and the REES46 events.
+
+\textbf{Keywords:} ERP, Odoo, Elasticsearch, Kibana, Big Data, e-commerce search, lost demand.
+
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+Ce travail s'inscrit dans le cadre du module ERP et Big Data du cycle d'ingénieur en Génie Logiciel à l'École
+Supérieure Privée des Technologies de l'Information et de Management de Nabeul. Les petites boutiques en ligne
+perdent des ventes de deux façons invisibles dans leurs rapports de ventes : les clients ne trouvent pas des
+produits que la boutique possède, et ils cherchent des produits que la boutique n'a pas. L'objectif du projet est de
+réaliser une boutique en ligne sur l'ERP Odoo 19 Community dont la recherche repose sur Elasticsearch, avec
+tolérance aux fautes de frappe, synonymes et produits en stock en premier. Chaque recherche, clic, ajout au panier
+et achat est enregistré comme un événement et affiché sur des tableaux de bord Kibana en temps réel. Une tâche
+planifiée détecte ensuite la demande perdue (recherches sans résultat, recherches sans clic, produits demandés en
+rupture de stock) et la transforme en propositions de réapprovisionnement validées par l'administrateur dans Odoo. Les
+résultats sont mesurés avec des données publiques réelles : les requêtes Amazon ESCI et les événements REES46.
+
+\textbf{Mots-clés :} ERP, Odoo, Elasticsearch, Kibana, Big Data, recherche e-commerce, demande perdue.

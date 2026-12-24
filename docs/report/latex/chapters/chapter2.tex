@@ -1,0 +1,390 @@
+\chapter{State of the art and requirements}
+
+\section{Introduction}
+The analysis of the needs is a very important step in building any software. It tells us what the final users
+expect, and it gives the whole team the same picture of the system before writing code. This chapter first
+presents the state of the art: the technologies used today for ERP, shop search and event analytics. Then it describes
+the functional and non-functional requirements, the user stories and the use case diagram. It ends with our work
+environment.
+
+\section{State of the art}
+
+\paragraph{ERP systems and Odoo.}
+An ERP (Enterprise Resource Planning) is one software that manages the main activities of a company: sales,
+stock, purchases, accounting and more, all in one database. \textbf{Odoo} is a popular open-source ERP written in
+Python \cite{odoo}. Its free Community edition includes an online shop (eCommerce) that is directly linked to
+Sales, Inventory and Purchase. Odoo is built from modules, and a new module can change the behavior of a standard
+one \textbf{by inheritance}, without editing Odoo's own code. We use this to add all our features in one module.
+
+\paragraph{Search engines.}
+A database is good at finding exact values, but shoppers type free text with typos and their own words. A search
+engine is made for this. Its main ideas are:
+\begin{itemize}
+  \item \textbf{Inverted index:} like the index at the end of a book, it lists for each word the products that
+  contain it, so a search is very fast.
+  \item \textbf{Analyzers:} before indexing, the text is cleaned: lower case, removing plural forms
+  (``batteries'' becomes ``battery''), and so on, so that different forms of a word match.
+  \item \textbf{Relevance ranking (BM25):} each result gets a score \cite{bm25}. A product scores higher when it
+  contains the query words often, in an important field like the name, and when those words are rare in the
+  catalog. The best products come first.
+  \item \textbf{Typo tolerance (fuzzy search):} a word that differs by one or two letters still matches
+  (``wireles'' finds ``wireless'').
+  \item \textbf{Synonyms:} words with the same meaning match each other (``sneakers'' and ``trainers'').
+\end{itemize}
+
+\paragraph{Elasticsearch and Kibana.}
+Elasticsearch is the most used open-source search engine \cite{elastic}. It is built on these ideas, and it can
+also store and count very large volumes of events quickly. Kibana is its tool for charts and dashboards, made
+without code. Both have a free \textbf{Basic} license, which is enough for our project.
+
+\paragraph{Event data and analytics.}
+Big online stores record what each visitor does: searches, clicks, add-to-cart and purchases. These events show
+the path from a search to a purchase (the \textbf{purchase funnel}) and show where customers give up. A search
+with no result, or a search where nobody clicks, is a sign of \textbf{lost demand}. Large shops study this data
+every day, but small shops rarely have the tools for it.
+
+\paragraph{Measuring search quality.}
+To compare search engines with numbers, we use a set of real queries where humans judged which products are
+relevant. The \textbf{Amazon ESCI} dataset gives such labels: Exact, Substitute, Complement and Irrelevant
+\cite{esci}. The standard score is \textbf{NDCG@10} \cite{ndcg}, a number from 0 to 1 that tells how well the
+top 10 results are ordered: 1 means the best products are at the top.
+
+\paragraph{Current trends.}
+Shops now expect typo tolerance, synonyms and suggestions while typing. \textbf{Semantic search} with embeddings
+(vectors that represent the meaning of a text) can also find products by meaning, not only by words. Big Data
+platforms like Kafka, Spark or Hadoop are used for very large volumes on many servers. At our volume (about 10
+million events on one laptop), Elasticsearch alone is enough, so we do not use them.
+
+\section{Requirements specification}
+The identification of the needs is a key step: it defines exactly what the system must do and how well it must
+do it. It must be clear and complete, to describe both the functional and the non-functional aspects of the
+system.
+
+\subsection{Actors}
+The actors are the roles that use the system. The back-office roles are real Odoo access groups: our module reuses
+Odoo's standard groups instead of creating new ones.
+\begin{itemize}
+  \item \textbf{Guest shopper:} a visitor of the online shop who is not signed in. They search, open products, fill
+  a cart and buy.
+  \item \textbf{Signed-in shopper:} a shopper with a portal account. They can do everything a guest does
+  (generalisation) and can also see their past orders and re-order them.
+  \item \textbf{Shop manager:} follows what customers search for and do: the Kibana dashboards, and in Odoo the
+  lost-demand signals and runs, with a ``Run now'' button for the detection.
+  \item \textbf{Buyer:} Odoo's standard Purchase user group (\texttt{purchase.group\_purchase\_user}). Reads the
+  signals, approves or dismisses the restock proposals, and handles the ``customers asked for'' entries.
+  \item \textbf{Administrator:} Odoo's settings group (\texttt{base.group\_system}). Manages the synonyms and the
+  settings of the module, and sees the state of the product index.
+  \item \textbf{Scheduler} (secondary actor): Odoo's scheduled actions, which work without a person. They keep the
+  product index up to date and run the lost-demand detection every hour.
+\end{itemize}
+The shop manager, the buyer and the administrator are back-office users: each must sign in to Odoo (or to Kibana
+for the dashboards) before any of their actions, and Odoo shows each one only the menus of their group.
+
+\subsection{Functional requirements}
+The functional requirements are the features that the system must offer. Each one has an ID (FR1 to FR13, the IDs
+of the specification) and a priority: \textbf{Must} (needed for the core demo), \textbf{Should} (if time allows)
+or \textbf{Could} (optional). Requirements that are not built yet are marked \emph{(planned)}.
+
+\textbf{Shoppers (guest and signed-in)}
+\begin{itemize}
+  \item Search for products and get results ranked by relevance, even with typos or different words (FR2), with
+  in-stock products before out-of-stock ones (FR3). If Elasticsearch is down, the shop answers with Odoo's own search.
+  \item Open a product from the search results (a click, recorded with its position).
+  \item Add a product to the cart, change its quantity, remove it or clear the cart.
+  \item Check out and confirm the order (a purchase).
+  \item Signed-in shopper only: see past orders and re-order one from the customer portal.
+  \item Get suggestions while typing (FR4, Should, \emph{planned}); filter results by category, brand, price and
+  stock (FR5, Should, \emph{planned}); search by meaning (FR13, Could, \emph{planned}).
+\end{itemize}
+
+\textbf{Shop manager}
+\begin{itemize}
+  \item Follow live activity on the Kibana dashboards: live activity, purchase funnel, top searches, searches with
+  no result, demand by category (FR7).
+  \item Read the lost-demand signals and the detection runs in Odoo, and start a run with ``Run now'' (FR8).
+\end{itemize}
+
+\textbf{Buyer}
+\begin{itemize}
+  \item Read the lost-demand signals (FR8).
+  \item Approve a restock proposal, which creates a draft purchase order (request for quotation) for the vendor, or
+  dismiss it with a reason (FR9). Nothing is ever ordered without the buyer.
+  \item Handle the ``customers asked for'' entries: mark each one handled with the action taken, or ignored (FR10,
+  Should; a basic version is built).
+\end{itemize}
+
+\textbf{Administrator}
+\begin{itemize}
+  \item Add, edit and remove synonyms (FR2).
+  \item Change the module settings (connection, detection thresholds) and see the state of the product index.
+\end{itemize}
+
+\textbf{Scheduler (system)}
+\begin{itemize}
+  \item Keep the product index up to date: a change to a product shows in search within 1 minute (FR1).
+  \item Record every search (with its number of results), click, add-to-cart, remove-from-cart and purchase as an
+  anonymous event in Elasticsearch (FR6). This is done by the module during the shopper's request and sent in the
+  background, so it never slows or breaks the page.
+  \item Find lost demand every hour: repeated searches with no result, searches nobody clicks on, and high-demand
+  products with no stock (FR8), and turn it into restock proposals and ``customers asked for'' entries (FR9, FR10).
+\end{itemize}
+
+\textbf{Test tools (run by the team, outside Odoo)}
+\begin{itemize}
+  \item Virtual shoppers replay real ESCI queries against the shop (FR11).
+  \item REES46 events stream into Elasticsearch at an adjustable speed (FR12).
+\end{itemize}
+
+\subsection{User stories}
+Table~\ref{tab:backlog} lists all the features expected in the application. Each feature is written as
+\textbf{user stories} and has a priority: 1 = Must, 2 = Should, 3 = Could. The last column gives the state at the
+time of writing.
+
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|p{0.6cm}|p{2.8cm}|p{8.0cm}|p{1.0cm}|p{1.3cm}|}
+\caption{User stories}\label{tab:backlog}\\
+\hline
+\rowcolor{lightblue}\textbf{ID} & \textbf{Feature} & \textbf{User story} & \textbf{Prio.} & \textbf{State}\\ \hline
+\endfirsthead
+\hline
+\rowcolor{lightblue}\textbf{ID} & \textbf{Feature} & \textbf{User story} & \textbf{Prio.} & \textbf{State}\\ \hline
+\endhead
+\multirow{2}{*}{1} & \multirow{2}{2.8cm}{Product index (FR1)} & As an administrator, I want every product (name,
+description, category, brand, price, stock) indexed in Elasticsearch, so that search uses up-to-date data. & 1 & Built\\
+\cline{3-5}
+ & & As an administrator, I want a change to a product to show in search within 1 minute. & 1 & Built\\ \hline
+\multirow{4}{*}{2} & \multirow{4}{2.8cm}{Smart search (FR2, FR3)} & As a shopper, I want results ranked by relevance, so that
+the best products come first. & 1 & Built\\ \cline{3-5}
+ & & As a shopper, I want to find products even with a typo or a different word (synonyms). & 1 & Built\\ \cline{3-5}
+ & & As a shopper, I want in-stock products shown before out-of-stock ones. & 1 & Built\\ \cline{3-5}
+ & & As a shopper, I want the shop to keep working with Odoo's own search if Elasticsearch is down. & 1 & Built\\ \hline
+3 & Synonym management & As an administrator, I want to add, edit and remove synonyms in Odoo. & 1 & Built\\ \hline
+\multirow{2}{*}{4} & \multirow{2}{2.8cm}{Shopping and checkout} & As a shopper, I want to add products to my cart,
+change or remove them, and check out. & 1 & Odoo\\ \cline{3-5}
+ & & As a signed-in shopper, I want to re-order a past order from my account. & 1 & Odoo\\ \hline
+5 & Event capture (FR6) & As a shop manager, I want every search, click, add-to-cart, remove-from-cart and purchase
+recorded as an anonymous event. & 1 & Built\\ \hline
+6 & Dashboards (FR7) & As a shop manager, I want live dashboards: activity, purchase funnel, top searches, searches
+with no result, demand by category. & 1 & Built\\ \hline
+7 & Lost-demand detection (FR8) & As a shop manager, I want an hourly job, and a ``Run now'' button, that finds
+repeated searches with no result, searches nobody clicks on, and wanted products that are out of stock. & 1 & Built\\ \hline
+8 & Restock proposals (FR9) & As a buyer, I want lost demand to become restock proposals that I approve, each
+approval making a draft purchase order, or dismiss with a reason. & 1 & Built\\ \hline
+9 & Customers asked for (FR10) & As a buyer, I want a list of what customers asked for and did not find, with
+counts and trend, that I mark as handled. & 2 & Basic\\ \hline
+10 & Virtual shoppers (FR11) & As the team, we want virtual shoppers that replay real ESCI queries against the shop,
+to test the whole loop and its speed. & 1 & Built\\ \hline
+11 & Event replay (FR12) & As the team, we want to stream REES46 events into Elasticsearch at an adjustable speed, to
+test volume and dashboards. & 1 & Built\\ \hline
+\multirow{2}{*}{12} & \multirow{2}{2.8cm}{Autocomplete and filters (FR4, FR5)} & As a shopper, I want suggestions of
+searches and products while I type. & 2 & Planned\\ \cline{3-5}
+ & & As a shopper, I want to filter results by category, brand, price range and stock. & 2 & Planned\\ \hline
+13 & Semantic search (FR13) & As a shopper, I want an option to search by meaning, using embeddings. & 3 & Planned\\ \hline
+\end{longtable}
+\noindent ``Odoo'' means the feature is Odoo's own, unchanged; our module only records its events.
+
+\subsection{Non-functional requirements}
+\begin{itemize}
+  \item \textbf{Performance:} the search page loads in under 1 second for 95\,\% of requests with 50 virtual
+  shoppers, and an event shows in Kibana less than 10 seconds after it happens.
+  \item \textbf{Reliability:} if Elasticsearch is down, the shop falls back to Odoo's own search. Recording events
+  never blocks or breaks a shopper's page, and no event is lost.
+  \item \textbf{Security and privacy:} only the Odoo server talks to Elasticsearch, with a password. Events carry
+  anonymous session IDs only: no names, e-mails or IP addresses. Back-office actions need an Odoo account in the
+  right group.
+  \item \textbf{Maintainability:} all our changes live in one Odoo module, through inheritance, never by editing
+  Odoo's code. The code is tested and documented.
+  \item \textbf{Cost and ease of setup:} free tools only (Elasticsearch on its free Basic license), on one laptop
+  with 16\,GB of RAM, started with one Docker Compose command.
+\end{itemize}
+
+\section{UML modeling}
+
+\subsection{Definition}
+UML (Unified Modeling Language) is a standard visual language to describe a software system with diagrams
+\cite{uml}. It shows the structure of the system and how its parts and its users interact. It helps the team
+share the same picture and gives a solid base for development.
+
+\subsection{Use case diagram}
+The use case diagram describes the system from the users' point of view: who the actors are and what each one
+can do with the system. To keep it readable, the global diagram is drawn in two parts with the same system
+boundary: the shop that shoppers use (Figure~\ref{fig:usecase-front}) and the back office with the scheduled jobs
+(Figure~\ref{fig:usecase-back}). Dashed arrows are \guillemotleft include\guillemotright{} (the base case always
+does the included one) and \guillemotleft extend\guillemotright{} (the extension happens only under a condition);
+arrows with a hollow triangle are generalisations.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  uc/.style={ellipse, draw=mainblue, fill=lightblue, align=center, font=\small, inner sep=0pt,
+             minimum width=4.3cm, minimum height=1.1cm},
+  ucs/.style={uc, minimum width=3.7cm},
+  dep/.style={-{Stealth[length=2.2mm]}, dashed, draw=black!70},
+  gen/.style={-{Triangle[open, length=3mm, width=3mm]}, draw=black!70},
+  st/.style={font=\scriptsize, fill=softgray, inner sep=1pt}]
+  \draw[rounded corners=4pt, fill=softgray, draw=black!50] (-4.0,1.7) rectangle (5.6,-8.2);
+  \node[font=\small\bfseries] at (0.8,1.3) {Online shop (Odoo + our module)};
+  \node[uc] (search) at (-1.5,0)     {Search for products\\(FR2, FR3)};
+  \node[uc] (click)  at (-1.5,-1.5)  {Open a product\\from the results};
+  \node[uc] (cart)   at (-1.5,-3.0)  {Manage the cart\\(add, change, remove)};
+  \node[uc] (buy)    at (-1.5,-4.5)  {Check out and\\confirm the order};
+  \node[uc] (reord)  at (-1.5,-6.0)  {See past orders\\and re-order};
+  \node[ucs] (fall)  at (3.5,0.3)    {Fall back to\\Odoo's search};
+  \node[ucs] (event) at (3.5,-2.6)   {Record an anony-\\mous event (FR6)};
+  \node[ucs] (login) at (3.5,-6.0)   {Sign in};
+  \draw[dep] (fall.west) -- (search.east);
+  \node[st] at (1.25,0.45) {\guillemotleft extend\guillemotright};
+  \node[font=\scriptsize, align=center] at (3.5,-0.75) {if Elasticsearch is\\down or too slow};
+  \foreach \c in {search, click, cart, buy} \draw[dep] (\c.east) -- (event.west);
+  \node[st] at (3.5,-3.55) {\guillemotleft include\guillemotright};
+  \draw[dep] (reord.east) -- (login.west);
+  \node[st] at (1.25,-5.8) {\guillemotleft include\guillemotright};
+  \node[draw=black!50, dashed, rounded corners=3pt, font=\scriptsize, align=center, fill=white, text width=8.6cm]
+    at (0.8,-7.45) {Planned, not built: suggestions while typing (FR4), filters (FR5),\\ semantic search (FR13).};
+  \actor{guest}{-6.1,-1.8}{Guest shopper}
+  \actor{signed}{-6.1,-5.9}{Signed-in shopper}
+  \foreach \c in {search, click, cart, buy} \draw[line] (guest) -- (\c.west);
+  \draw[line] (signed) -- (reord.west);
+  \draw[gen] (-6.1,-5.05) -- (-6.1,-2.95);
+  \actor{es}{7.3,-1.2}{Elasticsearch}
+  \node[font=\scriptsize] at (7.3,-2.3) {\guillemotleft system\guillemotright};
+  \draw[line] (es) -- (event.east);
+  \draw[line] (es) -- (fall.east);
+\end{tikzpicture}
+\caption{Use case diagram, part 1: the shop (front office)}
+\label{fig:usecase-front}
+\end{figure}
+
+In part 1, every action of a shopper that matters for lost demand (search, click, cart change, purchase)
+includes the recording of an anonymous event. The fallback to Odoo's search extends the search only when
+Elasticsearch does not answer in time. The signed-in shopper inherits all the cases of the guest.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  uc/.style={ellipse, draw=mainblue, fill=lightblue, align=center, font=\small, inner sep=0pt,
+             minimum width=4.3cm, minimum height=1.1cm},
+  ucs/.style={uc, minimum width=3.7cm},
+  dep/.style={-{Stealth[length=2.2mm]}, dashed, draw=black!70},
+  gen/.style={-{Triangle[open, length=3mm, width=3mm]}, draw=black!70},
+  st/.style={font=\scriptsize, fill=softgray, inner sep=1pt}]
+  \draw[rounded corners=4pt, fill=softgray, draw=black!50] (-3.9,1.8) rectangle (5.7,-10.7);
+  \node[font=\small\bfseries] at (0.9,1.4) {Back office (Odoo, Kibana) and scheduled jobs};
+  \node[uc] (login) at (-1.4,0.4)   {Sign in\\(Odoo or Kibana)};
+  \node[uc] (dash)  at (-1.4,-1.0)  {View the Kibana\\dashboards (FR7)};
+  \node[uc] (run)   at (-1.4,-2.4)  {Run the\\detection now};
+  \node[uc] (sig)   at (-1.4,-3.8)  {Read signals\\and runs};
+  \node[uc] (appr)  at (-1.4,-5.2)  {Approve a restock\\proposal (FR9)};
+  \node[uc] (ask)   at (-1.4,-6.6)  {Handle a ``customers\\asked for'' entry (FR10)};
+  \node[uc] (syn)   at (-1.4,-8.0)  {Manage\\synonyms};
+  \node[uc] (set)   at (-1.4,-9.4)  {Change the\\module settings};
+  \node[ucs] (prop) at (3.6,-0.4)   {Create proposals and\\asked-for entries};
+  \node[ucs] (det)  at (3.6,-2.4)   {Detect lost\\demand (FR8)};
+  \node[ucs] (rfq)  at (3.6,-5.2)   {Create a draft\\purchase order};
+  \node[ucs] (dis)  at (3.6,-6.9)   {Dismiss with\\a reason};
+  \node[ucs] (sync) at (3.6,-9.0)   {Sync the product\\index (FR1)};
+  \draw[dep] (run.east) -- (det.west);
+  \node[st] at (1.3,-2.2) {\guillemotleft include\guillemotright};
+  \draw[dep] (det.north) -- (prop.south);
+  \node[st] at (4.45,-1.4) {\guillemotleft include\guillemotright};
+  \draw[dep] (appr.east) -- (rfq.west);
+  \node[st] at (1.3,-5.0) {\guillemotleft include\guillemotright};
+  \draw[dep] (dis.north west) -- (appr.south east);
+  \node[st] at (1.75,-6.25) {\guillemotleft extend\guillemotright};
+  \actor{bo}{-7.3,0.3}{Back-office user}
+  \draw[line] (bo) -- (login.west);
+  \actor{sm}{-5.3,-2.4}{Shop manager}
+  \actor{buy}{-5.3,-5.3}{Buyer}
+  \actor{adm}{-5.3,-8.6}{Administrator}
+  \foreach \c in {dash, run, sig} \draw[line] (sm) -- (\c.west);
+  \foreach \c in {sig, appr, ask} \draw[line] (buy) -- (\c.west);
+  \foreach \c in {syn, set} \draw[line] (adm) -- (\c.west);
+  \draw[gen] (-5.65,-1.65) -- (-7.05,-0.75);
+  \draw[gen] (-5.7,-4.55) to[out=160,in=-85] (-7.3,-0.75);
+  \draw[gen] (-5.75,-7.85) to[out=165,in=-95] (-7.5,-0.75);
+  \actor{cron}{7.4,-5.6}{Scheduler}
+  \node[font=\scriptsize] at (7.4,-6.7) {\guillemotleft system\guillemotright};
+  \draw[line] (cron) -- (det.east);
+  \draw[line] (cron) -- (sync.east);
+\end{tikzpicture}
+\caption{Use case diagram, part 2: the back office and the scheduled jobs}
+\label{fig:usecase-back}
+\end{figure}
+
+In part 2, the shop manager, the buyer and the administrator are kinds of back-office user, so each of them must
+sign in first, and Odoo shows each one only the menus of their group. The detection runs every hour by itself,
+or at once when the shop manager presses ``Run now''; both include the same detection, which creates the restock
+proposals and the ``customers asked for'' entries. Approving a proposal always creates a \emph{draft} purchase
+order that the buyer confirms in Odoo; dismissing it needs a reason.
+
+\section{Work environment}
+In this part, we present the hardware and the software used in the project.
+
+\subsection{Hardware environment}
+We developed the project on two laptops, one for each team member (Table~\ref{tab:hardware}). The whole system
+runs on one laptop.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{3.5cm}|p{5cm}|p{5cm}|}
+\hline
+\rowcolor{lightblue} & \textbf{Laptop 1} & \textbf{Laptop 2}\\ \hline
+Brand & MSI & Lenovo IdeaPad\\ \hline
+RAM & 16 GB & 16 GB\\ \hline
+Processor & Intel Core i7, 10th generation & Intel Core i7, 10th generation\\ \hline
+\end{tabular}
+\caption{Hardware environment}
+\label{tab:hardware}
+\end{table}
+
+\subsection{Software environment}
+Table~\ref{tab:dev-tools} lists the tools used to build our solution.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{|>{\centering\arraybackslash}m{1.4cm}|p{3.4cm}|p{9.6cm}|}
+\hline
+\rowcolor{lightblue} & \textbf{Tool} & \textbf{Use in the project}\\ \hline
+\logo{pycharm} & PyCharm & IDE for Python (JetBrains, free Pro version for students): we write the module and the
+tools, and run Odoo with breakpoints to debug it.\\ \hline
+\logo{docker} & Docker Desktop and Docker Compose & each service (Odoo, PostgreSQL, Elasticsearch, Kibana) runs in
+its own container; one command starts them all.\\ \hline
+\logo{git}\,\logo{github} & Git and GitHub & Git tracks every change; GitHub hosts the code, and GitHub Actions runs
+our automatic checks on every change.\\ \hline
+\logo{uv} & uv & installs Python and the libraries of our tools.\\ \hline
+ & LaTeX and TikZ & this report and its UML diagrams.\\ \hline
+\end{tabular}
+\caption{Development tools}
+\label{tab:dev-tools}
+\end{table}
+
+\subsection{Technologies and languages used}
+Table~\ref{tab:tech} lists the technologies that run in the final system.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{|>{\centering\arraybackslash}m{1.4cm}|p{3.4cm}|p{9.6cm}|}
+\hline
+\rowcolor{lightblue} & \textbf{Technology} & \textbf{Role}\\ \hline
+\logo{odoo} & Odoo 19 Community & the ERP: shop, products, stock, sales and purchases; it hosts our module.\\ \hline
+\logo{python} & Python 3.12 & the language of Odoo, so one language covers our module and all our tools (data
+import, replay, evaluation).\\ \hline
+\logo{postgresql} & PostgreSQL 16 & the relational database of Odoo.\\ \hline
+\logo{elasticsearch} & Elasticsearch 9.5 (Basic license) & the search engine of the shop and the store of all
+the events.\\ \hline
+\logo{kibana} & Kibana 9.5 & the live dashboards over the events.\\ \hline
+\logo{locust} & Locust 2.47 & open-source load testing in Python: the virtual shoppers that replay real ESCI
+queries against the shop.\\ \hline
+\end{tabular}
+\caption{Technologies of the system}
+\label{tab:tech}
+\end{table}
+
+\section{Conclusion}
+In this chapter, we presented the state of the art of ERP systems, search engines and event analytics. We
+then identified the actors, the functional and non-functional requirements and the user stories of our system, and
+we gave the general use case diagram. We then presented our work environment. The next chapter presents the
+architecture of the solution.

@@ -1,0 +1,20 @@
+\definecolor{mainblue}{RGB}{31,94,166}
+\definecolor{lightblue}{RGB}{220,232,246}
+\definecolor{softgray}{RGB}{240,240,240}
+\tikzset{
+  box/.style={draw=mainblue, fill=lightblue, rounded corners=3pt, align=center, minimum height=1cm, inner sep=5pt, font=\small},
+  usecase/.style={ellipse, draw=mainblue, fill=lightblue, minimum width=7.8cm, minimum height=0.8cm, font=\small, inner sep=0pt},
+  arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70},
+  line/.style={draw=black!60},
+}
+% Stick figure for UML actors: \actor{name}{x,y}{label}
+\newcommand{\actor}[3]{%
+  \begin{scope}[shift={(#2)}, line width=0.9pt]
+    \draw (0,0.55) circle (0.17);
+    \draw (0,0.38) -- (0,-0.1);
+    \draw (-0.3,0.2) -- (0.3,0.2);
+    \draw (0,-0.1) -- (-0.22,-0.5);
+    \draw (0,-0.1) -- (0.22,-0.5);
+    \coordinate (#1) at (0,0.1);
+    \node[font=\small\bfseries] at (0,-0.8) {#3};
+  \end{scope}}
