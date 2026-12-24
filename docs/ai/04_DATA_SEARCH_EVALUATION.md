@@ -442,9 +442,10 @@ write the summary to `results/summary/`, and report in `docs/evaluation/results.
 
 ### 11.2 Lost-demand detection — hidden catalog (target: ≥ 80 % of hidden products flagged)
 
-1. Restore baseline; `uv run shop eval hide --apply` unpublishes the hidden set; index updated.
+1. Restore baseline; `uv run shop eval hide --set <set> --apply` unpublishes the hidden set; index updated.
 2. Run the Locust `detection` profile (default: 50 users, 45 min, traffic pool, Zipf) with a run ID.
-3. Run the lost-demand job with a window covering the run; export the report.
+3. Score the run: `uv run shop eval detection --run <run ID> --set <set>` (steps 4 and 5; the detection code of the job on the
+   events of the run only, protocol v1.4 §5.2), before anything changes the stock.
 4. A hidden product **p is detected** if at least one query q with label(q, p) = E appears in the report
    (zero-result or, if approved, unsatisfied list). Only hidden products searched at least 3 times during the run count.
 5. Compute recall (target ≥ 0.8) and precision (share of reported queries that target a hidden or out-of-stock product);
@@ -452,6 +453,11 @@ write the summary to `results/summary/`, and report in `docs/evaluation/results.
 6. `uv run shop eval hide --revert`.
 
 Secondary metric: recall of the out-of-stock signal on the out-of-stock set.
+
+As built (Task 8.0c): `hide` writes what it changes to `results/hide-<set>-<UTC time>/hide.json` before the first change, waits
+for the product index, and refuses a second set; `--revert` publishes again exactly those products. The scoring refuses a
+run whose hidden set, by these records, is not the one named. `hidden-dev` also gives the threshold grid. `hidden-test` and
+`none` need the tag `m8-freeze`. `--control <run ID>` adds the excess flags.
 
 ### 11.3 Speed (targets: page p95 < 1 s; Elasticsearch query p95 < 100 ms)
 
