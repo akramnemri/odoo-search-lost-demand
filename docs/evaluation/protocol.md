@@ -6,8 +6,8 @@ out-of-stock set are drawn (§4); the reason and the measurements are in "Change
 supervisor, decision D13) replaces the shop-owner interviews of E6 with a study of public sources (§7), because no real
 shop is available; reason in "Changes". **v1.3** (2026-12-24, supervisor, decisions D14–D19) settles, before any detection
 result and before the freeze, what a search is for the unsatisfied signal (§5.1), how the thresholds are chosen (§5.3),
-the speed and dashboard set-up (§7) and the run rules (§8). **v1.4** (2026-12-24, decisions D20–D22; D22 is the
-agent's proposal, to be confirmed by the supervisor before campaign D1) says how the scoring reads the events of a run
+the speed and dashboard set-up (§7) and the run rules (§8). **v1.4** (2026-12-24, supervisor,
+decisions D20–D22) says how the scoring reads the events of a run
 (§5.2) and keeps the test judgments out of the threshold choice (§5.3). The academic
 supervisor's approval is the supervisor's call (D11) and is recorded below if obtained; v1.1 departs from the
 specification's wording "hide 20 % of the catalog", so it may need that approval. The ESCI counts in §2 are data facts
@@ -335,7 +335,7 @@ freeze and new runs, all reported. The tools refuse to hide hidden-test, and to 
 | D19 (v1.3) | New baseline snapshot built from `baseline-catalog` | Yes (§8) |
 | D20 (v1.4) | Detection scored on the events of the run only, not on the job's 7 days | Yes (§5.2) |
 | D21 (v1.4) | A reported typo is a wrong flag, counted separately as well | Yes (§5.2) |
-| D22 (v1.4) | In D1, reported test queries are set aside: no test judgment helps to choose a threshold | Yes (§5.3); to be confirmed |
+| D22 (v1.4) | In D1, reported test queries are set aside: no test judgment helps to choose a threshold | Yes (§5.3) |
 
 ## Approval
 
@@ -345,7 +345,7 @@ freeze and new runs, all reported. The tools refuse to hide hidden-test, and to 
 | 2026-11-14 | The supervisor (student developer) | D12 (v1.1), option B2 | Before any detection result; see "Changes" |
 | 2026-12-12 | The supervisor (student developer) | D13 (v1.2) | Before any E6 work; see "Changes" |
 | 2026-12-24 | The supervisor (student developer) | D14–D19 (v1.3) | Before any detection result and before the freeze; see "Changes" |
-| 2026-12-24 | The supervisor (student developer) | D20–D21 (v1.4) | Before any detection result; see "Changes" |
+| 2026-12-24 | The supervisor (student developer) | D20–D22 (v1.4) | Before any detection result; see "Changes" |
 | — | Academic supervisor | — | Not needed (supervisor, 2026-12-12): the specification is the student's own document and the professor supervises the project; v1.1 and v1.2 depart from its wording ("20 % of the catalog"; "demo to a real shop owner") and the report says so |
 
 ## Changes

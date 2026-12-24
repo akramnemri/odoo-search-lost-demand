@@ -15,7 +15,7 @@ Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0c (hide, d
 - Task 8.0c — hide and detection scoring: branch `feat/detection-scoring`. `shop eval hide --set <set> --apply|--revert`
   (`tools/shoptools/eval/hidden.py`), `shop eval detection --run <run ID> --set <set> [--control <run ID>]`
   (`tools/shoptools/eval/detection.py`): recall, precision, grid of D1, curve every 5 min, misses with reasons, excess flags.
-  Protocol v1.4 (D20–D22; **D22 to be confirmed by the supervisor**: test queries reported in D1 are set aside). The tools
+  Protocol v1.4 (D20–D22, approved by the supervisor 2026-12-24; D22: test queries reported in D1 are set aside). The tools
   need the tag `m8-freeze` for `hidden-test` and `none`. Checks: 1,120 tools tests passed (30 new, with a fake shop and a
   fake Elasticsearch), lint, compose config. **Not run yet against the real shop or Elasticsearch** (stack down; `hide`
   changes the shop database): first real use with D1 (Task 8.0g).
@@ -1266,7 +1266,6 @@ Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0c (hide, d
 
 ## Waiting on human / supervisor
 - Approve the detection thresholds at the freeze (Task 8.1), from campaign D1 (Task 8.0g), by the rule of protocol v1.3 §5.3
-- Confirm decision D22 of protocol v1.4 (before campaign D1)
 - After the ERP exam (2026-12-26): rotate `LOAD_TEST_KEY` in `.env` and restart Odoo; confirm deleting `film/state.json`,
   `film/out` and `film/frames` (next to the repository)
 - Screenshots S3.1–S3.14 not done

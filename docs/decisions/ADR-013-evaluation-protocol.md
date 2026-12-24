@@ -37,7 +37,7 @@ with 4 Odoo workers after at most one round of fixes that leave the ranking unch
 fixed range after 2027-01-10; reported runs need a clean commit, except the 10.2M replay, kept as a stated deviation; the
 campaigns use a new baseline built from `baseline-catalog` (protocol §5.1, §5.3, §7, §8, "Changes").
 
-**v1.4 (2026-12-24, D20–D21 by the supervisor, D22 to be confirmed), before any detection result:** detection is scored on
+**v1.4 (2026-12-24, supervisor, decisions D20–D22), before any detection result:** detection is scored on
 the events of the run only, with the module's own code; a reported typo is a wrong flag; test queries reported in campaign D1
 are set aside, so no test judgment helps to choose a threshold (protocol §5.2, §5.3, "Changes").
 
