@@ -27,6 +27,8 @@ from typing import Any
 EQUIVALENT, ONE_WAY = "equivalent", "one_way"
 RULE_TYPES = (EQUIVALENT, ONE_WAY)
 RULE_ID_PREFIX = "ld-"
+# The analyzers of elastic/ (settings.json): the same filters, with and without the synonyms.
+SEARCH_ANALYZER, INDEX_ANALYZER = "shop_search", "shop_index"
 MAX_TERMS = 10  # per side of a rule: a long list is usually several rules, or an over-broad one
 MAX_TERM_CHARS = 60
 MAX_RULES = 10_000  # read back at once (GET _synonyms/<set> answers 10 rules by default)
@@ -230,6 +232,23 @@ def _status(error: Exception) -> int | None:
 class SyncResult:
     rules: int  # active rules in Odoo
     pushed: bool  # the set was replaced (it differed)
+    reloaded: bool = False  # the set was right, but the index searched without it
+
+
+def index_applies(client: Any, index: str, desired: Sequence[Mapping[str, str]]) -> bool:
+    """Whether the index's search analyzer really uses the rules, tried on the first word of the first rule.
+
+    An index opened while Elasticsearch starts can load its search analyzer without the rules, although the
+    set still holds them; nothing reloads it afterwards (Task 8.0e). A rule adds words, so with the rules the
+    search analyzer gives other tokens than the index-time analyzer, which is the same without synonyms.
+    """
+    word = desired[0]["synonyms"].split("=>")[0].split(",")[0].strip()
+
+    def tokens(analyzer: str) -> list[str]:
+        body = _body(client.indices.analyze(index=index, analyzer=analyzer, text=word))
+        return [str(token.get("token")) for token in body.get("tokens", [])]
+
+    return tokens(SEARCH_ANALYZER) != tokens(INDEX_ANALYZER)
 
 
 def sync_set(
@@ -237,13 +256,24 @@ def sync_set(
     set_name: str,
     desired: list[dict[str, str]],
     missing_errors: tuple[type[Exception], ...] = (),
+    index: str | None = None,
 ) -> SyncResult:
     """Make the set equal to `desired`: one comparison, and one replacement of the whole set if it differs.
 
     Replacing the whole set is atomic and also repairs a set that was lost or edited by hand; Elasticsearch
-    reloads the search analyzers of every index that uses it.
+    reloads the search analyzers of every index that uses it. When the set is right, `index` (the shop's
+    alias) is checked too, and its search analyzers are reloaded if they do not apply the rules.
     """
     if same_rules(read_set(client, set_name, missing_errors), desired):
-        return SyncResult(rules=len(desired), pushed=False)
+        reload = False
+        if index and desired:
+            try:
+                reload = not index_applies(client, index, desired)
+            except missing_errors as error:
+                if _status(error) != 404:  # 404: no index yet, nothing to check
+                    raise
+        if reload:
+            client.indices.reload_search_analyzers(index=index)
+        return SyncResult(rules=len(desired), pushed=False, reloaded=reload)
     client.synonyms.put_synonym(id=set_name, synonyms_set=desired)
     return SyncResult(rules=len(desired), pushed=True)

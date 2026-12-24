@@ -67,6 +67,27 @@ def configure_order_emails(env):
     return cron.active
 
 
+def configure_payment(env):
+    """Publish the demo provider in test mode and create its accounting line now. Idempotent.
+
+    Odoo creates that line the first time a payment needs it (account_payment/models/payment_provider.py::
+    _compute_journal_id -> _ensure_payment_method_line: search, then create). On a fresh database two shoppers
+    who pay at the same moment in two Odoo workers create two lines, and every later payment fails with
+    "Expected singleton: account.payment.method.line" (Task 8.0e). Reading the journal creates the line once.
+    """
+    provider = env.ref("payment.payment_provider_demo")
+    if provider.state != "test" or not provider.is_published:
+        provider.write({"state": "test", "is_published": True})
+    if not provider.journal_id:
+        raise RuntimeError("the demo payment provider has no bank journal")
+    lines = env["account.payment.method.line"].search_count(
+        [("payment_provider_id", "=", provider.id), ("journal_id", "!=", False)]
+    )
+    if lines != 1:
+        raise RuntimeError(f"the demo payment provider has {lines} payment method lines, expected 1")
+    return provider
+
+
 def configure(env, settings):
     from odoo import Command
 
@@ -82,10 +103,7 @@ def configure(env, settings):
     website = env.ref("website.default_website")
     website.write({"name": settings["website_name"], "account_on_checkout": "optional"})
 
-    provider = env.ref("payment.payment_provider_demo")
-    if provider.state != "test" or not provider.is_published:
-        provider.write({"state": "test", "is_published": True})
-
+    provider = configure_payment(env)
     configure_order_emails(env)
 
     env.ref("base.user_admin").write({"password": settings["admin_password"]})
