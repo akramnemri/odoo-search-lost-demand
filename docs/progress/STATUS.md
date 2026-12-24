@@ -1,10 +1,14 @@
 # STATUS
 
-Updated: 2026-12-17 — **M7 released** (docs PR #81 squash 08b9489 on `develop`; release PR #82 `develop` → `main`
-merge commit 3f4ec33; annotated tag `m7-replay`). Next: **Big Data presentation demo** (Saturday 2026-12-19), see
-"Next step"
+Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0a (protocol v1.3) in review; see "Next step"
 
 ## Current position
+- **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
+  (`docs/ai/05_ROADMAP.md`, M8). After M8: M9, M10 only if the M8 scope review keeps it, M11, E6 study, final report, v1.0.
+- Task 8.0a — protocol v1.3 (decisions D14–D19: page-1 rule, threshold grid and rule, speed with 4 workers, dashboards,
+  clean commit, new baseline): branch `docs/protocol-v1.3`, docs only. Tag `protocol-v1.3` on the merge commit.
+- Merged since M7: PR #84 (demo script, informal speed readings), #85 (demo timing), #86 (final LaTeX report, 032141b). The Big
+  Data demo film is done.
 - Milestone: **M7 released 2026-12-17**: docs PR #81 squash commit 08b9489 on `develop`; release PR #82
   `develop` → `main` merge commit 3f4ec33; annotated tag `m7-replay` (tag object 540ca50 → 3f4ec33, pushed
   2026-12-17). Roadmap M8–M11 paused, explained in `docs/report/notes/perspectives.md`.
@@ -1198,9 +1202,8 @@ merge commit 3f4ec33; annotated tag `m7-replay`). Next: **Big Data presentation 
   120 s limit inside `website_sale`'s price-range query, Elasticsearch silent at the same time, server reloaded;
   not reproduced, cause not established. Watch it at the next gate. Clean start 309 s at the same gate (target 300 s).
 - **Free disk on C: 26–29 GB** (2026-12-16, down from 37 GB at M5): the doctor's minimum is 20 GB.
-- **Every run is marked `git_dirty`** (found 2026-12-15): `snapshot.git_sha` counts untracked files, and
-  `docs/report/poster/` stays untracked on purpose, so every `run.json` on this machine says dirty (also the 4
-  December NDCG run). To decide: ignore untracked files in the check, or keep it strict.
+- **Every run was marked `git_dirty`** (found 2026-12-15) because of the untracked `docs/report/poster/`. Settled 2026-12-24
+  (supervisor): the folder is listed in this laptop's `.git/info/exclude`; the check stays strict (protocol v1.3 §8).
 - **Slow clean start and snapshot restore at the M4 gate** (2026-12-04): 375 s (target 300 s) and 184 s (target
   60 s), both slower than at M3; the real stack's restart also took 385 s. Not investigated (likely the machine)
 - **Flaky HTTP read timeouts in module tests** (2026-12-04, two different tests, each passing on a rerun)
@@ -1250,11 +1253,9 @@ merge commit 3f4ec33; annotated tag `m7-replay`). Next: **Big Data presentation 
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
-- Decide: detection thresholds from the dev data (hidden-dev) in ADR-010, planned "at M6" by `01` open question 4,
-  not done in M6 (the defaults of `04` §8.2 are in use)
-- Decide whether to amend the evaluation protocol (v1.3, like PR #52 for v1.2) with the page-1 rule of the
-  unsatisfied signal before any detection result: `docs/evaluation/protocol.md` §5.1 still says only "the same
-  `search.id`" (the rule is in `04` §8.2 since Task 6.1b)
+- Approve the detection thresholds at the freeze (Task 8.1), from campaign D1 (Task 8.0g), by the rule of protocol v1.3 §5.3
+- After the ERP exam (2026-12-26): rotate `LOAD_TEST_KEY` in `.env` and restart Odoo; confirm deleting `film/state.json`,
+  `film/out` and `film/frames` (next to the repository)
 - Screenshots S3.1–S3.14 not done
 - Calendar of milestone dates in `docs/ai/05_ROADMAP.md` (optional, helps warn about delays)
 - Screenshots S4.1–S4.16 (`docs/report/kit/figures.md`); S4.7–S4.16 after the Task 4.8 manual test
@@ -1265,28 +1266,16 @@ merge commit 3f4ec33; annotated tag `m7-replay`). Next: **Big Data presentation 
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- **Handoff 2026-12-17 (supervisor): two presentations, one report.** **Big Data exam: Saturday 2026-12-19**;
-  **ERP exam: Saturday 2026-12-26**. Focus now: the Big Data side, and a **demo video** that puts Big Data in
-  front (Elasticsearch, event pipeline, Kibana dashboards 0–7, virtual shoppers, REES46 replay, volume, search
-  quality and speed numbers) with the ERP side in support (the Odoo shop and the restock loop as the place where
-  the data comes from and the decisions land). The ERP cut is prepared the week after.
-- **Budget: about 15 % of a weekly Pro token allowance** (supervisor). Lean mode: short plans and reports; skip
-  costly gates, isolated or fresh-stack runs and full suites when a change is unlikely to break the project (run
-  the narrowest suite that covers the change, in the background); no milestone notes or release PRs unless asked.
-  Still never break the stack, the data or results integrity.
-- **Next session, first step:** post a short demo plan for the Big Data cut, then wait for "go". Candidates, most
-  demo value per token first:
-  1. Demo script (`docs/report/demo/big-data-demo.md`, new): scenes, commands, what to show in each Kibana
-     dashboard, timings, a fallback if something fails live; and a shot list and narration for the video.
-  2. Fuller dashboard history (optional, supervisor decides): a replay backfill option (2019 placed at a past date
-     at speed 1, sent as fast as the stack allows) for days not yet replayed (Oct 9–31), so dashboards show a week
-     or more of real daily patterns. Stored events are never edited; deleting the current 10M needs the
-     supervisor's explicit OK. On this 16 GB laptop: close other apps, mlops-lab containers stopped.
-  3. Cheap Big Data numbers for the slides (optional): dashboard load times over 30 days (`04` §11.5, informal),
-     a Locust `load` run for speed (informal, not the M8 campaign), the recorded dev-set NDCG.
-  4. Live part of the video: `local/demo/demo_traffic.py` virtual shoppers (launch only on "go") feeding
-     dashboards 0–6, plus a short live replay at speed 60 on dashboard 7.
-- Video: Claude writes the script, narration and shot list; the supervisor records the screen.
+- **Working mode (supervisor, 2026-12-24; replaces the "15 % budget, lean mode" note):** work normally, with the usual
+  checks. Shorten, split or parallelise any run over 1 hour without making it unreliable, and say what was reduced; if
+  the protocol requires the long version, ask first.
+- **Until the ERP exam is over (Saturday 2026-12-26):** no change in `addons/` (the shop loads it from the working folder), no
+  module upgrade on the shop database, no snapshot restore, no key rotation, no deletion of film files.
+- **Next task: 8.0b** (Locust profiles `detection`, noisy, `speed`; Odoo workers recorded in `run.json`), then 8.0c; both can be
+  built with the stack down. Each waits for the supervisor's "go".
+- After the exam: 8.0d (administrator "No results" bug), 8.0e (speed), 8.0f (dashboards), 8.0g (new baseline, campaign D1).
+- Dashboard loads before 2027-01-10 (the replayed events leave "last 30 days" in mid-January).
+- Never delete `docs/report/latex/main.pdf` and `images/stills/`: git-ignored, only on this laptop.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).
