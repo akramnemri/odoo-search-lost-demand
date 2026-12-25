@@ -23,12 +23,12 @@ second and are explored in Kibana.
   \item \textbf{Synthetic data.} Prices, stock, categories and vendors are synthetic. The virtual shoppers follow a
   model whose rates are assumptions: they are a simulation, not real customers.
   \item \textbf{Speed.} The readings come from one development laptop. Under 50 virtual shoppers the search page p95 was
-  9.1 s with Odoo in development mode. With 4 Odoo workers, a diagnostic run gives 0.385 s, under the 1-second target;
-  the final speed runs are still to come. All eight dashboards take more than 5 seconds to open on a cold start
+  9.1 s in a first informal run, most likely with Odoo in development mode (one process). With 4 Odoo workers, and
+  without the replayed events, a diagnostic run gives 0.385 s, under the 1-second target; the final speed runs are still to come. All eight dashboards take more than 5 seconds to open on a cold start
   (medians from 5.75 to 7.95 s).
   \item \textbf{Sold-out products.} Under the in-stock-first rule (FR3), a product that has been sold out for long
   is no longer found, so its demand stays invisible to the detection (FR8).
-  \item \textbf{The event pipeline.} None of the four designs we measured met every limit we had set in advance;
+  \item \textbf{The event pipeline.} None of the options we measured met every limit we had set in advance;
   we chose one and recorded the trade-off (Chapter~4).
   \item \textbf{Shop owners' needs.} The planned interviews with shop owners were cancelled; their needs come from
   public sources only.
