@@ -82,10 +82,12 @@ The demo runs the version of commit **`ea22b94`** with the demo database. Never 
    about a minute.
 4. **Check it:** search `television` in the shop. With synonyms: 389 products. Without: 35
    (checked on the campaign stack, 25 December; not a reported result). If you see about 35, change a rule again.
-5. **Warm up:** 2 or 3 searches (`royal blue bedspreads`, `theottle cable`, `windex`). The first search after a start can be
-   slower than the 0.5 s limit, and Odoo's own search then answers.
-6. **Check there is something to approve:** *Purchase › Lost demand › Restock proposals*. On 18 December there were three
-   drafts (vendors 05, 13, 16). Do not approve them in a rehearsal, or prepare a new one (see "Fallbacks").
+5. **Warm up, for real:** just after a start, the first pages can take 20 s and Elasticsearch misses the 0.5 s limit, so Odoo's own search answers
+   (seen on 25 December: `royal blue bedspreads` gave 0 products for the first minutes). Search `royal blue bedspreads`, `theottle cable` and
+   `windex` again and again until they show 1,000, 768 and 1,000 products, twice in a row. Leave 30 seconds between tries if they do not:
+   after three failures the shop does not ask Elasticsearch for 30 s. Do not restart anything afterwards.
+6. **Check there is something to approve:** *Purchase › Lost demand › Restock proposals*. On 25 December there were four
+   drafts (vendors 05, 13, 16, 17). Do not approve them in a rehearsal, or prepare a new one (see "Fallbacks").
 7. Open the tabs: (A) shop, in a **private window, signed out**; (B) Restock proposals; (C) *Purchase › Lost demand › Customers asked
    for*. In this version a signed-in administrator can see "No results" in the shop.
 
