@@ -571,7 +571,8 @@ Odoo, the whole loop timed once, and what remains.
 The detection reads the shop's events of the last 7 days (human and virtual traffic only) and looks for three
 kinds of lost demand. All the thresholds are settings that the administrator can change.
 
-Table~\ref{tab:signals} gives the three signals and their default thresholds.
+Table~\ref{tab:signals} gives the three signals and their default thresholds. These values were chosen on the
+development set and then frozen before the final evaluation (Section~\ref{sec:detection-eval}).
 
 \begin{table}[H]
 \centering
@@ -580,10 +581,10 @@ Table~\ref{tab:signals} gives the three signals and their default thresholds.
 \begin{tabularx}{\linewidth}{|p{3.2cm}|X|}
 \hline
 \rowcolor{lightblue}\textbf{Signal} & \textbf{Rule (default values)}\\ \hline
-Zero-result search & the same query found nothing at least 3 times, from at least 2 different sessions\\ \hline
+Zero-result search & the same query found nothing at least 2 times, from at least 2 different sessions\\ \hline
 Unsatisfied search & the query found products, but nobody clicked or added a product to the cart within 120
-seconds: at least 5 such searches, at least 60\,\% of the searches for this query, from at least 2 sessions\\ \hline
-Out-of-stock demand & a product with a demand score of at least 10 (1 per view, 2 per click, 5 per add-to-cart),
+seconds: at least 3 such searches, at least 50\,\% of the searches for this query, from at least 2 sessions\\ \hline
+Out-of-stock demand & a product with a demand score of at least 15 (1 per view, 2 per click, 5 per add-to-cart),
 from at least 2 sessions, and no stock now\\ \hline
 \end{tabularx}
 \caption{The signals of lost demand}
@@ -762,10 +763,16 @@ Figure~\ref{fig:dash-volume} shows the volume dashboard after the run.
 
 \paragraph{Dashboard speed with 10 million events.} We then opened each dashboard 5 times over the last 30 days
 (\texttt{results/summary/dashboard-load-30d.md}, informal, Kibana's start-up included). The median load time goes
-from 2.33 s (``3 · Top searches'') to 7.25 s (``6 · Search performance''). Three dashboards miss the 5-second
+from 2.33 s (``3 · Top searches'') to 7.25 s (``6 · Search performance''). In this first reading, three dashboards miss the 5-second
 display target on this laptop, among them the two the protocol names: ``5 · Demand by category'' (5.81 s) and
 ``7 · Volume'' (6.71 s). This is a negative result: with 16 GB of RAM shared by Odoo, Elasticsearch and Kibana, the
 heavier dashboards are slow on a cold start.
+
+We repeated the measure on 25 December 2026 with a committed script that opens a real browser
+(\texttt{results/summary/dashboard-load.md}, 10.3 million events, 5 loads per dashboard). It is stricter and the result
+is worse: \textbf{all eight dashboards miss the target}, with medians from 5.75 s to 7.95 s. The same pages opened on an
+empty time range still take 5.09 to 6.94 s. So most of the time is spent opening the Kibana page itself, not reading
+the 10 million events.
 
 \section{Summary of the test results}
 Table~\ref{tab:tests-summary} gathers the main results measured in this chapter, and the automatic tests that run
@@ -787,9 +794,10 @@ Event visible in Elasticsearch & 200 of 200, p95 1.14 s, max 2.06 s & $<$ 10 s\\
 Elasticsearch stopped & The shop still answers with Odoo's results & No error for shoppers\\ \hline
 Load run with virtual shoppers (M5) & 6,011 requests, 0 failures, search p95 2.0 s, 187 paid orders & 0 failures\\ \hline
 Load run, 50 shoppers, with 10.2 M events stored (informal) & 4,016 requests, 0 \% errors; search page p95 9.1 s & 0 failures; p95 $<$ 1 s \textbf{(missed)}\\ \hline
+Same load with 4 Odoo workers (diagnostic run, 25 December) & 0 failures; search page p95 0.385 s & 0 failures; p95 $<$ 1 s (met, final runs to come)\\ \hline
 Full lost-demand loop (one run) & 371.91 s, of which the system 18.26 s & Works end to end\\ \hline
 REES46 replay volume & 10,199,947 events, 1,904 events/s, 326 B per event & $\ge$ 10 M events\\ \hline
-Dashboard load, 30 days (informal) & median 2.33--7.25 s; 3 of 8 above 5 s & $<$ 5 s \textbf{(partly missed)}\\ \hline
+Dashboard load, 30 days (measured on 25 December) & median 5.75--7.95 s; 8 of 8 above 5 s & $<$ 5 s \textbf{(missed)}\\ \hline
 Unit tests of the tools & 928 passed & All pass\\ \hline
 Tests of the event pipeline & 68 passed & All pass\\ \hline
 Tests of the Odoo module & 126 passed (143 with a real Elasticsearch) & All pass\\ \hline
