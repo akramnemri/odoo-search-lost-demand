@@ -222,8 +222,10 @@ Known interactions to check: fuzziness is not applied to synonym-expanded tokens
 Default (a) unless the supervisor accepts (b). Report the NDCG cost of the stock rule (`es_tuned` vs `es_tuned_stock`):
 ESCI labels ignore stock, so some loss is expected and is a product trade-off, not a bug.
 
-**Filters and facets (FR5).** Filters in `bool.filter`; facet counts with aggregations (categories, `brand.kw`, price ranges,
-in-stock) and `post_filter`, so each facet's counts ignore its own selection.
+**Filters and facets (FR5).** The category of the page is in `bool.filter`; brand, price and stock are in `post_filter`, with
+one aggregation per group (categories, `brand.kw`, price ranges, in-stock), so each facet's counts ignore its own selection.
+Counts are Elasticsearch's, before Odoo's own check of the products. The load-test engines' request stays the same query:
+only `aggs` is added, so the ranking does not change (Task 9.2, `services/facets.py`).
 
 **Autocomplete (FR4).** Server-side override of the website's existing autocomplete route so the standard search bar keeps working:
 (1) popular queries that returned results (aggregated from events into a small suggestions index, refreshed by a job),
