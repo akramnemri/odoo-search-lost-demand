@@ -427,3 +427,16 @@ Found while building and testing:
 | Second speed run spoiled (`shoppers-speed-20261224T171054Z`: search p95 6.3 s at the start, 0.4 s at the end) | the mlops Kubernetes cluster was started on the same laptop 4 minutes before and used two processors | run repeated with nothing else running: `shoppers-speed-20261225T044516Z`, clean commit, 0 failures, search page p95 385 ms, all pages p95 377 ms, Elasticsearch p95 64 ms | list the running containers before and after every measurement |
 | 191 of 2,455 searches of that run fell back to Odoo, all in the first minute | Elasticsearch had just started: Java compiles the hot code while it runs, and four workers searching at once missed the 0.5 s limit, which opened the circuit for 30 s, as designed. None in the measured 10 minutes | a campaign run first sends 300 dev queries directly to Elasticsearch (`shoppers_run.py`, `warm_queries` in `run.json`), about 45 s | a system just started is not the system being measured |
 | `test_project_name_comes_from_compose_yaml` failed on the host | `COMPOSE_PROJECT_NAME` was set in that shell, to work on the campaign copy; the function reads it, by design | run the tools tests without it | an environment variable is an input of a test too |
+
+## M8 — Task 8.0f (dashboard load times)
+
+Result: `results/summary/dashboard-load.md` (run `dashboards-20261225T144739Z`). **The 5 s target is missed by all eight dashboards.** The
+same pages over a range without events take almost as long, and Elasticsearch answers the heaviest panels in under 0.25 s over 10.3 M
+events: the time is Kibana's own page start on this laptop. So the panels were not made cheaper: it would change nothing.
+Measured on a copy of the demo's Elasticsearch volume (Compose project `lost-demand-dash`), with only Elasticsearch and Kibana running.
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Loads of 4-5 s became 9 s within minutes | Docker Desktop's backend process used 4 processor cores, with no container running | Docker Desktop restarted | look at the whole machine, not only at the containers |
+| Loads of 15-20 s (`dashboards-20261225T135659Z`, discarded) | the laptop was on battery: the processor at about half its base frequency | campaigns and dashboard timing refuse to start on battery (`tools/shoptools/power.py`) | a measuring tool must check its own conditions |
+| 6.5-9.4 s in `dashboards-20261225T142836Z`, valid conditions | the measuring browser used a private window, which cannot keep Kibana's compiled scripts: 1-2 s more per load, in 11 of 11 alternated pairs | a normal temporary profile; measured once more, and that run is the reported one | the measuring tool must behave like the user it stands for. Ruled out by a test: Windows' energy saving of background programs |

@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). Task 8.0e (speed) in review; see "Next step"
+Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). Task 8.0f (dashboard timing) in review; see "Next step"
 
 ## Current position
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
@@ -23,11 +23,15 @@ Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). Task 8.0e (spe
   that search (2026-12-18 00:48:36) says `odoo_fallback`; Elasticsearch missed the 0.5 s limit on a first search. Not reproduced
   on the campaign stack (4 queries, 4 times each, administrator and anonymous). One module test added, 152 passed; the report's
   source is corrected, **`main.pdf` is not rebuilt**. The slow first search goes to 8.0e.
-- Task 8.0e — speed with 4 workers: branch `fix/synonyms-after-restart`. Diagnostic run `shoppers-speed-20261225T044516Z` (clean commit,
+- Task 8.0e — speed with 4 workers: **merged** 2026-12-25 (PR #91, squash abd2d0b). Diagnostic run `shoppers-speed-20261225T044516Z` (clean commit,
   nothing else running): search page p95 **385 ms** (target < 1 s), Elasticsearch p95 64 ms, 0 failures; the reported figures come
   from Task 8.4. Fixed: synonyms lost after an Elasticsearch restart, library imported inside the first search, payment line
   created twice under concurrency, Elasticsearch not warm at the start of a campaign. Ranking unchanged (0 of 300 dev top 10s).
   **The demo commit ea22b94 does not have the synonym fix**: after starting the demo, change or add one synonym rule in Odoo.
+- Task 8.0f — dashboard timing: branch `feat/dashboard-timing`, `shop eval dashboards`. **Target missed by all 8 dashboards** (medians in
+  `results/summary/dashboard-load.md`), also without data: Kibana's own page start; panels unchanged. Measured on the project
+  `lost-demand-dash` (volume `lost-demand-dash_es-data`, 3.6 GB, a copy of the demo's; can be deleted when the supervisor agrees).
+  Campaigns now refuse to start on battery.
 - **Standing order (supervisor, 2026-12-24): "Yes, merge and continue"**: M8 and M9 PRs are merged into `develop` when CI passes, no
   "go" between tasks. Stop for: the freeze (8.1), protocol changes, results that look wrong, the scope review (8.6).
 - M9 is written on stacked branches (`feat/autocomplete`, `feat/asked-for-full`, `feat/facets`; worktree `local/worktrees/m9`), Odoo tests not
@@ -1301,8 +1305,7 @@ Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). Task 8.0e (spe
 - **Supervisor, 2026-12-24:** finish M8 and M9 now, and keep what the demo, the report and the presentation need. So: all work runs on
   the campaign stack; the demo database and events, `main.pdf`, `images/stills/` and the film files stay untouched; no key
   rotation before the exam (Saturday 2026-12-26). For the demo: check out ea22b94, then `uv run shop up` without `COMPOSE_PROJECT_NAME`.
-- **Next task: 8.0f** (dashboard timing), then 8.0g, the freeze (8.1) and the campaigns.
-- Dashboard loads before 2027-01-10 (the replayed events leave "last 30 days" in mid-January).
+- **Next task: 8.0g** (baseline, campaign D1, proposed thresholds), the freeze (8.1) and the campaigns.
 - Never delete `docs/report/latex/main.pdf` and `images/stills/`: git-ignored, only on this laptop.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
