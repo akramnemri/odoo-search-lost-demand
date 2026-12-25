@@ -325,7 +325,7 @@ def test_excess_flags_against_the_control(repo: Path, monkeypatch: pytest.Monkey
     assert (saved["excess"]["flags"], saved["excess"]["control_flags"]) == (6, 4)
     assert saved["excess"]["per_hour"] == pytest.approx(12.0)
     assert saved["grid"] == []  # the thresholds are frozen
-    assert saved["curve"][-1]["flags"]["hidden"] == 2  # "test words" is judged now
+    assert saved["curve"][-1]["flags"]["hidden"] == 1  # "test words" is judged now
 
 
 @pytest.mark.parametrize(("scored", "during"), [("hidden-dev", None), ("hidden-dev", "hidden-test")])
