@@ -13,13 +13,16 @@ reaches the search in about one second, and a shopper's event reaches Elasticsea
 the targets of 60 and 10 seconds. The shop keeps working when Elasticsearch is down, and the events carry no
 personal data. On the ERP side, the lost-demand job turns the events into restock proposals and draft purchase
 orders that the buyer approves in Odoo; the whole loop works end to end, and the system's own part of it takes
-about 18 seconds. On the Big Data side, 10.2 million real REES46 events were replayed at about 1,900 events per
+about 18 seconds. On products that we hid on purpose, the job found 52\,\% of them, and 74\,\% of its reports were
+right. On the Big Data side, 10.2 million real REES46 events were replayed at about 1,900 events per
 second and are explored in Kibana.
 
 \paragraph{Limits.} We report these limits as they are:
 \begin{itemize}
   \item \textbf{Development results only.} The search-quality numbers come from the development queries. The hidden
   test queries have not been run. The volume run and the full-loop run are informal readings, made on a working copy with uncommitted changes.
+  \item \textbf{Detection below its target.} The recall is 0.52 against a target of 0.8. It comes from one run of 45 minutes
+  with simulated shoppers; the control and the repetitions are still to come.
   \item \textbf{Synthetic data.} Prices, stock, categories and vendors are synthetic. The virtual shoppers follow a
   model whose rates are assumptions: they are a simulation, not real customers.
   \item \textbf{Speed.} The readings come from one development laptop. Under 50 virtual shoppers the search page p95 was

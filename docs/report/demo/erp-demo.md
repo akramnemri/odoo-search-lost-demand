@@ -1,8 +1,8 @@
 # ERP presentation — script, live demo, jury questions (exam 2026-12-26)
 
 Speakers: Akram (**A**) and Khalil (**K**). Slides: about 5 min. Film: about 2 min. Live demo: about 3 min. Every
-figure cites its source file; read it from there on the day, never from memory. `[D3 recall]` and `[D3 precision]`
-are filled in from the scoring table of campaign D3 (`results/summary/detection-hidden-test-traffic-1.md`, once it exists).
+figure cites its source file; read it from there on the day, never from memory. The
+detection figures are those of campaign D3 (`results/summary/detection-hidden-test-traffic-1.md`).
 
 ## 1. Speaking script
 
@@ -46,12 +46,11 @@ approve · draft order · goods received · back in stock. Do not read the capti
 
 > "How do we know the detection works? We hide products from the shop, as if we did not sell them. Then 50 virtual
 > shoppers use the shop for 45 minutes. They do not know what is missing. We count how much of the hidden demand the
-> job finds: `[D3 recall]`; and how many of its reports are right: `[D3 precision]`. Our target for the first number
-> was 80 percent. The thresholds were frozen before this test.
+> job finds: 52 percent. Our target was 80, so we missed it. And three reports out of four are right: 74 percent.
+> The thresholds were frozen before this test. Why do we miss products? In 45 minutes many of them are searched only a few
+> times, and a shopper who does not find the right product often clicks on a similar one.
 > The system's own part of the loop takes about 18 seconds. The rest is a person clicking. And if Elasticsearch stops, the
 > shop goes on with Odoo's own search. The customer sees no error page."
-
-Then one sentence with the honest reading of D3: target met, or missed and why.
 
 Sources: target and method `docs/evaluation/protocol.md` §5.2–5.3; loop 18.26 s of 371.91 s
 `results/summary/scenario-full-loop.md` (one run); search page p95 0.385 s: diagnostic run `shoppers-speed-20261225T044516Z`
@@ -188,12 +187,13 @@ in sales for a real shop.
 We hid one set of products (development set) and ran a 45-minute campaign, D1. We tried 18 combinations fixed in advance and kept the best
 balance (F1): 2 searches with no result; 3 unanswered searches, and half of the searches for that query. Then we froze
 them (tag `m8-freeze`) and tested once on **other** products. On D1, recall was 0.642 and precision 0.528, below our target of
-0.8 (`results/summary/detection-hidden-dev-traffic-1.md`). On the test set: `[D3 recall]`, `[D3 precision]`. One threshold has no evidence:
+0.8 (`results/summary/detection-hidden-dev-traffic-1.md`). On the test set, recall is 0.522 (236 of 452) and precision 0.744 (67 of 90)
+(`results/summary/detection-hidden-test-traffic-1.md`): the target is missed again. One threshold has no evidence:
 the score of 15 for out-of-stock products. Only 2 of 1,828 such products got any demand in D1, so no value was better, and a
 rule fixed in advance chose 15 (ADR-010).
 
 **14. What are the weak points?**
-First, sold-out products: we show in-stock products first, so shoppers no longer find a product that has been sold out for long, and we stop
+The detection finds 52 % of the hidden products, not 80 %. Then, sold-out products: we show in-stock products first, so shoppers no longer find a product that has been sold out for long, and we stop
 seeing its demand. It works for a product that sells out while people want it. A "notify me" button would help.
 Second, some reports are false; typing mistakes were the largest group in D1. Third, the dashboards take more than 5 seconds to open (8 of 8,
 `results/summary/dashboard-load.md`). Fourth, one laptop and simulated shoppers.

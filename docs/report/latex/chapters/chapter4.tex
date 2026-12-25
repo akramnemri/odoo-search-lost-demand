@@ -736,7 +736,32 @@ times, that the job finds. \textbf{Precision} is the share of the reported queri
 out-of-stock product. A first campaign on the development set chooses the thresholds; they are then frozen, and a
 second campaign on the test set, with other products, gives the reported result.
 
-%D3-TABLE
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabularx}{\linewidth}{|X|r|r|p{2.2cm}|}
+\hline
+\rowcolor{lightblue}\textbf{Measure (45 minutes)} & \textbf{Development} & \textbf{Test} & \textbf{Target}\\ \hline
+Recall & 0.642 (120 of 187) & \textbf{0.522} (236 of 452) & $\ge$ 0.8 \textbf{(missed)}\\ \hline
+Precision & 0.528 (19 of 36) & \textbf{0.744} (67 of 90) & none\\ \hline
+F1 & 0.579 & 0.614 & none\\ \hline
+Searches (no fallback in either) & 9,454 & 9,916 & \\ \hline
+\end{tabularx}
+\caption{Detection of the hidden products (\texttt{results/summary/detection-hidden-dev-traffic-1.md} and
+\texttt{detection-hidden-test-traffic-1.md})}
+\label{tab:detection}
+\end{table}
+
+\paragraph{Result on the test set.} The job finds about half of the hidden products (52\,\%), so \textbf{the target of
+80\,\% is missed}. Three out of four reported queries are right (67 of 90): 27 point to hidden products and 40 to
+out-of-stock ones. Of the 23 wrong reports, 11 are typing mistakes. One request out of 32,354 failed during this run.
+
+\paragraph{Why products are missed.} Among the 216 missed products, 132 belong to queries with fewer than 3 unanswered
+searches, 29 to queries where shoppers clicked often enough on other products, and 55 to queries where every search was
+answered or was too recent to judge. A shopper who does not find the right product often clicks on a similar one, and
+the job then counts the search as answered. Another 629 hidden products were searched fewer than 3 times in 45 minutes and are
+not counted.
 
 \paragraph{Choice of the thresholds.} The development campaign had 9,454 searches, with no failure and no fallback. The
 best compromise between recall and precision is given by the lowest thresholds that we tried (2 searches with no
@@ -823,6 +848,7 @@ Load run with virtual shoppers, 4 Odoo workers (M5) & 6,011 requests, 0 failures
 Load run, 50 shoppers, with 10.2 M events stored (informal, number of Odoo workers not recorded) & 4,016 requests, 0 \% errors; search page p95 9.1 s & 0 failures; p95 $<$ 1 s \textbf{(missed)}\\ \hline
 Speed run, 50 shoppers, 4 Odoo workers, without the replayed events (diagnostic run, 25 December) & 8,539 requests, 0 failures; search page p95 0.385 s & 0 failures; p95 $<$ 1 s (met, final runs to come)\\ \hline
 Full lost-demand loop (one run) & 371.91 s, of which the system 18.26 s & Works end to end\\ \hline
+Detection of hidden products (test set, 45 min) & recall 0.522 (236 of 452), precision 0.744 (67 of 90) & recall $\ge$ 0.8 \textbf{(missed)}\\ \hline
 REES46 replay volume & 10,199,947 events, 1,904 events/s, 326 B per event & $\ge$ 10 M events\\ \hline
 Dashboard load, 30 days (measured on 25 December) & median 5.75--7.95 s; 8 of 8 above 5 s & $<$ 5 s \textbf{(missed)}\\ \hline
 Unit tests of the tools & 1,130 passed & All pass\\ \hline
@@ -865,5 +891,5 @@ search on the development queries, leaving only 2 queries without results instea
 shoppers becomes an anonymous event in Elasticsearch in about one second and is shown in Kibana dashboards. The
 lost-demand job turns these events into restock proposals and draft purchase orders that the buyer approves in
 Odoo, and the whole loop works end to end. The replay of 10.2 million real REES46 events showed that the event side
-holds the volume on one laptop. Some targets are missed and we report them: the loading time of the
+holds the volume on one laptop. Some targets are missed and we report them: the detection recall (0.52 against 0.8), the loading time of the
 dashboards, and the sold-out products that search can no longer find.
