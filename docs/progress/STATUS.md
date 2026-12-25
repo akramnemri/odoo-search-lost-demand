@@ -37,6 +37,10 @@ Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). thresholds fro
   the out-of-stock set had any demand, F1 = 0 at 5, 10 and 15; the tie rule gives 15. Hidden products published again (19,869).
 - Task 8.1 — freeze (supervisor, 2026-12-25: "Approve, freeze with 15"): *a* = 2, *b* = 3, *r* = 0.5, *c* = 15 are the module's defaults (19.0.0.12.1, ADR-010).
   Tag `m8-freeze` on the merge commit. After it: no change of search, thresholds or shopper models without a new freeze.
+- Task 8.3 (D3 only) — **done** 2026-12-25, run `shoppers-detection-20261225T162239Z` (git 4cf3a6f, tag `m8-freeze`): recall **0.522** (236 of 452,
+  target 0.8 **missed**), precision **0.744** (67 of 90), F1 0.614; 9,916 searches, 0 fallbacks, 1 failed request of 32,354 (Locust exit code 1).
+  Table `results/summary/detection-hidden-test-traffic-1.md`. No excess flags yet: they need the control D2.
+- Task 8.6a — report updated (frozen thresholds, D1, D3, speed, dashboards, ERP parts and access rights) and `docs/report/demo/erp-demo.md`.
 - **Evening of 2026-12-25 (supervisor):** only D3 runs, beside the report update and the ERP slides; then the laptop is for the demo video. D2,
   D4–D6, 8.2 (its breakdowns are not written yet; the protocol wants them tried on dev first), 8.4, 8.5 and M9 come after the ERP exam, at full length.
 - **Standing order (supervisor, 2026-12-24): "Yes, merge and continue"**: M8 and M9 PRs are merged into `develop` when CI passes, no
@@ -1312,7 +1316,7 @@ Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). thresholds fro
 - **Supervisor, 2026-12-24:** finish M8 and M9 now, and keep what the demo, the report and the presentation need. So: all work runs on
   the campaign stack; the demo database and events, `main.pdf`, `images/stills/` and the film files stay untouched; no key
   rotation before the exam (Saturday 2026-12-26). For the demo: check out ea22b94, then `uv run shop up` without `COMPOSE_PROJECT_NAME`.
-- **Next task: 8.3, campaign D3**, then the report, the ERP slides and the video; the other campaigns after the exam.
+- **Next task (after the ERP exam): 8.3, campaigns D2 and D4–D6**, then 8.2, 8.4, 8.5 and the scope review (8.6).
 - Never delete `docs/report/latex/main.pdf` and `images/stills/`: git-ignored, only on this laptop.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit

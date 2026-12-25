@@ -385,11 +385,12 @@ is not in the list is refused, so a mistake in the code is found at once.
 \end{lstlisting}
 
 \subsection{The scheduled jobs}
-Two scheduled jobs of Odoo are declared in the module (Listing~\ref{lst:cron}). They run every minute as a safety
+The module declares three scheduled jobs of Odoo. The detection of lost demand runs every hour. The two others
+(Listing~\ref{lst:cron}) send data to Elasticsearch. They run every minute as a safety
 net; in normal use they are woken at once after a change, which is why data reaches Elasticsearch in about one
 second.
 
-\begin{lstlisting}[language=XML, caption={Scheduled jobs of the module (ir\_cron\_data.xml, shortened)}, label={lst:cron}]
+\begin{lstlisting}[language=XML, caption={The two sending jobs of the module (ir\_cron\_data.xml, shortened)}, label={lst:cron}]
 <record id="ir_cron_product_index_sync" model="ir.cron">
     <field name="name">Lost-demand search: sync product changes to Elasticsearch</field>
     <field name="model_id" ref="model_lost_demand_index_queue"/>
@@ -417,6 +418,35 @@ the module extends Odoo \textbf{by inheritance}, so Odoo can still be updated. T
   \item \texttt{controllers/}: small extensions of the shop's pages (search, product page, cart).
   \item \texttt{views/}, \texttt{data/}, \texttt{security/}: screens, scheduled jobs and access rights.
 \end{itemize}
+
+The module depends on three standard modules of Odoo: \texttt{website\_sale} (the online shop),
+\texttt{website\_sale\_stock} (the stock shown in the shop) and \texttt{purchase\_stock} (purchases and their receipts).
+Table~\ref{tab:erp-touch} shows what it adds to each part of the ERP. Each inherited method first calls Odoo's own code
+(\texttt{super()}) and then adds one small step. The only exception is the shop's search, where Odoo's own method is
+the fallback.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabularx}{\linewidth}{|p{2.2cm}|>{\raggedright\arraybackslash}p{5.2cm}|X|}
+\hline
+\rowcolor{lightblue}\textbf{ERP part} & \textbf{Odoo element} & \textbf{What the module adds}\\ \hline
+Online shop & shop controller, \texttt{\_shop\_lookup\_products} & the search with Elasticsearch, and the events of the pages\\ \hline
+Products & \texttt{product.template}, \texttt{product.product}, \texttt{product.public.category} & a brand field; every change is sent to the search index\\ \hline
+Inventory & \texttt{stock.quant}, \texttt{\_update\_available\_quantity} & every stock change is sent to the search index\\ \hline
+Sales & \texttt{sale.order}, \texttt{action\_confirm} & a purchase event for each line of a confirmed shop order\\ \hline
+Purchase & \texttt{purchase.order} (used, not changed) & an approved proposal creates or extends a draft request for quotation\\ \hline
+\end{tabularx}
+\caption{The parts of the ERP used by the module}
+\label{tab:erp-touch}
+\end{table}
+
+\paragraph{Access rights.} The module reuses two groups that already exist in Odoo: buyers
+(group \texttt{purchase.group\_purchase\_user}) and
+administrators (\texttt{base.group\_system}), and adds one group, \emph{Shop manager}. A buyer can read the signals and
+decide on the restock proposals and the ``customers asked for'' entries. A shop manager can read all of them but not decide.
+Only an administrator can edit the synonyms. The proposals are created by the job, so a buyer cannot create or delete one.
 
 Figure~\ref{fig:classes} (on its own page) is the global class diagram of the system. It shows the main
 classes with their main attributes, operations and relations. Grey classes
