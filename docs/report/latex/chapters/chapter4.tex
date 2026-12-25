@@ -740,16 +740,16 @@ second campaign on the test set, with other products, gives the reported result.
 \centering
 \renewcommand{\arraystretch}{1.25}
 \small
-\begin{tabularx}{\linewidth}{|X|r|r|p{2.2cm}|}
+\begin{tabularx}{\linewidth}{|X|r|r|>{\raggedright\arraybackslash}p{2.4cm}|}
 \hline
 \rowcolor{lightblue}\textbf{Measure (45 minutes)} & \textbf{Development} & \textbf{Test} & \textbf{Target}\\ \hline
-Recall & 0.642 (120 of 187) & \textbf{0.522} (236 of 452) & $\ge$ 0.8 \textbf{(missed)}\\ \hline
+Recall & 0.642 (120 of 187) & \textbf{0.522} (236 of 452) & $\ge$~0.8 \textbf{(missed)}\\ \hline
 Precision & 0.528 (19 of 36) & \textbf{0.744} (67 of 90) & none\\ \hline
 F1 & 0.579 & 0.614 & none\\ \hline
 Searches (no fallback in either) & 9,454 & 9,916 & \\ \hline
 \end{tabularx}
-\caption{Detection of the hidden products (\texttt{results/summary/detection-hidden-dev-traffic-1.md} and
-\texttt{detection-hidden-test-traffic-1.md})}
+\caption[Detection of the hidden products]{Detection of the hidden products (campaigns D1 and D3, tables \texttt{detection-hidden-*} in
+\texttt{results/summary})}
 \label{tab:detection}
 \end{table}
 

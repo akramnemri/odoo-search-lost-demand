@@ -442,7 +442,8 @@ Purchase & \texttt{purchase.order} (used, not changed) & an approved proposal cr
 \label{tab:erp-touch}
 \end{table}
 
-\paragraph{Access rights.} The module reuses Odoo's groups for buyers (\texttt{purchase.group\_purchase\_user}) and
+\paragraph{Access rights.} The module reuses two groups that already exist in Odoo: buyers
+(group \texttt{purchase.group\_purchase\_user}) and
 administrators (\texttt{base.group\_system}), and adds one group, \emph{Shop manager}. A buyer can read the signals and
 decide on the restock proposals and the ``customers asked for'' entries. A shop manager can read all of them but not decide.
 Only an administrator can edit the synonyms. The proposals are created by the job, so a buyer cannot create or delete one.
