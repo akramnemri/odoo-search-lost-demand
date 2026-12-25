@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 from lost_demand_cases import (
+    BY_HAND,
     END,
     S1,
     S2,
@@ -38,15 +39,6 @@ from services.lost_demand import (
 )
 
 HOUR = 3600.0
-
-
-# The scenarios below are counted by hand for these values; the shop's defaults are a separate test.
-BY_HAND = DetectionSettings(
-    zero_result_min_searches=3,
-    unsatisfied_min_searches=5,
-    unsatisfied_min_rate=0.6,
-    out_of_stock_min_score=10,
-)
 
 
 def test_the_defaults_are_the_frozen_thresholds() -> None:
