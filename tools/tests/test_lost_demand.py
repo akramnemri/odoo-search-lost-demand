@@ -40,7 +40,23 @@ from services.lost_demand import (
 HOUR = 3600.0
 
 
-def run(events: list[dict[str, Any]], settings: DetectionSettings | None = None, stock=None):
+# The scenarios below are counted by hand for these values; the shop's defaults are a separate test.
+BY_HAND = DetectionSettings(
+    zero_result_min_searches=3,
+    unsatisfied_min_searches=5,
+    unsatisfied_min_rate=0.6,
+    out_of_stock_min_score=10,
+)
+
+
+def test_the_defaults_are_the_frozen_thresholds() -> None:
+    frozen = DetectionSettings()  # ADR-010, tag m8-freeze: a change needs a new freeze and new campaigns
+    assert (frozen.zero_result_min_searches, frozen.unsatisfied_min_searches) == (2, 3)
+    assert (frozen.unsatisfied_min_rate, frozen.out_of_stock_min_score) == (0.5, 15)
+    assert (frozen.min_sessions, frozen.answer_seconds, frozen.window_days) == (2, 120, 7)
+
+
+def run(events: list[dict[str, Any]], settings: DetectionSettings = BY_HAND, stock=None):
     stock = STOCK if stock is None else stock
     asked: list[list[int]] = []
 

@@ -54,7 +54,7 @@ class TestRestockProposals(TransactionCase):
         # database list ignores dbfilter), so a real run may already be stored: start from empty tables
         for model in ("lost_demand.proposal", "lost_demand.signal", "lost_demand.run"):
             self.env[model].search([]).unlink()
-        demand = {self.kettle.id: 3, self.teapot.id: 3, self.lamp.id: 2, self.orphan.id: 3}
+        demand = {self.kettle.id: 3, self.teapot.id: 3, self.lamp.id: 3, self.orphan.id: 3}
         self.client = SwitchableClient(demand)
         patcher = patch.object(
             settings_module, "get_es_service", return_value=FakeEsService(cluster=self.client)
@@ -87,7 +87,7 @@ class TestRestockProposals(TransactionCase):
         self.assertEqual((kettle.state, kettle.is_open, kettle.run_id), ("draft", True, run))
         self.assertEqual(kettle.signal_id.key, str(self.kettle.id))
         self.assertEqual(self.proposal(self.teapot).suggested_qty, 10.0)  # the vendor's minimum
-        self.assertEqual(self.proposal(self.lamp).suggested_qty, 4.0)
+        self.assertEqual(self.proposal(self.lamp).suggested_qty, 6.0)
 
     def test_no_second_proposal_while_one_is_open(self):
         self.Run._run_job("cron", end=END)

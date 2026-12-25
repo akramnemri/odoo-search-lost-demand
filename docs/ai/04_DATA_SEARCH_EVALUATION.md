@@ -312,16 +312,16 @@ never replaced, a manual test should replay hours outside the range of the volum
 Unicode NFKC, case-fold, trim, collapse whitespace, strip surrounding punctuation; no stemming (keep it readable for the buyer);
 PII masks (`<email>`, `<phone>`) stay in place. Unit-tested with examples.
 
-### 8.2 Signals (defaults; all thresholds are module settings)
+### 8.2 Signals (defaults frozen at Task 8.1, ADR-010; all thresholds are module settings)
 
 Events considered: `source = shop`, `traffic ∈ {human, virtual}`, inside window **W = 7 days** (default; the detection
 campaign uses a window covering its run).
 
 | Signal | Definition (default) |
 |---|---|
-| Zero-result query | `count(search, result_count = 0, query_normalized = q) ≥ 3` **and** distinct sessions ≥ 2 |
-| Unsatisfied query (approved 2026-11-14) | Searches with results but no click/add-to-cart carrying the same `search.id` within 120 s: count ≥ 5, unsatisfied rate ≥ 0.6, distinct sessions ≥ 2. **A search is its first page** (supervisor, 2026-12-16, Task 6.1b): every result page is its own `search` event with its own ID, so only page-1 searches are counted; a later page belongs to the latest page-1 search of the same session and query before it, and a click or add-to-cart carrying the ID of any of its pages within 120 s of that page answers the search. Count = unsatisfied page-1 searches; rate = unsatisfied / page-1 searches with results; sessions = sessions of the unsatisfied ones |
-| Out-of-stock demand | Per product: `score = 1·views + 2·clicks + 5·add_to_cart` ≥ 10 with distinct sessions ≥ 2, **and** current Odoo stock ≤ 0 |
+| Zero-result query | `count(search, result_count = 0, query_normalized = q) ≥ 2` **and** distinct sessions ≥ 2 |
+| Unsatisfied query (approved 2026-11-14) | Searches with results but no click/add-to-cart carrying the same `search.id` within 120 s: count ≥ 3, unsatisfied rate ≥ 0.5, distinct sessions ≥ 2. **A search is its first page** (supervisor, 2026-12-16, Task 6.1b): every result page is its own `search` event with its own ID, so only page-1 searches are counted; a later page belongs to the latest page-1 search of the same session and query before it, and a click or add-to-cart carrying the ID of any of its pages within 120 s of that page answers the search. Count = unsatisfied page-1 searches; rate = unsatisfied / page-1 searches with results; sessions = sessions of the unsatisfied ones |
+| Out-of-stock demand | Per product: `score = 1·views + 2·clicks + 5·add_to_cart` ≥ 15 with distinct sessions ≥ 2, **and** current Odoo stock ≤ 0 |
 
 Implementation notes: aggregations (`terms`/`composite` with `cardinality` sub-aggregations); for the unsatisfied signal,
 compute search IDs with and without follow-up interaction in Python from composite aggregations, or use a continuous

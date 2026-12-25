@@ -58,13 +58,14 @@ class DetectionError(Exception):
 
 @dataclass(frozen=True)
 class DetectionSettings:
-    """Thresholds of 04 §8.2 (defaults); stored as Odoo system parameters (models/res_config_settings.py)."""
+    """Thresholds of 04 §8.2, stored as Odoo system parameters (models/res_config_settings.py). The defaults
+    of a, b, r and c were chosen in campaign D1 and frozen for the evaluation (ADR-010)."""
 
     window_days: int = 7
-    zero_result_min_searches: int = 3  # a
-    unsatisfied_min_searches: int = 5  # b
-    unsatisfied_min_rate: float = 0.6  # r
-    out_of_stock_min_score: int = 10  # c
+    zero_result_min_searches: int = 2  # a
+    unsatisfied_min_searches: int = 3  # b
+    unsatisfied_min_rate: float = 0.5  # r
+    out_of_stock_min_score: int = 15  # c
     min_sessions: int = 2  # m
     answer_seconds: int = 120
     trend_band: float = 0.2
