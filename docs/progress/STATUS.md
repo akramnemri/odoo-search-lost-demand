@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). Task 8.0f (dashboard timing) in review; see "Next step"
+Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). thresholds frozen (Task 8.1), tag `m8-freeze` on the merge commit; see "Next step"
 
 ## Current position
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
@@ -28,10 +28,17 @@ Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). Task 8.0f (das
   from Task 8.4. Fixed: synonyms lost after an Elasticsearch restart, library imported inside the first search, payment line
   created twice under concurrency, Elasticsearch not warm at the start of a campaign. Ranking unchanged (0 of 300 dev top 10s).
   **The demo commit ea22b94 does not have the synonym fix**: after starting the demo, change or add one synonym rule in Odoo.
-- Task 8.0f — dashboard timing: branch `feat/dashboard-timing`, `shop eval dashboards`. **Target missed by all 8 dashboards** (medians in
+- Task 8.0f — dashboard timing: **merged** 2026-12-25 (PR #92, squash af8087d). `shop eval dashboards`. **Target missed by all 8 dashboards** (medians in
   `results/summary/dashboard-load.md`), also without data: Kibana's own page start; panels unchanged. Measured on the project
   `lost-demand-dash` (volume `lost-demand-dash_es-data`, 3.6 GB, a copy of the demo's; can be deleted when the supervisor agrees).
   Campaigns now refuse to start on battery.
+- Task 8.0g — campaign D1 (`shoppers-detection-20261225T150504Z`, develop af8087d, 9,454 searches, 0 failures, 0 fallbacks): table and full grid in
+  `results/summary/detection-hidden-dev-traffic-1.md`. The rule picks *a* = 2, *b* = 3, *r* = 0.5. ***c* is undecided by the data**: 2 products of
+  the out-of-stock set had any demand, F1 = 0 at 5, 10 and 15; the tie rule gives 15. Hidden products published again (19,869).
+- Task 8.1 — freeze (supervisor, 2026-12-25: "Approve, freeze with 15"): *a* = 2, *b* = 3, *r* = 0.5, *c* = 15 are the module's defaults (19.0.0.12.1, ADR-010).
+  Tag `m8-freeze` on the merge commit. After it: no change of search, thresholds or shopper models without a new freeze.
+- **Evening of 2026-12-25 (supervisor):** only D3 runs, beside the report update and the ERP slides; then the laptop is for the demo video. D2,
+  D4–D6, 8.2 (its breakdowns are not written yet; the protocol wants them tried on dev first), 8.4, 8.5 and M9 come after the ERP exam, at full length.
 - **Standing order (supervisor, 2026-12-24): "Yes, merge and continue"**: M8 and M9 PRs are merged into `develop` when CI passes, no
   "go" between tasks. Stop for: the freeze (8.1), protocol changes, results that look wrong, the scope review (8.6).
 - M9 is written on stacked branches (`feat/autocomplete`, `feat/asked-for-full`, `feat/facets`; worktree `local/worktrees/m9`), Odoo tests not
@@ -1305,7 +1312,7 @@ Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). Task 8.0f (das
 - **Supervisor, 2026-12-24:** finish M8 and M9 now, and keep what the demo, the report and the presentation need. So: all work runs on
   the campaign stack; the demo database and events, `main.pdf`, `images/stills/` and the film files stay untouched; no key
   rotation before the exam (Saturday 2026-12-26). For the demo: check out ea22b94, then `uv run shop up` without `COMPOSE_PROJECT_NAME`.
-- **Next task: 8.0g** (baseline, campaign D1, proposed thresholds), the freeze (8.1) and the campaigns.
+- **Next task: 8.3, campaign D3**, then the report, the ERP slides and the video; the other campaigns after the exam.
 - Never delete `docs/report/latex/main.pdf` and `images/stills/`: git-ignored, only on this laptop.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit

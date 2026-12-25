@@ -480,7 +480,7 @@ Each one is a bounded task with its own "go" and PR. Until the ERP exam (2026-12
 - 8.0e — Speed: cause of the slow search page with 4 workers; one round of fixes that leave the ranking unchanged. Result: with 4
   workers the target is met without a speed fix; the round went to four defects the run uncovered (engineering log, 8.0e).
 - 8.0f — Scripted dashboard load times. Result: all 8 miss 5 s, because of Kibana's own page start, so no panel was changed.
-- 8.0g — Demo database saved, new baseline, campaign D1, proposed thresholds.
+- 8.0g — New baseline (`m8-ready`), campaign D1, proposed thresholds. Demo database untouched: the campaigns use their own stack.
 - Autocomplete typos: left to Task 9.1 (not measured in M8).
 
 ### Task 8.1 — Freeze [SUPERVISOR]
