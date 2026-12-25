@@ -35,7 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from shoptools import events, odoo_setup, request_log, shoppers, snapshot, stack
+from shoptools import events, odoo_setup, power, request_log, shoppers, snapshot, stack
 from shoptools.eval import ndcg
 
 PROFILES_FILE = Path("loadtest") / "profiles.toml"
@@ -358,6 +358,7 @@ class Environment:
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
     shop_setup: Callable[[Path], odoo_setup.ShopSetup] = odoo_setup.read_setup
     warm: Callable[[Path], int] = _warm_elasticsearch
+    on_battery: Callable[[], bool] = power.on_battery
 
 
 def run_shoppers(
@@ -379,6 +380,8 @@ def run_shoppers(
         except odoo_setup.SetupReadError as error:
             setup_problem = str(error)
         check_setup(profile, setup, setup_problem)
+        if stream and env.on_battery():
+            raise ShoppersRunError(power.UNPLUGGED)
         git = snapshot.git_sha(repo_root)
         version = locust_version(wsl, env.run)
         warm_queries = env.warm(repo_root) if stream else 0

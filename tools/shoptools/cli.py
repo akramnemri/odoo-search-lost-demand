@@ -34,7 +34,7 @@ from shoptools.data import esci, rees46, rees46_reader, slice_builder
 from shoptools.doctor.expected import VERSIONS_FILE, find_repo_root, load_expected
 from shoptools.doctor.report import SECTIONS, run_doctor
 from shoptools.envfile import PROFILES, init_env
-from shoptools.eval import baseline_search, detection, hidden, ndcg, tuning
+from shoptools.eval import baseline_search, dashboards, detection, hidden, ndcg, tuning
 
 ACTION_METAVAR = "<action>"
 
@@ -461,6 +461,12 @@ def _add_eval_arguments(parser: argparse.ArgumentParser) -> None:
     detection_parser.add_argument(
         "--control", default=None, help="run ID of the campaign with nothing hidden: gives the excess flags"
     )
+    boards = kinds.add_parser(
+        "dashboards", help="load time of the Kibana dashboards in a real browser (Task 8.0f; read-only)"
+    )
+    boards.add_argument("--from", dest="start", default="now-30d", help="start of the time range")
+    boards.add_argument("--to", dest="end", default="now", help="end of the time range")
+    boards.add_argument("--loads", type=int, default=dashboards.LOADS, help="counted loads per dashboard")
 
 
 def _run_eval(namespace: argparse.Namespace) -> int:
@@ -474,6 +480,11 @@ def _run_eval(namespace: argparse.Namespace) -> int:
         return hidden.run_hide(repo_root, namespace.hidden_set)
     if namespace.eval_kind == "detection":
         return detection.run_detection(repo_root, namespace.run_id, namespace.hidden_set, namespace.control)
+    if namespace.eval_kind == "dashboards":
+        if namespace.loads < 1:
+            print("shop eval dashboards: --loads must be at least 1", file=sys.stderr)
+            return 2
+        return dashboards.run_dashboards(repo_root, namespace.start, namespace.end, namespace.loads)
     if namespace.eval_kind == "tune":
         return tuning.run_tune(
             repo_root, namespace.variant, list_only=namespace.list, table_only=namespace.table
