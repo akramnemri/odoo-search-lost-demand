@@ -440,3 +440,10 @@ Measured on a copy of the demo's Elasticsearch volume (Compose project `lost-dem
 | Loads of 4-5 s became 9 s within minutes | Docker Desktop's backend process used 4 processor cores, with no container running | Docker Desktop restarted | look at the whole machine, not only at the containers |
 | Loads of 15-20 s (`dashboards-20261225T135659Z`, discarded) | the laptop was on battery: the processor at about half its base frequency | campaigns and dashboard timing refuse to start on battery (`tools/shoptools/power.py`) | a measuring tool must check its own conditions |
 | 6.5-9.4 s in `dashboards-20261225T142836Z`, valid conditions | the measuring browser used a private window, which cannot keep Kibana's compiled scripts: 1-2 s more per load, in 11 of 11 alternated pairs | a normal temporary profile; measured once more, and that run is the reported one | the measuring tool must behave like the user it stands for. Ruled out by a test: Windows' energy saving of background programs |
+
+## M8 — Task 8.0g (campaign D1)
+
+| Problem | Cause | Consequence | Lesson |
+|---|---|---|---|
+| The out-of-stock signal could not be tuned: 2 products of the out-of-stock set received any view, click or add-to-cart in 45 min, none reached *c* = 5 | the shop shows in-stock products first (FR3), so shoppers rarely reach a sold-out product; 11 of the 15 events on sold-out products in D1 are purchases, probably the ones that took the last item | *c* rests on the tie rule, not on evidence; the signal needs a product that sells out while people still ask for it, as in the full-loop scenario | two features can work against each other: a good stock rule in the search hides the demand the job looks for |
+| The laptop left mains power twice during D1 (5 s, and 2 min 20 s around minute 18) | loose charger | search page p95 453 ms in those 5 minutes instead of about 300; no fallback, no failure. Detection counts events, so D1 is kept | the power check at the start does not see a cut during the run |
