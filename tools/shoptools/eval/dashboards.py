@@ -7,6 +7,9 @@ dashboards are loaded in rounds (0 to 7, then again), so a slow minute does not 
 load before the first round is thrown away: it fills the browser's cache with Kibana's files, as for a person
 who used Kibana before.
 
+Each round also loads every dashboard over one hour of 2020, which holds no event: that time is Kibana's own
+page, and the difference is what the data costs. It is shown beside the median and never subtracted from it.
+
 The range is the last 30 days, or a fixed one (`--from`, `--to`) once the replayed events are older than that.
 
 Playwright is no dependency of the project; run the command with it (its browser is installed by
@@ -22,6 +25,7 @@ from __future__ import annotations
 
 import json
 import statistics
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -41,6 +45,7 @@ LOAD_TIMEOUT_S = 90.0
 POLL_MS = 50
 SUMMARY_FILE = Path("results") / "summary" / "dashboard-load.md"
 NOT_DRAWN = ("links",)  # the tab bar draws no data and has no render marker
+EMPTY_RANGE = ("2020-01-01T00:00:00.000Z", "2020-01-01T01:00:00.000Z")
 PROTOCOL_BOARDS = (5, 7)  # the ones protocol §7 names; the others are extra rows (D17)
 
 # Seconds since the navigation started when all `expected` panels are drawn, else null.
@@ -69,6 +74,7 @@ class Row:
     number: int
     title: str
     loads: tuple[float, ...]
+    empty: tuple[float, ...] = ()  # the same page over a range without events
 
     @property
     def median(self) -> float:
@@ -98,19 +104,27 @@ def board_url(board: Board, start: str, end: str, load: int) -> str:
 
 
 def measure(
-    all_boards: Sequence[Board], loads: int, load: Callable[[Board, int], float], say: Callable[[str], None]
+    all_boards: Sequence[Board],
+    loads: int,
+    load: Callable[[Board, int, bool], float],
+    say: Callable[[str], None],
 ) -> list[Row]:
-    """`load(board, number)` -> seconds. One load is thrown away first."""
-    load(all_boards[0], 0)
+    """`load(board, number, empty range?)` -> seconds. One load is thrown away first."""
+    load(all_boards[0], 0, False)
     seconds: dict[int, list[float]] = {board.number: [] for board in all_boards}
+    empty: dict[int, list[float]] = {board.number: [] for board in all_boards}
     number = 0
     for turn in range(1, loads + 1):
         for board in all_boards:
-            number += 1
-            seconds[board.number].append(round(load(board, number), 2))
+            for found, no_data in ((seconds, False), (empty, True)):
+                number += 1
+                found[board.number].append(round(load(board, number, no_data), 2))
         latest = ", ".join(f"{board.number}: {seconds[board.number][-1]:.2f}" for board in all_boards)
         say(f"  round {turn} of {loads}: {latest}")
-    return [Row(board.number, board.title, tuple(seconds[board.number])) for board in all_boards]
+    return [
+        Row(board.number, board.title, tuple(seconds[board.number]), tuple(empty[board.number]))
+        for board in all_boards
+    ]
 
 
 def render(rows: Sequence[Row], meta: Mapping[str, Any]) -> str:
@@ -126,21 +140,23 @@ def render(rows: Sequence[Row], meta: Mapping[str, Any]) -> str:
         f"Target (protocol §7): median under {TARGET_S:g} s. Kibana memory "
         f"limit {meta['kibana_memory_mb']} MB. Machine: {meta['machine']}.",
         "",
-        "| Dashboard | In the protocol | Loads (s) | Median (s) | Under 5 s |",
-        "|---|---|---|---:|---|",
+        "| Dashboard | In the protocol | Loads (s) | Median (s) | Under 5 s | Median without data (s) |",
+        "|---|---|---|---:|---|---:|",
     ]
     for row in rows:
         named = "named" if row.number in PROTOCOL_BOARDS else "extra row"
         values = ", ".join(f"{value:.2f}" for value in row.loads)
         lines.append(
-            f"| {row.title} | {named} | {values} | {row.median:.2f} | {'yes' if row.met else '**no**'} |"
+            f"| {row.title} | {named} | {values} | {row.median:.2f} | {'yes' if row.met else '**no**'} | "
+            f"{statistics.median(row.empty):.2f} |"
         )
+    lines += ["", "Without data: the same page over one hour of 2020, so the time of Kibana's page itself."]
     return "\n".join(lines) + "\n"
 
 
 def _browser_loader(
     repo_root: Path, start: str, end: str
-) -> tuple[Callable[[Board, int], float], Callable[[], None]]:
+) -> tuple[Callable[[Board, int, bool], float], Callable[[], None]]:
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError as error:
@@ -168,11 +184,12 @@ def _browser_loader(
             f"cannot sign in to Kibana ({type(error).__name__}): `uv run shop status`"
         ) from error
 
-    def load(board: Board, number: int) -> float:
+    def load(board: Board, number: int, no_data: bool) -> float:
+        first, last = EMPTY_RANGE if no_data else (start, end)
         try:
             page.goto("about:blank")
             page.goto(
-                board_url(board, start, end, number), wait_until="commit", timeout=LOAD_TIMEOUT_S * 1000
+                board_url(board, first, last, number), wait_until="commit", timeout=LOAD_TIMEOUT_S * 1000
             )
             handle = page.wait_for_function(
                 READY, arg=board.panels, polling=POLL_MS, timeout=LOAD_TIMEOUT_S * 1000
@@ -191,7 +208,7 @@ def run_dashboards(repo_root: Path, start: str, end: str, loads: int = LOADS) ->
     try:
         call = events.es_caller("shop_tools", events.password_of(repo_root, "SHOP_TOOLS_ES_PASSWORD"))
         stored = int(call("GET", f"/{events.STREAM}/_count").body["count"])
-        setup = odoo_setup.read_setup(repo_root)
+        limits = odoo_setup.memory_limits(repo_root, subprocess.run)
         load, close = _browser_loader(repo_root, start, end)
         try:
             print(
@@ -216,7 +233,7 @@ def run_dashboards(repo_root: Path, start: str, end: str, loads: int = LOADS) ->
         "to": end,
         "loads": loads,
         "events": stored,
-        "kibana_memory_mb": setup.memory_limits_mb.get("kibana", 0),
+        "kibana_memory_mb": limits.get("kibana", 0),
         "machine": ndcg._machine(repo_root),
         "started_at": started.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "seconds": round(time.time() - started.timestamp(), 1),
