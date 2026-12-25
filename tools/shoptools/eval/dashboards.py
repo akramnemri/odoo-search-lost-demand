@@ -5,7 +5,8 @@ load of the dashboard's URL, so Kibana's own start-up is included. Time = from t
 until every panel that draws data says `data-render-complete="true"`, all of them being on the page. The
 dashboards are loaded in rounds (0 to 7, then again), so a slow minute does not hit one dashboard only. One
 load before the first round is thrown away: it fills the browser's cache with Kibana's files, as for a person
-who used Kibana before.
+who used Kibana before. The browser has a normal profile on disk (temporary, new for each run), not a private
+window: a private window cannot keep Kibana's compiled scripts, which costs 1 to 2 s at every load.
 
 Each round also loads every dashboard over one hour of 2020, which holds no event: that time is Kibana's own
 page, and the difference is what the data costs. It is shown beside the median and never subtracted from it.
@@ -27,6 +28,7 @@ import json
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 from collections.abc import Callable, Mapping, Sequence
@@ -136,7 +138,7 @@ def render(rows: Sequence[Row], meta: Mapping[str, Any]) -> str:
         "",
         f"Range: {meta['from']} to {meta['to']}; {meta['events']:,} events in the stream. "
         f"{meta['loads']} full page loads each, Kibana's start-up included, in rounds, after one load that "
-        "is not counted. Time until every panel is drawn. "
+        "is not counted. Browser with a normal profile. Time until every panel is drawn. "
         f"Target (protocol §7): median under {TARGET_S:g} s. Kibana memory "
         f"limit {meta['kibana_memory_mb']} MB. Machine: {meta['machine']}.",
         "",
@@ -164,14 +166,19 @@ def _browser_loader(
             "Playwright is not here: `uv run --with playwright==1.66.0 shop eval dashboards`"
         ) from error
     env = parse_env((repo_root / ".env").read_text(encoding="utf-8"))
+    # Windows may still hold a file of the profile just after the browser has closed.
+    profile = tempfile.TemporaryDirectory(prefix="shop-dashboards-", ignore_cleanup_errors=True)
     playwright = sync_playwright().start()
-    browser = playwright.chromium.launch()
+    browser = playwright.chromium.launch_persistent_context(
+        profile.name, headless=True, viewport={"width": 1920, "height": 1080}
+    )
 
     def close() -> None:
         browser.close()
         playwright.stop()
+        profile.cleanup()
 
-    page = browser.new_context(viewport={"width": 1920, "height": 1080}).new_page()
+    page = browser.new_page()
     try:
         page.goto(f"{stack.KIBANA_URL}/login", timeout=LOAD_TIMEOUT_S * 1000)
         page.fill('[data-test-subj="loginUsername"]', env["KIBANA_PERSONAL_USER"])
