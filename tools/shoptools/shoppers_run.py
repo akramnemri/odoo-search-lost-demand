@@ -46,6 +46,7 @@ AGGREGATED = "Aggregated"
 # After the run time Locust lets each running visit finish, up to this long: a visit with a checkout has
 # up to about 10 think times of 2-8 s; a visit stopped mid-checkout leaves a payment without its confirmation.
 STOP_TIMEOUT_S = 90
+WARM_QUERIES = 300  # Task 8.0e: about 30 s
 WSL_TIMEOUT_S = 60  # for the short WSL calls (wslpath, --version)
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
@@ -328,6 +329,25 @@ def _shop_answers(url: str = stack.ODOO_URL) -> bool:
         return False
 
 
+def _warm_elasticsearch(repo_root: Path) -> int:
+    """Send dev queries to Elasticsearch before a campaign; the number sent. Its first searches after a
+    start take longer than the shop's 0.5 s limit (Java compiles the hot code while it runs), so without this
+    the run would begin with Odoo's own search. Direct, read-only: no event, no shop page, no test query."""
+    import pyarrow.parquet as pq
+
+    query_builder = ndcg.load_module_file(repo_root / ndcg.QUERY_BUILDER, "lost_demand_query_builder")
+    try:
+        es = ndcg.es_caller(events.password_of(repo_root, "SHOP_TOOLS_ES_PASSWORD"))
+        table = pq.read_table(repo_root / shoppers.PROCESSED / "queries-dev.parquet", columns=["query"])
+        texts = [str(row["query"]) for row in table.to_pylist()][:WARM_QUERIES]
+        fetch = ndcg.direct_fetcher(es, query_builder, 1, 1000, 1, {}, repo_root=repo_root)
+        for text in texts:
+            fetch("es_tuned_stock", text)
+    except (OSError, events.EventsError, ndcg.NdcgError) as error:
+        raise ShoppersRunError(f"cannot warm Elasticsearch: {error}") from error
+    return len(texts)
+
+
 @dataclass
 class Environment:
     """What a run talks to; tests replace it with fakes."""
@@ -337,6 +357,7 @@ class Environment:
     elasticsearch_version: Callable[[Path], str] = _elasticsearch_version
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
     shop_setup: Callable[[Path], odoo_setup.ShopSetup] = odoo_setup.read_setup
+    warm: Callable[[Path], int] = _warm_elasticsearch
 
 
 def run_shoppers(
@@ -360,6 +381,7 @@ def run_shoppers(
         check_setup(profile, setup, setup_problem)
         git = snapshot.git_sha(repo_root)
         version = locust_version(wsl, env.run)
+        warm_queries = env.warm(repo_root) if stream else 0
         started_at = env.now()
         run_id = f"shoppers-{profile.name}-{started_at.strftime('%Y%m%dT%H%M%SZ')}"
         folder = repo_root / "results" / run_id
@@ -416,6 +438,7 @@ def run_shoppers(
             "profiles_sha256": _sha256(repo_root / PROFILES_FILE),
             "locustfile_sha256": _sha256(repo_root / LOCUSTFILE),
         },
+        "warm_queries": warm_queries,  # sent to Elasticsearch before the start (_warm_elasticsearch)
         "seed": model.seed,
         "versions": {
             "odoo_image": ndcg._odoo_image(repo_root),

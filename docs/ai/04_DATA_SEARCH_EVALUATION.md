@@ -467,7 +467,8 @@ spawn rate 5/s, 10 minutes, search-heavy mix; three repetitions. Metrics: search
 As built (Task 8.0b): `uv run shop shoppers run --profile speed --traffic traffic-<n>` refuses to start without 4 Odoo workers
 (`compose.loadtest.yaml`) and background order e-mails. The figures come from `requests.csv`, one row per request: the
 requests **started** in the 10 minutes after the warm-up, percentiles by nearest rank. Requests of the warm-up and of the
-last visits, when shoppers leave, are not counted.
+last visits, when shoppers leave, are not counted. Every campaign profile first sends 300 dev queries directly to
+Elasticsearch (Task 8.0e; no event, no shop page), because its first searches after a start miss the shop's 0.5 s limit.
 
 ### 11.4 Freshness (targets: event < 10 s; product change < 60 s)
 
