@@ -718,11 +718,29 @@ stock-out. The detection still works for products that sell out while people wan
 have been out of stock for a long time. A fix (for example showing sold-out exact matches with a ``notify me''
 button) is left for future work.
 
+\subsection{Evaluation of the detection}\label{sec:detection-eval}
+\paragraph{Method.} We hide every product that answers some queries (Chapter~3), as if the shop did not sell them.
+Then 50 virtual shoppers use the shop for 45 minutes, without knowing what is missing, and we compare the queries
+reported by the job with the products we hid. \textbf{Recall} is the share of the hidden products, searched at least 3
+times, that the job finds. \textbf{Precision} is the share of the reported queries that really point to a hidden or
+out-of-stock product. A first campaign on the development set chooses the thresholds; they are then frozen, and a
+second campaign on the test set, with other products, gives the reported result.
+
+%D3-TABLE
+
+\paragraph{Choice of the thresholds.} The development campaign had 9,454 searches, with no failure and no fallback. The
+best compromise between recall and precision is given by the lowest thresholds that we tried (2 searches with no
+result; 3 unanswered searches and 50\,\% of the searches of the query). Over 45 minutes with 50 shoppers most queries are
+searched only a few times, so stricter rules miss them.
+
+\paragraph{The out-of-stock threshold has no evidence.} Only 2 of the 1,828 out-of-stock products received any demand
+during the development campaign, because the search shows the products in stock first. No value of the threshold could be preferred, so the
+rule fixed in advance gave the highest one, 15. This confirms with numbers the negative result above.
+
 \subsection{What remains}
 \begin{enumerate}
-  \item \textbf{The evaluation of the detection} with the hidden products of Chapter~3: virtual shoppers search for
-  the 1,081 hidden test products, and the target is that the system flags at least 80\,\% of them. This campaign
-  (M8) has not been run yet, so we give no detection recall in this report.
+  \item \textbf{The other detection campaigns}: a control with nothing hidden (to count the false alarms), two other
+  streams of shoppers and a noisier shopper model.
   \item \textbf{The full ``customers asked for'' list} (FR10): candidate products, trend and the actions from the
   list (M9).
 \end{enumerate}
