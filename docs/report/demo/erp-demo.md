@@ -1,79 +1,91 @@
 # ERP presentation — script, live demo, jury questions (exam 2026-12-26)
 
-Speakers: Akram (**A**) and Khalil (**K**). Slides: about 5 min. Film: about 2 min. Live demo: about 3 min. Every
+Speakers: Akram (**A**) and Khalil (**K**). Slides: about 5 min. Film: about 2 min. No live demo: the film is the demonstration. Every
 figure cites its source file; read it from there on the day, never from memory. The
 detection figures are those of campaign D3 (`results/summary/detection-hidden-test-traffic-1.md`).
 
 ## 1. Speaking script
 
-The deck tells one story: a sold-out speaker, from a receipt that never existed to stock back on the shelf. The same text is in the
+The deck follows one example, a speaker that is out of stock, from the first customer request to the delivery. The same text is in the
 speaker notes of each slide (PowerPoint: Presenter View).
 
-Order: slides 1 to 4 → **film** → slides 5, 6 → live demo (or questions). The film comes after slide 4 because the jury then
-recognises the documents on screen: it shows the same speaker and the same order, P00001.
+Order: slides 1 to 7, then questions. The film is embedded in slide 5 and starts automatically.
 
-### Slide 1 — The sale that never happened (35 s, A)
+### Slide 1 — Lost Demand (40 s, A)
 
-> "Good morning. We are Akram Nemri and Khalil Kacem. This is a receipt you will never see in an ERP. A customer
-> wanted this speaker. It was sold out. They left. No order, no invoice, so for the ERP, nothing happened. We
-> call this lost demand. Our project makes Odoo see it, and act on it. Let us follow this speaker."
+> "Good morning. We are Akram Nemri and Khalil Kacem, and we are going to present our project, Lost Demand. Let
+> us start with an example. A customer visits an online shop and wants to buy this speaker, but it is out of
+> stock. The customer leaves without buying anything. No order and no invoice are created, so the company does
+> not know that this customer was interested. This is what we call lost demand. The objective of our project is
+> to detect this demand and to help the company respond to it in Odoo."
 
-Source: illustration; product and synthetic price from the film's recording.
+Source: illustration; product and synthetic price from the film recording.
 
-### Slide 2 — Odoo writes everything down, except this (45 s, K)
+### Slide 2 — Odoo does not record unmet customer demand (45 s, K)
 
-> "Odoo writes down everything that happens: a sale, a delivery, a receipt. But two things leave no document: a
-> search that finds nothing, and a customer who wants a product that is sold out. And it is not rare. We gave
-> Odoo's own shop search 300 real shopper queries. 73 found nothing at all. That is about one in four. So we did
-> two things: a better search, and a way to record what is still missed."
+> "Odoo creates a document for every normal operation: a sales order, a delivery order or a receipt. However,
+> there are two situations in which no document is created. The first is when a customer search returns no
+> result. The second is when a customer wants a product that is out of stock. To measure the first problem, we
+> tested the standard Odoo search with 300 searches made by real shoppers. For 73 of them, almost one in four,
+> the search returned no result. We therefore did two things: we improved the search, and we recorded the demand
+> that is still not satisfied."
 
-Source: `results/summary/ndcg-dev-both.md` (mode `http`, engine `odoo`: 73 queries with no result, 300 dev queries; `juicy hoodie women` is one of them).
+Source: `results/summary/ndcg-dev-both.md` (mode `http`, engine `odoo`: 73 queries with no result out of 300 dev queries; `juicy hoodie women` is one of them).
 
-### Slide 3 — Now the missed sale leaves a paper trail (55 s, K)
+### Slide 3 — From customer activity to a delivery in Odoo (55 s, K)
 
-> "Here is our speaker again. Eight shoppers click on it, then it sells out. Every hour our module reads these
-> signals and writes a restock proposal: this vendor, four units. The buyer approves, and Odoo creates the
-> request for quotation, P00001. The buyer confirms: it is a purchase order. The goods arrive: a receipt, and
-> the speaker is back on sale. The first two documents are ours. The other three are standard Odoo, and we did
-> not modify one line of it."
+> "This slide presents the complete process, using the same speaker as an example. Eight customers click on the
+> product, and then it sells out. Every hour, our module analyses the activity of the customers. It creates a
+> restocking proposal with a vendor and a quantity, here four units. When the buyer approves the proposal, Odoo
+> creates a request for quotation. The buyer then confirms it, and it becomes a purchase order. Finally, the
+> goods are received and the product can be sold again. The first two steps were developed in our module. The
+> other steps use the standard Odoo process, and we did not modify the source code of Odoo."
 
-Source: the film's recording of 25 December (P00001, WH/IN/00001, 4 units, 8 simulated shoppers).
+Source: the film recording of 25 December (P00001, WH/IN/00001, 4 units, 8 simulated shoppers).
 
-### Slide 4 — The system suggests, the buyer signs (55 s, A)
+### Slide 4 — The buyer decides on every restocking proposal (60 s, A)
 
-> "Why this speaker? Simple points, no black box. A view is one point, a click two, an add to cart five. Eight
-> clicks make sixteen, and we ask for fifteen, from at least two visitors. The quantity is a simple rule too:
-> here, the vendor's minimum, four. Then the buyer decides. They approve, change the quantity, or dismiss with a
-> reason. And it is only a draft: nothing is ordered until they confirm. If we do not sell the product at all,
-> the words go to a second list, "Customers asked for". Let us show you the whole loop."
+> "How does the module select a product? It calculates a demand score. A view counts one point, a click counts
+> two points, and an addition to the cart counts five points. In this example, eight clicks give sixteen points.
+> The minimum is fifteen points, from at least two different customers. The suggested quantity is also
+> calculated with a simple rule. Here, it is the minimum quantity accepted by the vendor. The final decision
+> always belongs to the buyer, who can approve the proposal, change the quantity, or reject it. After the
+> approval, the document is still a draft, and the buyer must confirm it. If the shop does not sell the product,
+> the search is added to a separate list named "Customers asked for". We will now show you the complete process
+> in a short film."
 
 Source: same recording; weights in `services/lost_demand.py`, frozen thresholds 15 points and 2 visitors, quantity rule in `services/restock.py`.
 
-### Film (about 2 min, no voice)
+### Slide 5 — Demonstration film (2 min)
 
-One of you may comment softly, one sentence per scene: failed search · our search · the product sells out · the proposal ·
-approve · draft order · goods received · back in stock. Do not read the captions aloud.
+The film starts automatically when this slide appears. Wait until it ends, and then go to the next slide. If it
+does not start, click on the image.
 
-### Slide 5 — Hide and seek: the system found half (60 s, K)
+### Slide 6 — The system detected 52% of the hidden products (60 s, K)
 
-> "Does it work? We played hide and seek. We hid products, as if we did not sell them. Fifty simulated shoppers
-> used the shop for 45 minutes, without knowing what was missing. The system found 52 percent of them. Our
-> target was 80, so we missed it. When it does report something, it is right three times out of four. Why did it
-> miss some? Many were searched only a few times. And shoppers often clicked on a similar product, so the search
-> looked answered. We fixed the rules before the test, and did not change them after."
+> "We then evaluated the detection. We hid a set of products, as if the shop did not sell them. Fifty simulated
+> customers used the shop for 45 minutes, without knowing which products were missing. The system detected 52
+> percent of the hidden products. Our target was 80 percent, so it was not reached. On the other hand, 74
+> percent of the searches reported by the system were correct. There are two main reasons for the products that
+> were not detected. Many of them were searched only a few times during the test. In addition, customers often
+> clicked on a similar product, so the system considered that the search was successful. The detection
+> thresholds were fixed before the test, and we did not change them afterwards."
 
 Source: `results/summary/detection-hidden-test-traffic-1.md` (campaign D3: 236 of 452, 67 of 90); target and method `docs/evaluation/protocol.md` §5.2–5.3.
 
-### Slide 6 — Now the next customer can buy it (45 s, A)
+### Slide 7 — Conclusion (50 s, A)
 
-> "Back to our speaker: four in stock, and this time the ERP knows why. Remember three things. A person decides:
-> nothing is ordered on its own. Odoo stays Odoo: one module, no modified code, and if our search stops, Odoo's
-> own search answers. And one problem is still open: we show products in stock first, so a product sold out for
-> a long time is hard to find, and we stop seeing its demand. Thank you. We are ready for your questions."
+> "To conclude, the speaker is available again, and every step is now recorded in Odoo. We would like to
+> highlight three points. First, the buyer remains in control, because no purchase order is confirmed without
+> their decision. Second, we did not modify the source code of Odoo. If Elasticsearch stops, the shop uses the
+> standard Odoo search. Third, one limitation remains. The search shows the available products first, so a
+> product that is out of stock for a long time is difficult to find, and its demand is underestimated. This is
+> an improvement that we propose for future work. Thank you for your attention. We are ready to answer your
+> questions."
 
 Source: sold-out limit `docs/report/kit/odoo-overrides.md`, Task 6.4a.
 
-## 2. Live demo
+## 2. Live demo (not planned: backup only, if the jury asks for it)
 
 ### Before the exam (20 min, on mains power)
 
