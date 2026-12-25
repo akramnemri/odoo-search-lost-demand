@@ -242,6 +242,7 @@ def _environment(
         now=lambda: next(clock),
         shop_setup=shop_setup,
         warm=lambda _: 300,
+        on_battery=lambda: False,
     )
 
 
@@ -320,6 +321,15 @@ def test_speed_run_reports_the_measured_time_only(tmp_path: Path, capsys: pytest
     assert meta["config"]["traffic_stream"] == "traffic-2" and meta["shop_setup"]["odoo_workers"] == 4
     out = capsys.readouterr().out
     assert "measured after a warm-up of 120 s" in out and "informal" not in out
+
+
+def test_a_campaign_does_not_start_on_battery(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repo = _repo(tmp_path)
+    env = _environment(FakeWsl(repo, STATS_CSV), setup=LOAD_TEST)
+    env.on_battery = lambda: True
+    assert shoppers_run.run_shoppers(repo, "speed", "traffic-1", env) == 1
+    assert "battery" in capsys.readouterr().err
+    assert not list((repo / "results").glob("shoppers-*"))
 
 
 @pytest.mark.parametrize(

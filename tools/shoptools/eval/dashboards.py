@@ -35,7 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from shoptools import events, kibana_dashboards, odoo_setup, snapshot, stack
+from shoptools import events, kibana_dashboards, odoo_setup, power, snapshot, stack
 from shoptools.envfile import parse_env
 from shoptools.eval import ndcg
 
@@ -206,6 +206,8 @@ def _browser_loader(
 def run_dashboards(repo_root: Path, start: str, end: str, loads: int = LOADS) -> int:
     started = datetime.now(UTC)
     try:
+        if power.on_battery():
+            raise DashboardError(power.UNPLUGGED)
         call = events.es_caller("shop_tools", events.password_of(repo_root, "SHOP_TOOLS_ES_PASSWORD"))
         stored = int(call("GET", f"/{events.STREAM}/_count").body["count"])
         limits = odoo_setup.memory_limits(repo_root, subprocess.run)
