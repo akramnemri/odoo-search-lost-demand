@@ -6,68 +6,72 @@ detection figures are those of campaign D3 (`results/summary/detection-hidden-te
 
 ## 1. Speaking script
 
-Order: slides 1, 2, 3 → **film** → slides 4, 5 → live demo (or questions). The film comes after slide 3 because the
-jury then knows the buyer's steps and recognises them on screen.
+The deck tells one story: a sold-out speaker, from a receipt that never existed to stock back on the shelf. The same text is in the
+speaker notes of each slide (PowerPoint: Presenter View).
 
-### Slide 1 — Lost Demand (40 s, A)
+Order: slides 1 to 4 → **film** → slides 5, 6 → live demo (or questions). The film comes after slide 4 because the jury then
+recognises the documents on screen: it shows the same speaker and the same order, P00001.
 
-> "Good morning. We are Akram Nemri and Khalil Kacem. Think of a small online shop that runs on Odoo. The ERP knows
-> every sale, every delivery, every invoice. But when a customer searches for something and finds nothing, they
-> leave, and the ERP never hears about it. We tested Odoo's own search with 300 real shopper queries: 73 of them got
-> no result at all. We call this lost demand. Our project makes the search better, and brings that demand back to
-> the person who can act on it: the buyer."
+### Slide 1 — The sale that never happened (35 s, A)
 
-Source: `results/summary/ndcg-dev-both.md` (mode `http`, engine `odoo`: 73 queries with no result, 300 dev queries).
+> "Good morning. We are Akram Nemri and Khalil Kacem. This is a receipt you will never see in an ERP. A customer
+> wanted this speaker. It was sold out. They left. No order, no invoice, so for the ERP, nothing happened. We
+> call this lost demand. Our project makes Odoo see it, and act on it. Let us follow this speaker."
 
-### Slide 2 — One Odoo module closes the loop (60 s, K)
+Source: illustration; product and synthetic price from the film's recording.
 
-> "Everything is in one Odoo module. Follow the arrows. A shopper searches, clicks or buys. Each action becomes an
-> anonymous event. Every hour, a scheduled job reads the events of the last seven days and looks for lost demand.
-> For a product that people want and that is out of stock, it creates a restock proposal, with a vendor and a
-> quantity. If the buyer approves, Odoo prepares a draft request for quotation.
-> So we touch four standard apps: Website, Sales, Inventory and Purchase. And we did not modify one line of Odoo. We
-> only use inheritance, which is the way Odoo is meant to be extended."
+### Slide 2 — Odoo writes everything down, except this (45 s, K)
 
-### Slide 3 — The buyer decides; Odoo prepares the order (50 s, A)
+> "Odoo writes down everything that happens: a sale, a delivery, a receipt. But two things leave no document: a
+> search that finds nothing, and a customer who wants a product that is sold out. And it is not rare. We gave
+> Odoo's own shop search 300 real shopper queries. 73 found nothing at all. That is about one in four. So we did
+> two things: a better search, and a way to record what is still missed."
 
-> "The job looks for three things: searches with no result; searches where nobody clicks on anything; and products
-> that people want but that are out of stock. It needs at least two different visitors, so one person cannot
-> trigger it alone.
-> The buyer opens the list, grouped by vendor. They can change the quantity, approve, or dismiss with a reason. The
-> quantity is a simple rule, not a forecast. When there is no vendor, or when people search for something we do not
-> have, it goes to a second list, called 'Customers asked for'. Let us show you the whole loop."
+Source: `results/summary/ndcg-dev-both.md` (mode `http`, engine `odoo`: 73 queries with no result, 300 dev queries; `juicy hoodie women` is one of them).
+
+### Slide 3 — Now the missed sale leaves a paper trail (55 s, K)
+
+> "Here is our speaker again. Eight shoppers click on it, then it sells out. Every hour our module reads these
+> signals and writes a restock proposal: this vendor, four units. The buyer approves, and Odoo creates the
+> request for quotation, P00001. The buyer confirms: it is a purchase order. The goods arrive: a receipt, and
+> the speaker is back on sale. The first two documents are ours. The other three are standard Odoo, and we did
+> not modify one line of it."
+
+Source: the film's recording of 25 December (P00001, WH/IN/00001, 4 units, 8 simulated shoppers).
+
+### Slide 4 — The system suggests, the buyer signs (55 s, A)
+
+> "Why this speaker? Simple points, no black box. A view is one point, a click two, an add to cart five. Eight
+> clicks make sixteen, and we ask for fifteen, from at least two visitors. The quantity is a simple rule too:
+> here, the vendor's minimum, four. Then the buyer decides. They approve, change the quantity, or dismiss with a
+> reason. And it is only a draft: nothing is ordered until they confirm. If we do not sell the product at all,
+> the words go to a second list, "Customers asked for". Let us show you the whole loop."
+
+Source: same recording; weights in `services/lost_demand.py`, frozen thresholds 15 points and 2 visitors, quantity rule in `services/restock.py`.
 
 ### Film (about 2 min, no voice)
 
 One of you may comment softly, one sentence per scene: failed search · our search · the product sells out · the proposal ·
 approve · draft order · goods received · back in stock. Do not read the captions aloud.
 
-### Slide 4 — What we measured (60 s, K)
+### Slide 5 — Hide and seek: the system found half (60 s, K)
 
-> "How do we know the detection works? We hide products from the shop, as if we did not sell them. Then 50 virtual
-> shoppers use the shop for 45 minutes. They do not know what is missing. We count how much of the hidden demand the
-> job finds: 52 percent. Our target was 80, so we missed it. And three reports out of four are right: 74 percent.
-> The thresholds were frozen before this test. Why do we miss products? In 45 minutes many of them are searched only a few
-> times, and a shopper who does not find the right product often clicks on a similar one.
-> The system's own part of the loop takes about 18 seconds. The rest is a person clicking. And if Elasticsearch stops, the
-> shop goes on with Odoo's own search. The customer sees no error page."
+> "Does it work? We played hide and seek. We hid products, as if we did not sell them. Fifty simulated shoppers
+> used the shop for 45 minutes, without knowing what was missing. The system found 52 percent of them. Our
+> target was 80, so we missed it. When it does report something, it is right three times out of four. Why did it
+> miss some? Many were searched only a few times. And shoppers often clicked on a similar product, so the search
+> looked answered. We fixed the rules before the test, and did not change them after."
 
-Sources: target and method `docs/evaluation/protocol.md` §5.2–5.3; loop 18.26 s of 371.91 s
-`results/summary/scenario-full-loop.md` (one run); search page p95 0.385 s: diagnostic run `shoppers-speed-20261225T044516Z`
-(`docs/progress/STATUS.md`, Task 8.0e), not a final result.
+Source: `results/summary/detection-hidden-test-traffic-1.md` (campaign D3: 236 of 452, 67 of 90); target and method `docs/evaluation/protocol.md` §5.2–5.3.
 
-### Slide 5 — The full loop works, end to end (50 s, A, then K for the last sentence)
+### Slide 6 — Now the next customer can buy it (45 s, A)
 
-> A: "Three things we learned. First, nothing is ordered automatically: the job proposes, a person decides. Second,
-> under load the shop froze. All the Odoo workers were busy printing order confirmations; we now send those e-mails in
-> the background. Third, a limit: we show in-stock products first, so a product that is sold out for a long time
-> becomes hard to find, and its demand becomes invisible to us. We report it, we did not solve it."
->
-> K: "Our prices, our stock and our shoppers are simulated, and everything ran on one laptop. What remains is the final search
-> test, and shop extras such as suggestions while typing. Thank you."
+> "Back to our speaker: four in stock, and this time the ERP knows why. Remember three things. A person decides:
+> nothing is ordered on its own. Odoo stays Odoo: one module, no modified code, and if our search stops, Odoo's
+> own search answers. And one problem is still open: we show products in stock first, so a product sold out for
+> a long time is hard to find, and we stop seeing its demand. Thank you. We are ready for your questions."
 
-Sources: freeze under load `docs/progress/STATUS.md` (Task on the 4-worker stall) and `docs/report/kit/engineering-log.md`; sold-out
-limit `docs/report/kit/odoo-overrides.md`, Task 6.4a.
+Source: sold-out limit `docs/report/kit/odoo-overrides.md`, Task 6.4a.
 
 ## 2. Live demo
 
