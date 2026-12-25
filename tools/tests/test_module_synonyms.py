@@ -128,9 +128,31 @@ class FakeSynonyms:
         return {"result": "updated"}
 
 
+class FakeIndices:
+    """`applied`: whether the search analyzer uses the rules; `missing`: there is no index yet."""
+
+    def __init__(self) -> None:
+        self.applied, self.missing = True, False
+        self.reloads: list[str] = []
+        self.analyzed: list[str] = []
+
+    def analyze(self, index: str, analyzer: str, text: str) -> dict[str, Any]:
+        if self.missing:
+            raise NotFound()
+        self.analyzed.append(text)
+        expanded = analyzer == "shop_search" and self.applied
+        return {"tokens": [{"token": text}] + ([{"token": "couch"}] if expanded else [])}
+
+    def reload_search_analyzers(self, index: str) -> dict[str, Any]:
+        self.reloads.append(index)
+        self.applied = True
+        return {}
+
+
 class FakeClient:
     def __init__(self, rules: list[dict[str, str]] | None) -> None:
         self.synonyms = FakeSynonyms(rules)
+        self.indices = FakeIndices()
 
 
 DESIRED = [{"id": "ld-1", "synonyms": "sofa, sofas, couch, couches"}]
@@ -144,6 +166,26 @@ def test_sync_pushes_only_when_the_set_differs() -> None:
 
     assert (first.pushed, second.pushed, second.rules) == (True, False, 1)
     assert client.synonyms.puts == [("shop-synonyms", DESIRED)]
+
+
+def test_an_index_that_ignores_the_rules_is_reloaded_once() -> None:
+    client = FakeClient(DESIRED)
+    client.indices.applied = False  # as after an Elasticsearch restart (Task 8.0e)
+
+    first = sync_set(client, "shop-synonyms", DESIRED, (NotFound,), "shop-products")
+    second = sync_set(client, "shop-synonyms", DESIRED, (NotFound,), "shop-products")
+
+    assert (first.reloaded, first.pushed, second.reloaded) == (True, False, False)
+    assert client.indices.reloads == ["shop-products"]
+    assert client.synonyms.puts == []
+    assert set(client.indices.analyzed) == {"sofa"}
+
+
+def test_no_index_or_no_rule_means_nothing_to_reload() -> None:
+    client = FakeClient(DESIRED)
+    client.indices.missing = True
+    assert not sync_set(client, "shop-synonyms", DESIRED, (NotFound,), "shop-products").reloaded
+    assert not sync_set(FakeClient([]), "shop-synonyms", [], (NotFound,), "shop-products").reloaded
 
 
 def test_sync_repairs_a_missing_set() -> None:

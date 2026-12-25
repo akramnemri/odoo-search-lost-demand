@@ -241,6 +241,7 @@ def _environment(
         elasticsearch_version=lambda _: "9.5.5",
         now=lambda: next(clock),
         shop_setup=shop_setup,
+        warm=lambda _: 300,
     )
 
 
@@ -255,6 +256,7 @@ def test_run_writes_run_json_and_fails_on_failed_requests(
     assert meta["run_id"] == "shoppers-smoke-20261215T220000Z"
     assert meta["kind"] == "shoppers"
     assert meta["command"] == "uv run shop shoppers run --profile smoke"
+    assert meta["warm_queries"] == 0
     assert meta["config"]["profile"]["users"] == 5
     assert meta["seed"] == 20261025
     assert meta["shop_setup"]["odoo_workers"] == 0 and meta["shop_setup"]["async_emails"] is True
@@ -314,6 +316,7 @@ def test_speed_run_reports_the_measured_time_only(tmp_path: Path, capsys: pytest
     search = meta["measured"][0]
     assert (search["requests"], search["p50_ms"], search["p95_ms"]) == (2, 500, 700)
     assert meta["command"].endswith("--profile speed --traffic traffic-2")
+    assert meta["warm_queries"] == 300  # Elasticsearch warmed before a campaign (Task 8.0e)
     assert meta["config"]["traffic_stream"] == "traffic-2" and meta["shop_setup"]["odoo_workers"] == 4
     out = capsys.readouterr().out
     assert "measured after a warm-up of 120 s" in out and "informal" not in out

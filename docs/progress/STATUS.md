@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0d (administrator search) in review; see "Next step"
+Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). Task 8.0e (speed) in review; see "Next step"
 
 ## Current position
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
@@ -19,10 +19,20 @@ Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0d (adminis
   need the tag `m8-freeze` for `hidden-test` and `none`. Checks: 1,120 tools tests passed (30 new, with a fake shop and a
   fake Elasticsearch), lint, compose config. **Not run yet against the real shop or Elasticsearch** (stack down; `hide`
   changes the shop database): first real use with D1 (Task 8.0g).
-- Task 8.0d — "No results" for a signed-in administrator: branch `fix/admin-search-claim`. **Not an administrator bug**: the event of
+- Task 8.0d — "No results" for a signed-in administrator: **merged** 2026-12-24 (PR #90, squash b53cc1f). **Not an administrator bug**: the event of
   that search (2026-12-18 00:48:36) says `odoo_fallback`; Elasticsearch missed the 0.5 s limit on a first search. Not reproduced
   on the campaign stack (4 queries, 4 times each, administrator and anonymous). One module test added, 152 passed; the report's
   source is corrected, **`main.pdf` is not rebuilt**. The slow first search goes to 8.0e.
+- Task 8.0e — speed with 4 workers: branch `fix/synonyms-after-restart`. Diagnostic run `shoppers-speed-20261225T044516Z` (clean commit,
+  nothing else running): search page p95 **385 ms** (target < 1 s), Elasticsearch p95 64 ms, 0 failures; the reported figures come
+  from Task 8.4. Fixed: synonyms lost after an Elasticsearch restart, library imported inside the first search, payment line
+  created twice under concurrency, Elasticsearch not warm at the start of a campaign. Ranking unchanged (0 of 300 dev top 10s).
+  **The demo commit ea22b94 does not have the synonym fix**: after starting the demo, change or add one synonym rule in Odoo.
+- **Standing order (supervisor, 2026-12-24): "Yes, merge and continue"**: M8 and M9 PRs are merged into `develop` when CI passes, no
+  "go" between tasks. Stop for: the freeze (8.1), protocol changes, results that look wrong, the scope review (8.6).
+- M9 is written on stacked branches (`feat/autocomplete`, `feat/asked-for-full`, `feat/facets`; worktree `local/worktrees/m9`), Odoo tests not
+  run. **Do not merge them before the M8 campaigns end**: the measured version must not change.
+- Snapshot `m8-ready` (campaign stack): baseline, module upgraded, index rebuilt, one payment line, 0 orders. Restore takes ~8 min.
 - **Campaign stack** (2026-12-24): Compose project `lost-demand-m8` with its own volumes, same ports, so only one stack runs at a
   time. Use it with `COMPOSE_PROJECT_NAME=lost-demand-m8`. It holds `baseline-catalog` restored, the module upgraded (19.0.0.12.0)
   and the index rebuilt. The demo's volumes (`odoo-search-lost-demand_*`) are not changed. **Demo commit: ea22b94.**
@@ -1291,7 +1301,7 @@ Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0d (adminis
 - **Supervisor, 2026-12-24:** finish M8 and M9 now, and keep what the demo, the report and the presentation need. So: all work runs on
   the campaign stack; the demo database and events, `main.pdf`, `images/stills/` and the film files stay untouched; no key
   rotation before the exam (Saturday 2026-12-26). For the demo: check out ea22b94, then `uv run shop up` without `COMPOSE_PROJECT_NAME`.
-- **Next task: 8.0e** (speed with 4 workers, and the slow first search), then 8.0f, 8.0g, the freeze (8.1) and the campaigns.
+- **Next task: 8.0f** (dashboard timing), then 8.0g, the freeze (8.1) and the campaigns.
 - Dashboard loads before 2027-01-10 (the replayed events leave "last 30 days" in mid-January).
 - Never delete `docs/report/latex/main.pdf` and `images/stills/`: git-ignored, only on this laptop.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
