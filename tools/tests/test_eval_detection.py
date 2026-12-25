@@ -321,11 +321,11 @@ def test_excess_flags_against_the_control(repo: Path, monkeypatch: pytest.Monkey
     cluster = FakeCluster([*run_events(), *run_events(CONTROL_ID, control_start, missing=False)])
     assert detection.run_detection(repo, RUN_ID, "hidden-test", CONTROL_ID, es=cluster) == 0
     saved = json.loads((repo / "results" / RUN_ID / "detection.json").read_text(encoding="utf-8"))
-    # red lamp is the one flag more (b = 5), in ten minutes
-    assert (saved["excess"]["flags"], saved["excess"]["control_flags"]) == (5, 4)
-    assert saved["excess"]["per_hour"] == pytest.approx(6.0)
+    # red lamp and blue mug are the two flags more (b = 3, frozen), in ten minutes
+    assert (saved["excess"]["flags"], saved["excess"]["control_flags"]) == (6, 4)
+    assert saved["excess"]["per_hour"] == pytest.approx(12.0)
     assert saved["grid"] == []  # the thresholds are frozen
-    assert saved["curve"][-1]["flags"]["hidden"] == 1  # "test words" is judged now
+    assert saved["curve"][-1]["flags"]["hidden"] == 2  # "test words" is judged now
 
 
 @pytest.mark.parametrize(("scored", "during"), [("hidden-dev", None), ("hidden-dev", "hidden-test")])
