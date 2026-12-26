@@ -34,7 +34,16 @@ from shoptools.data import esci, rees46, rees46_reader, slice_builder
 from shoptools.doctor.expected import VERSIONS_FILE, find_repo_root, load_expected
 from shoptools.doctor.report import SECTIONS, run_doctor
 from shoptools.envfile import PROFILES, init_env
-from shoptools.eval import baseline_search, dashboards, detection, detection_spread, hidden, ndcg, tuning
+from shoptools.eval import (
+    baseline_search,
+    dashboards,
+    detection,
+    detection_spread,
+    hidden,
+    ndcg,
+    speed,
+    tuning,
+)
 
 ACTION_METAVAR = "<action>"
 
@@ -467,6 +476,12 @@ def _add_eval_arguments(parser: argparse.ArgumentParser) -> None:
     spread_parser.add_argument("--main", required=True, help="run ID of D3")
     spread_parser.add_argument("--seeds", nargs="+", required=True, help="run IDs of D4 and D5")
     spread_parser.add_argument("--noisy", required=True, help="run ID of D6")
+    speed_parser = kinds.add_parser(
+        "speed",
+        help="page times of the finished speed runs, and of the outage run (Tasks 8.4, 8.5; read-only)",
+    )
+    speed_parser.add_argument("--runs", nargs="+", required=True, help="run IDs of the repetitions")
+    speed_parser.add_argument("--outage", default=None, help="run ID of the run with the outage")
     boards = kinds.add_parser(
         "dashboards", help="load time of the Kibana dashboards in a real browser (Task 8.0f; read-only)"
     )
@@ -488,6 +503,8 @@ def _run_eval(namespace: argparse.Namespace) -> int:
         return detection.run_detection(repo_root, namespace.run_id, namespace.hidden_set, namespace.control)
     if namespace.eval_kind == "detection-spread":
         return detection_spread.run_spread(repo_root, namespace.main, namespace.seeds, namespace.noisy)
+    if namespace.eval_kind == "speed":
+        return speed.run_speed(repo_root, namespace.runs, namespace.outage)
     if namespace.eval_kind == "dashboards":
         if namespace.loads < 1:
             print("shop eval dashboards: --loads must be at least 1", file=sys.stderr)

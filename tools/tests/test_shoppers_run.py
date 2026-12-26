@@ -364,3 +364,38 @@ def test_other_profiles_run_with_an_unknown_setup(tmp_path: Path, capsys: pytest
     meta = json.loads((next((repo / "results").iterdir()) / "run.json").read_text(encoding="utf-8"))
     assert meta["shop_setup"] is None  # unknown is recorded as unknown
     assert "set-up not recorded: no answer" in capsys.readouterr().err
+
+
+def test_outage_profile_stops_and_starts_elasticsearch(tmp_path: Path) -> None:
+    from shoptools import outage
+
+    repo = _repo(tmp_path)
+    profiles = repo / shoppers_run.PROFILES_FILE
+    text = profiles.read_text(encoding="utf-8")
+    assert "outage_s = [300, 420]" in text
+    calls: list[str] = []
+    env = _environment(FakeWsl(repo, CLEAN_STATS), setup=LOAD_TEST)
+    env.outage_control = lambda _: outage.Control(
+        lambda: calls.append("stop"), lambda: calls.append("start"), lambda: True, lambda: 0.0
+    )
+
+    # Locust "ends" at once here: the outage never begins, and the run says so.
+    assert shoppers_run.run_shoppers(repo, "outage", env=env) == 1
+    meta = json.loads((next((repo / "results").iterdir()) / "run.json").read_text(encoding="utf-8"))
+    assert meta["outage"]["from_s"] == 420 and meta["outage"]["to_s"] == 540  # the warm-up is added
+    assert meta["outage"]["problem"] == "the run ended before the outage"
+    assert calls == []
+
+
+@pytest.mark.parametrize("bad", ["[300]", "[420, 300]", "[300, 600]", "[0, 60]"])
+def test_outage_must_be_inside_the_run_time(bad: str) -> None:
+    parsed = _parsed()
+    parsed["profiles"]["x"] = {
+        "description": "x",
+        "users": 1,
+        "spawn_rate": 1,
+        "run_time_s": 600,
+        "outage_s": json.loads(bad),
+    }
+    with pytest.raises(ShoppersRunError, match="outage_s"):
+        shoppers_run.parse_profiles(parsed)
