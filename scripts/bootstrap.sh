@@ -6,11 +6,11 @@ cd "$(dirname "$0")/.."
 
 if ! command -v uv >/dev/null 2>&1; then
   echo "uv is not installed. Official install command (user level, no sudo):"
-  echo "  curl -LsSf https://astral.sh/uv/install.sh | sh"
+  echo "  curl --proto '=https' -LsSf https://astral.sh/uv/install.sh | sh"
   read -r -p "Run it now? [y/N] " answer
   case "$answer" in
     [yY] | [yY][eE][sS])
-      curl -LsSf https://astral.sh/uv/install.sh | sh
+      curl --proto '=https' -LsSf https://astral.sh/uv/install.sh | sh
       export PATH="$HOME/.local/bin:$PATH"
       ;;
     *)
