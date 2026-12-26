@@ -9,7 +9,7 @@ Pure Python, no `odoo` import. Two parts:
 - `suggest()` asks for both kinds in one request (`_msearch`), inside the search bar's own time limit.
 
 Typos: the words are matched as typed so far (`bool_prefix`) or, for a word that is complete but misspelt,
-with the same tolerance as the shop search (fuzziness AUTO, first letter kept).
+with the same tolerance as the shop search (fuzziness AUTO, first letter kept). Typo matches come last.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ MAX_QUERIES = 2000
 MAX_WORDS = 6  # longer searches are too particular to suggest
 CANDIDATES = 30  # products asked for: Odoo's own rules may remove some before the few are shown
 MIN_LETTERS = 2
+AS_TYPED = 1000  # added to the score of the words as typed: above any relevance score of a typo match
 
 SETTINGS = {"number_of_shards": 1, "number_of_replicas": 0}
 MAPPINGS = {
@@ -138,31 +139,42 @@ def refresh(client: Any, now: datetime) -> int:
 # --- the search bar -----------------------------------------------------------------------------------------
 
 
-def _typed(text: str, field: str, words_field: str) -> dict[str, Any]:
-    """The words as typed so far, or complete words with a typo; the first scores higher."""
+def _typed(text: str, field: str, words_field: str) -> dict[str, dict[str, Any]]:
+    """Two ways to match: the words as typed so far, and complete words with a typo."""
+    return {
+        "typed": {
+            "multi_match": {
+                "query": text,
+                "type": "bool_prefix",
+                "operator": "and",
+                "fields": [field, f"{field}._2gram", f"{field}._3gram"],
+            }
+        },
+        "typo": {
+            "match": {
+                words_field: {"query": text, "operator": "and", "fuzziness": "AUTO", "prefix_length": 1}
+            }
+        },
+    }
+
+
+def _first(query: dict[str, Any], boost: int) -> dict[str, Any]:
+    return {"constant_score": {"filter": query, "boost": boost}}
+
+
+def _popular_query(text: str) -> dict[str, Any]:
+    """Only two scores, as typed or with a typo: the number of sessions decides inside each."""
+    match = _typed(text, "query", "query")
+    return {"dis_max": {"queries": [_first(match["typed"], AS_TYPED), _first(match["typo"], 1)]}}
+
+
+def _product_query(text: str) -> dict[str, Any]:
+    """By relevance, but a name that has the words as typed always comes before one that only looks alike
+    ("headph": headphones, never "health", which a rare word's score would put first)."""
+    match = _typed(text, "name.sayt", "name")
     return {
         "bool": {
-            "should": [
-                {
-                    "multi_match": {
-                        "query": text,
-                        "type": "bool_prefix",
-                        "operator": "and",
-                        "fields": [field, f"{field}._2gram", f"{field}._3gram"],
-                        "boost": 3,
-                    }
-                },
-                {
-                    "match": {
-                        words_field: {
-                            "query": text,
-                            "operator": "and",
-                            "fuzziness": "AUTO",
-                            "prefix_length": 1,
-                        }
-                    }
-                },
-            ],
+            "should": [_first(match["typed"], AS_TYPED), match["typed"], match["typo"]],
             "minimum_should_match": 1,
         }
     }
@@ -177,8 +189,8 @@ def suggest_request(
         {"index": SUGGESTIONS, "ignore_unavailable": True},
         {
             "size": queries,
-            "query": _typed(text, "query", "query"),
-            "sort": [{"sessions": "desc"}, "_score", {"searches": "desc"}],
+            "query": _popular_query(text),
+            "sort": ["_score", {"sessions": "desc"}, {"searches": "desc"}],
             "track_total_hits": False,
         },
         {"index": alias},
@@ -188,7 +200,7 @@ def suggest_request(
             "docvalue_fields": ["in_stock"],
             "query": {
                 "bool": {
-                    "must": [_typed(text, "name.sayt", "name")],
+                    "must": [_product_query(text)],
                     "filter": shopper_filters(filters),
                 }
             },
