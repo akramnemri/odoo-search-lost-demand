@@ -39,7 +39,9 @@ from shoptools.eval import (
     dashboards,
     detection,
     detection_spread,
+    figures,
     hidden,
+    misses,
     ndcg,
     speed,
     tuning,
@@ -482,6 +484,14 @@ def _add_eval_arguments(parser: argparse.ArgumentParser) -> None:
     )
     speed_parser.add_argument("--runs", nargs="+", required=True, help="run IDs of the repetitions")
     speed_parser.add_argument("--outage", default=None, help="run ID of the run with the outage")
+    misses_parser = kinds.add_parser(
+        "misses", help="why queries of a finished NDCG run failed (Task 8.2; sends no search)"
+    )
+    misses_parser.add_argument("--run", dest="run_id", required=True, help="run ID, e.g. ndcg-test-http-...")
+    figures_parser = kinds.add_parser("figures", help="the figures of docs/evaluation/results.md (Task 8.6)")
+    figures_parser.add_argument("--test", required=True, help="run ID of the test queries")
+    figures_parser.add_argument("--typo", required=True, help="run ID of the test queries with typos")
+    figures_parser.add_argument("--detection", nargs=4, required=True, help="run IDs of D3 D4 D5 D6")
     boards = kinds.add_parser(
         "dashboards", help="load time of the Kibana dashboards in a real browser (Task 8.0f; read-only)"
     )
@@ -505,6 +515,10 @@ def _run_eval(namespace: argparse.Namespace) -> int:
         return detection_spread.run_spread(repo_root, namespace.main, namespace.seeds, namespace.noisy)
     if namespace.eval_kind == "speed":
         return speed.run_speed(repo_root, namespace.runs, namespace.outage)
+    if namespace.eval_kind == "misses":
+        return misses.run_misses(repo_root, namespace.run_id)
+    if namespace.eval_kind == "figures":
+        return figures.run_figures(repo_root, namespace.test, namespace.typo, namespace.detection)
     if namespace.eval_kind == "dashboards":
         if namespace.loads < 1:
             print("shop eval dashboards: --loads must be at least 1", file=sys.stderr)

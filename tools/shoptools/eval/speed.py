@@ -6,6 +6,7 @@ events (`took_ms`, engine). A run on a changed working copy, on another profile 
 
 from __future__ import annotations
 
+import bisect
 import csv
 import json
 import statistics
@@ -44,7 +45,7 @@ class SpeedRun:
     git: str
     warmup_s: int
     run_time_s: int
-    started: datetime  # second 0 of the request log, on the containers' clock
+    clock: Clock
     requests: list[request_log.LoggedRequest]
     outage: dict[str, Any] | None
     meta: dict[str, Any]
@@ -53,25 +54,54 @@ class SpeedRun:
         return {row.name: row for row in request_log.window_rows(self.requests, start_s, end_s)}
 
     def offset(self, moment: datetime) -> float:
-        return (moment - self.started).total_seconds()
+        return self.clock.offset(moment)
 
 
 def parse_moment(text: str) -> datetime:
     return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(UTC)
 
 
-def log_start(path: Path) -> datetime:
-    """Second 0 of the log: the median over the requests of end - duration - offset."""
+@dataclass(frozen=True)
+class Clock:
+    """The two clocks of a run. The elapsed time of the shoppers comes from the monotonic clock of the Linux
+    virtual machine, which runs a few percent slow on the measuring laptop; the wall clock is corrected in
+    small steps. Each logged request has both, so a moment is converted between its two neighbours."""
+
+    walls: list[float]
+    offsets: list[float]
+
+    def offset(self, moment: datetime) -> float:
+        wall = moment.timestamp()
+        after = min(max(bisect.bisect_left(self.walls, wall), 1), len(self.walls) - 1)
+        w0, w1 = self.walls[after - 1], self.walls[after]
+        o0, o1 = self.offsets[after - 1], self.offsets[after]
+        if wall < w0 or wall > w1 or w1 == w0:  # outside the log
+            return o0 + wall - w0 if wall < w0 else o1 + wall - w1
+        return o0 + (wall - w0) / (w1 - w0) * (o1 - o0)
+
+    @property
+    def slowness(self) -> float:
+        """Wall-clock seconds per second of the shoppers' clock: 1.05 = the times shown are 5 % too short."""
+        return (self.walls[-1] - self.walls[0]) / (self.offsets[-1] - self.offsets[0])
+
+
+def read_clock(path: Path) -> Clock:
     with path.open(encoding="utf-8", newline="") as handle:
-        starts = [
-            parse_moment(row["ended_at"]).timestamp()
-            - float(row["response_ms"]) / 1000
-            - float(row["offset_s"])
+        ends = [
+            (float(row["offset_s"]) + float(row["response_ms"]) / 1000, parse_moment(row["ended_at"]))
             for row in csv.DictReader(handle)
         ]
-    if not starts:
-        raise SpeedError(f"{path} has no request")
-    return datetime.fromtimestamp(statistics.median(starts), UTC)
+    ends.sort()
+    walls: list[float] = []
+    offsets: list[float] = []
+    for offset, moment in ends:
+        wall = moment.timestamp()
+        if not walls or (wall > walls[-1] and offset > offsets[-1]):  # the wall clock can step back
+            walls.append(wall)
+            offsets.append(offset)
+    if len(walls) < 2:
+        raise SpeedError(f"{path} has too few requests")
+    return Clock(walls, offsets)
 
 
 def read_run(repo_root: Path, run_id: str, profile: str) -> SpeedRun:
@@ -89,7 +119,7 @@ def read_run(repo_root: Path, run_id: str, profile: str) -> SpeedRun:
             git=meta["git_sha"],
             warmup_s=found["warmup_s"],
             run_time_s=found["run_time_s"],
-            started=log_start(folder / request_log.FILE_NAME),
+            clock=read_clock(folder / request_log.FILE_NAME),
             requests=request_log.read_requests(folder / request_log.FILE_NAME),
             outage=meta.get("outage"),
             meta=meta,
@@ -181,11 +211,18 @@ def render_speed(runs: Sequence[SpeedRun], searches: Sequence[Sequence[SearchEve
             + f" | {fallbacks} of {len(measured):,} | {everything.failures} of {everything.requests:,} |"
         )
     spans = [f"**{_ms(statistics.fmean(c))}** ({_ms(min(c))}–{_ms(max(c))})" for c in columns]
-    met = "met" if max(columns[1]) < TARGET_MS else "missed"
+    slowness = [run.clock.slowness for run in runs]
+    corrected = [value * slow for value, slow in zip(columns[1], slowness, strict=True)]
+    met = "met" if max(corrected) < TARGET_MS else "missed"
     lines += [
         "| **Mean (range)** | | | " + " | ".join(spans) + f" | | {failed} of {total:,} |",
         "",
-        f"Target {met} in {'every' if met == 'met' else 'at least one'} repetition.",
+        "**Clock error.** The clock of the Linux virtual machine, which times the shoppers and the shop, ran "
+        f"{min(slowness) - 1:.1%} to {max(slowness) - 1:.1%} slower than the computer's wall clock, so every "
+        "time above is too short by about that much. Corrected search page p95: "
+        f"**{_ms(statistics.fmean(corrected))} ms** ({_ms(min(corrected))}–{_ms(max(corrected))}).",
+        "",
+        f"Target {met}, clock error included, in {'every' if met == 'met' else 'at least one'} repetition.",
         "",
     ]
     return lines
@@ -206,7 +243,8 @@ def render_outage(run: SpeedRun, found: Sequence[SearchEvent]) -> list[str]:
         f"Run `{run.run_id}` ({run.stream}): the same traffic, with Elasticsearch stopped at minute "
         f"{(stop - run.warmup_s) / 60:.1f} of the measured time and started again at minute "
         f"{(times['start_requested'] - run.warmup_s) / 60:.1f}. It answered again {back - stop:.0f} s after "
-        "the stop. Target: no failed request.",
+        "the stop. Minutes and seconds are on the shoppers' clock, "
+        f"{run.clock.slowness - 1:.1%} slow in this run. Target: no failed request.",
         "",
         "| Part | Seconds | Search pages | p50 (ms) | p95 (ms) | Failed requests | Searches by engine |",
         "|---|---:|---:|---:|---:|---:|---|",
