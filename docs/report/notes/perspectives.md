@@ -43,6 +43,8 @@ version.
 
 ### M10 — Semantic search (Could; about 3 days) — Big Data
 
+> **Dropped** at the M8 scope review (supervisor, 2026-12-26); future work. Reason: `docs/evaluation/results.md` §8.
+
 An embedding model on CPU beside keyword search, fused client-side (the Basic license has no RRF), compared on the
 same protocol as an addendum. Can be cut without harm to the core claims.
 
