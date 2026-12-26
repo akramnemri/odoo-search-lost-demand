@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-26 — **M8 in progress**: search quality (8.2) and detection campaigns (8.3) done; next: speed (8.4)
+Updated: 2026-12-26 — **M8 measured**, results in `docs/evaluation/results.md`; next: the scope review by the supervisor (8.6)
 
 ## Current position
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
@@ -45,6 +45,10 @@ Updated: 2026-12-26 — **M8 in progress**: search quality (8.2) and detection c
   (worst queries per engine) and figures: with 8.6.
 - Task 8.3 — **done** 2026-12-26. D2 control, D4, D5, D6: `results/summary/detection-spread.md` and one table per campaign. Recall target 0.8
   missed everywhere; with noisy shoppers almost nothing is found. Hidden products published again after each campaign.
+- Tasks 8.4, 8.5 — **done** 2026-12-26: speed and outage `results/summary/speed.md` (targets met), freshness (targets met). One speed run and the first
+  probes were on battery: discarded and repeated. The virtual machine's clock is 3 to 6 % slow: see `results.md` §6.
+- Task 8.6 — `docs/evaluation/results.md` written. **Open: the scope review (M9 keep, M10 drop are recommendations)**, then the promotion
+  `develop` → `main` and the tag `m8-evaluation`. The LaTeX report does not have the new results yet.
 - **After every restore, rebuild the index** (`uv run shop index rebuild`): the restore does not reset the stock flags in Elasticsearch.
 - Task 8.6a — report updated (frozen thresholds, D1, D3, speed, dashboards, ERP parts and access rights) and `docs/report/demo/erp-demo.md`.
 - **Evening of 2026-12-25 (supervisor):** only D3 runs, beside the report update and the ERP slides; then the laptop is for the demo video. D2,

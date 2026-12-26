@@ -459,3 +459,11 @@ answered share of a query and take it out of the report. Nothing was tuned after
 |---|---|---|---|
 | After a snapshot restore, 26 products were sold out in the search index and in stock in the database (1,854 against 1,828) | the restore replaces the database, not the product index; the index kept the stock of the earlier purchases | found during the dev trial of 8.2. The index is now rebuilt after every restore: the test-set runs and D4–D6 are clean. **D2 and D3 ran before this was known**, so their index may have held a few wrong stock flags (not measured); the search only ranks such products lower, it does not remove them. Listed as a limit in `results.md` | a baseline is every store the measurement reads, not only the database |
 | D2 reports 55 queries although nothing is hidden, 22 of them neither hidden nor out of stock | real queries with weak results look the same as missing products | precision must be read with the excess flags; the buyer checks a proposal before ordering | a control run is what shows this |
+
+## M8 — Tasks 8.4 to 8.6 (speed, freshness, outage, results)
+
+| Problem | Cause | Consequence | Lesson |
+|---|---|---|---|
+| Speed run 2 looked slower (search page p95 420 ms against about 295) | the loose charger: on battery for its last minute and a half (p95 908 ms, against 306 ms on mains) | that run and the freshness probes, also on battery, were discarded and repeated | the check at the start is not enough: read Windows' power log after each measurement (Kernel-Power, event 105) |
+| The outage showed at minute 4.7 instead of 5 | the monotonic clock of the Linux virtual machine runs 3 to 6 % slow on this laptop; its wall clock is corrected in small steps | every time measured inside it (Locust, `took_ms`) is too short by that much; `shop eval speed` converts moments between the two clocks and gives the corrected p95 | compare two clocks before trusting one; a sanity check (events against pages: 2,031 for 2,028) proved the conversion |
+| A database process stopped during a restore, without a message in its log | not found; memory was close to its limit | the baseline check (0 orders, 19,869 products) stopped the script before any measurement; the retry worked | check the baseline after every restore, never assume it |
