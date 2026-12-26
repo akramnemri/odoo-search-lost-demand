@@ -41,5 +41,15 @@
             <field name="interval_type">hours</field>
             <field name="active" eval="True"/>
         </record>
+        <!-- Task 9.1: rebuilds the popular searches of the search bar from the events (models/suggestion.py). -->
+        <record id="ir_cron_refresh_suggestions" model="ir.cron">
+            <field name="name">Lost-demand search: refresh the search-bar suggestions</field>
+            <field name="model_id" ref="model_lost_demand_suggestion"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_refresh()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">hours</field>
+            <field name="active" eval="True"/>
+        </record>
     </data>
 </odoo>

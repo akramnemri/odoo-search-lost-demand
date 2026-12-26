@@ -1,1 +1,1 @@
-from . import cart, main
+from . import cart, main, search_bar
