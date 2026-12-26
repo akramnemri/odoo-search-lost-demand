@@ -1108,7 +1108,8 @@ def _run(
     _write_text(folder / "rankings.jsonl", "\n".join(rankings) + "\n")
     _write_text(folder / SCORES_FILE, json.dumps(all_scores, indent=1) + "\n")
     _write_text(folder / "run.json", json.dumps(meta, indent=2) + "\n")
-    summary = render_summary(meta, sections, agreement) + extra + render_comparison(compare_to, compared)
+    parts = [render_summary(meta, sections, agreement), extra, render_comparison(compare_to, compared)]
+    summary = "\n".join(part for part in parts if part)
     for title, summaries, comparisons in sections:
         write(f"{title}: " + "; ".join(f"{item.engine} {_interval(item.ndcg)}" for item in summaries) + "\n")
         for item in comparisons:
