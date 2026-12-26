@@ -400,13 +400,13 @@ def _add_eval_arguments(parser: argparse.ArgumentParser) -> None:
     )
     ndcg_parser = kinds.add_parser(
         "ndcg",
-        help="NDCG@10 of the search engines on the dev queries (Task 3.4; read-only)",
+        help="NDCG@10 of the search engines on a query set (Tasks 3.4 and 8.2; read-only)",
     )
     ndcg_parser.add_argument(
         "--set",
         dest="query_set",
         default=ndcg.DEV,
-        help="query set: dev or dev-typo (test and test-typo are refused until the freeze, Task 8.2)",
+        help="query set: dev, dev-typo, test or test-typo (the test sets run once, after the freeze)",
     )
     ndcg_parser.add_argument(
         "--engine",

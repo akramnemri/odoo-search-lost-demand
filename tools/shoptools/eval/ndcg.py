@@ -18,7 +18,11 @@ Modes (protocol §6.2):
 Each ranking keeps one shop page (`shop_ppg`, 21 products): NDCG@10 and judged@10 use the first 10, condensed
 NDCG@10 the whole page. Products are mapped back to ESCI ids with `data/processed/odoo_id_map.parquet`.
 
-Only the dev set is accepted: the test sets are run once, after the freeze (Task 8.2, protocol §3 and §8).
+The test sets (`test`, `test-typo`) are run once, after the freeze (Task 8.2, protocol §3 and §8):
+`require_open` asks for the tag `m8-freeze`, the module as it was frozen, a clean commit, http mode and the
+whole set, and refuses a second run. The run stops before the first query if one is missing; a run that fails
+writes nothing.
+`test-typo` also gives the drop from `test` (§6.3), so `test` runs first.
 Inputs are checked against `data/processed/slice-manifest.json` before anything runs.
 
 Outputs: `results/ndcg-<set>-<mode>-<UTC time>/` with `run.json` (docs/ai/04 §12), `rankings.jsonl` and
@@ -35,6 +39,7 @@ import json
 import os
 import platform
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -52,7 +57,7 @@ from shoptools.data import slice_builder
 from shoptools.data.typos import make_typo
 from shoptools.doctor.system import RealSystem
 from shoptools.envfile import parse_env
-from shoptools.eval import metrics
+from shoptools.eval import breakdowns, metrics
 from shoptools.eval.baseline_search import (
     ENGINE_HEADER,
     ENGINE_USED_HEADER,
@@ -66,8 +71,9 @@ DEV = "dev"
 DEV_TYPO = (
     "dev-typo"  # the dev queries with one seeded typo each, made at run time (Task 3.5, stream dev-typos)
 )
-SETS = (DEV, DEV_TYPO)
-REFUSED_SETS = ("test", "test-typo")
+TEST, TEST_TYPO = "test", "test-typo"
+FINAL_SETS = (TEST, TEST_TYPO)  # run once, after the freeze
+SETS = (DEV, DEV_TYPO, *FINAL_SETS)
 ODOO = "odoo"
 DEFAULT_ENGINES = (ODOO, "es_plain", "es_tuned")
 ALL_ENGINES = (*DEFAULT_ENGINES, "es_tuned_stock")
@@ -82,7 +88,13 @@ MODULE_CONFIG = MODULE_SERVICES / "config.py"
 SYNONYMS = MODULE_SERVICES / "synonyms.py"
 SUMMARY_DIR = Path("results") / "summary"
 SLICE_MANIFEST = slice_builder.PROCESSED_DIR / "slice-manifest.json"
-DATA_FILES = (slice_builder.DEV_FILE, slice_builder.QRELS_FILE)
+QUERY_FILES = {
+    DEV: slice_builder.DEV_FILE,
+    DEV_TYPO: slice_builder.DEV_FILE,
+    TEST: slice_builder.TEST_FILE,
+    TEST_TYPO: slice_builder.TYPO_FILE,
+}
+MODULE_DIR = Path("addons") / "website_sale_lost_demand"
 SLICE_CONFIG = Path("tools") / "shoptools" / "data" / "slice.toml"
 PRODUCT_ALIAS = "shop-products"
 TIMEOUT_SECONDS = 30
@@ -114,15 +126,16 @@ def _sha256(path: Path) -> str:
 
 
 @dataclass(frozen=True)
-class DevSet:
+class QuerySet:
     queries: list[tuple[int, str]]  # (query id, text as the shopper typed it), by query id
     judgments: dict[int, dict[str, float]]  # query id -> {ESCI product id: gain}
     checksums: dict[str, str]
+    titles: dict[str, str] = field(default_factory=dict)  # Exact products of these queries -> title
 
 
-def read_dev_set(repo_root: Path) -> DevSet:
-    """The dev queries and their judgments, after checking the files against the slice manifest and the
-    stored gains against the protocol's."""
+def read_query_set(repo_root: Path, set_name: str = DEV, with_titles: bool = False) -> QuerySet:
+    """The queries of a set and their judgments, after checking the files against the slice manifest and the
+    stored gains against the protocol's. The typo sets have the judgments of the set they come from."""
     import pyarrow.parquet as pq
 
     processed = repo_root / slice_builder.PROCESSED_DIR
@@ -133,7 +146,10 @@ def read_dev_set(repo_root: Path) -> DevSet:
             f"{SLICE_MANIFEST.as_posix()} unreadable ({error}): run `uv run shop data build-slice`"
         ) from error
     checksums: dict[str, str] = {}
-    for name in DATA_FILES:
+    query_file = QUERY_FILES[set_name]
+    judged_set = TEST if set_name in FINAL_SETS else DEV
+    catalog_file = (slice_builder.CATALOG_FILE,) if with_titles else ()
+    for name in (query_file, slice_builder.QRELS_FILE, *catalog_file):
         path = processed / name
         if not path.is_file():
             raise NdcgError(f"{path} is missing: run `uv run shop data build-slice`")
@@ -142,17 +158,61 @@ def read_dev_set(repo_root: Path) -> DevSet:
         if checksums[name] != expected:
             raise NdcgError(f"{name} does not match {SLICE_MANIFEST.as_posix()}: rebuild the slice")
     queries = sorted(
-        (int(row["query_id"]), str(row["query"]))
-        for row in pq.read_table(processed / slice_builder.DEV_FILE).to_pylist()
+        (int(row["query_id"]), str(row["query"])) for row in pq.read_table(processed / query_file).to_pylist()
     )
     judgments: dict[int, dict[str, float]] = {}
     for row in pq.read_table(processed / slice_builder.QRELS_FILE).to_pylist():
-        if row["query_set"] != DEV:
-            continue  # the test judgments are never read (protocol §3)
+        if row["query_set"] != judged_set:
+            continue  # a dev run never reads the test judgments (protocol §3)
         if metrics.GAINS.get(row["esci_label"]) != row["gain"]:
             raise NdcgError(f"qrels gain {row['gain']} for label {row['esci_label']} is not the protocol's")
         judgments.setdefault(int(row["query_id"]), {})[str(row["product_id"])] = float(row["gain"])
-    return DevSet(queries=queries, judgments=judgments, checksums=checksums)
+    if not with_titles:
+        return QuerySet(queries, judgments, checksums)
+    exact = {product for gains in judgments.values() for product, gain in gains.items() if gain == 1.0}
+    catalog = pq.read_table(processed / slice_builder.CATALOG_FILE, columns=["product_id", "product_title"])
+    titles = {row["product_id"]: row["product_title"] or "" for row in catalog.to_pylist()}
+    missing = exact - titles.keys()
+    if missing:
+        raise NdcgError(f"{len(missing)} Exact products are not in the catalog file: rebuild the slice")
+    return QuerySet(queries, judgments, checksums, {product: titles[product] for product in exact})
+
+
+def require_open(
+    repo_root: Path, set_name: str, mode: str, limit: int | None, compare_to: str | None
+) -> None:
+    """The conditions of a test-set run (protocol §3, §6.2 and §8); nothing to check for the dev sets."""
+    from shoptools.eval import hidden
+
+    if set_name not in FINAL_SETS:
+        return
+    if mode != HTTP or limit is not None or compare_to is not None:
+        raise NdcgError(f"the {set_name} set is run whole, in http mode, without --limit or --compare-to")
+    try:
+        hidden.require_freeze(repo_root, f"the {set_name} set")
+    except hidden.DetectionEvalError as error:
+        raise NdcgError(str(error)) from error
+    if module_changed(repo_root, hidden.FREEZE_TAG):
+        raise NdcgError(f"the module changed since {hidden.FREEZE_TAG}: a change needs a new freeze")
+    if snapshot.git_sha(repo_root).endswith("-dirty"):
+        raise NdcgError("the working copy has changes: a reported run needs a clean commit (protocol §8)")
+    if previous_runs(repo_root, set_name):
+        raise NdcgError(f"the {set_name} set has already been run, and it is run once: see results/")
+    if set_name == TEST_TYPO and not previous_runs(repo_root, TEST):
+        raise NdcgError("run --set test first: test-typo reports the drop from it")
+
+
+def module_changed(repo_root: Path, tag: str) -> bool:
+    command = ["git", "-C", str(repo_root), "diff", "--quiet", tag, "--", MODULE_DIR.as_posix()]
+    return subprocess.run(command, capture_output=True, check=False).returncode != 0
+
+
+def previous_runs(repo_root: Path, set_name: str) -> list[Path]:
+    """Run folders of a set in http mode (`ndcg-test-http-*` does not match `ndcg-test-typo-http-*`), or its
+    committed table when the folders are on another computer."""
+    folders = sorted((repo_root / "results").glob(f"ndcg-{set_name}-{HTTP}-*"))
+    table = repo_root / SUMMARY_DIR / f"ndcg-{set_name}-{HTTP}.md"
+    return folders or ([table] if table.is_file() else [])
 
 
 def load_module_file(path: Path, name: str) -> ModuleType:
@@ -531,6 +591,97 @@ def _signed(interval: metrics.Interval) -> str:
     return f"{interval.mean:+.4f} [{interval.low:+.4f}, {interval.high:+.4f}]"
 
 
+@dataclass(frozen=True)
+class SubsetScore:
+    subset: str
+    engine: str
+    ndcg: metrics.Interval
+    queries: int
+
+
+def break_down(
+    query_set: QuerySet, scores: Mapping[str, Sequence[metrics.QueryScore]], seed: int
+) -> list[SubsetScore]:
+    """NDCG@10 per engine on the subsets of protocol §6.4 (descriptive: intervals, no test)."""
+    exact = {
+        query_id: [product for product, gain in gains.items() if gain == 1.0]
+        for query_id, gains in query_set.judgments.items()
+    }
+    members = breakdowns.subsets(query_set.queries, exact, query_set.titles)
+    rows = []
+    for subset, ids in members.items():
+        for engine, items in scores.items():
+            values = [item.ndcg for item in items if item.query_id in ids and item.ndcg is not None]
+            if values:
+                rng = slice_builder.derived_rng(seed, f"ndcg-breakdown:{subset}:{engine}")
+                rows.append(SubsetScore(subset, engine, metrics.bootstrap_interval(values, rng), len(values)))
+    return rows
+
+
+def render_breakdown(mode: str, rows: Sequence[SubsetScore]) -> str:
+    if not rows:
+        return ""
+    engines = list(dict.fromkeys(row.engine for row in rows))
+    lines = [
+        f"## Breakdown (protocol §6.4), mode `{mode}`: NDCG@10 [95 % CI]",
+        "",
+        "| Subset | Queries | " + " | ".join(f"`{engine}`" for engine in engines) + " |",
+        "|---|---|" + "---|" * len(engines),
+    ]
+    for subset in dict.fromkeys(row.subset for row in rows):
+        cells = {row.engine: row for row in rows if row.subset == subset}
+        count = next(iter(cells.values())).queries
+        note = " (indicative)" if count < breakdowns.INDICATIVE_BELOW else ""
+        lines.append(
+            f"| {subset} | {count}{note} | " + " | ".join(_interval(cells[e].ndcg) for e in engines) + " |"
+        )
+    lines += ["", "Descriptive only: no test is made on the subsets.", ""]
+    return "\n".join(lines)
+
+
+def typo_drop(
+    repo_root: Path, scores: Mapping[str, Sequence[metrics.QueryScore]], seed: int
+) -> tuple[str, dict[str, metrics.Interval]]:
+    """Per engine, mean of (test-typo − test) over the queries, paired (protocol §6.3)."""
+    folder = previous_runs(repo_root, TEST)[-1]
+    try:
+        before = json.loads((folder / "scores.json").read_text(encoding="utf-8"))[HTTP]
+    except (OSError, ValueError, KeyError) as error:
+        raise NdcgError(f"scores of the test run unreadable in {folder} ({error})") from error
+    drops = {}
+    for engine, items in scores.items():
+        then = {row["query_id"]: row["ndcg"] for row in before.get(engine, []) if row["ndcg"] is not None}
+        differences = [
+            item.ndcg - then[item.query_id]
+            for item in items
+            if item.ndcg is not None and item.query_id in then
+        ]
+        if differences:
+            rng = slice_builder.derived_rng(seed, f"ndcg-typo-drop:{engine}")
+            drops[engine] = metrics.bootstrap_interval(differences, rng)
+    return folder.name, drops
+
+
+def unchanged_typos(repo_root: Path) -> int:
+    import pyarrow.parquet as pq
+
+    rows = pq.read_table(repo_root / slice_builder.PROCESSED_DIR / slice_builder.TYPO_FILE).to_pylist()
+    return sum(1 for row in rows if row["query"] == row["query_original"])
+
+
+def render_drop(run_id: str, drops: Mapping[str, metrics.Interval], unchanged: int) -> str:
+    lines = [
+        f"## Drop from the test queries (run `{run_id}`)",
+        "",
+        f"{unchanged} queries have no word of 4 letters or more and are unchanged.",
+        "",
+        "| Engine | Mean difference, with typo − without [95 % CI] |",
+        "|---|---|",
+    ]
+    lines += [f"| `{engine}` | {_signed(interval)} |" for engine, interval in drops.items()]
+    return "\n".join(lines) + "\n"
+
+
 def render_summary(
     meta: Mapping[str, Any],
     sections: Sequence[tuple[str, list[EngineSummary], list[metrics.Comparison]]],
@@ -543,12 +694,16 @@ def render_summary(
         "",
         "Generated by `uv run shop eval ndcg` (tools/shoptools/eval/ndcg.py); do not edit by hand.",
         f"Run `{meta['run_id']}` at commit `{short}`, {meta['started_at']}, {meta['seconds']} s. "
-        "**Dev queries only: a tuning baseline, not a reported result** (the test set is run once, "
-        "Task 8.2).",
+        + (
+            "**Test set, run once after the freeze (Task 8.2): the reported result.**"
+            if meta["config"]["set"] in FINAL_SETS
+            else "**Dev queries only: a tuning baseline, not a reported result** (the test set is run once, "
+            "Task 8.2)."
+        ),
         "",
-        f"- Queries: {meta['queries']} dev queries; gains E 1.0, S 0.1, C 0.01, I 0; one shop page "
-        f"({meta['shop']['page_size']} products) per query; 95 % percentile bootstrap intervals "
-        f"({metrics.RESAMPLES:,} resamples), paired randomization tests "
+        f"- Queries: {meta['queries']} {meta['config']['set']} queries; gains E 1.0, S 0.1, C 0.01, I 0; "
+        f"one shop page ({meta['shop']['page_size']} products) per query; 95 % percentile bootstrap "
+        f"intervals ({metrics.RESAMPLES:,} resamples), paired randomization tests "
         f"({metrics.PERMUTATIONS:,} permutations), "
         f"seed {meta['seed']}.",
         f"- Engines: `es_tuned` is {meta['config']['tuned']}, with {len(meta['synonym_rules'])} "
@@ -824,11 +979,6 @@ def _run(
     sleep: Callable[[float], None],
     compare_to: str | None = None,
 ) -> int:
-    if set_name in REFUSED_SETS:
-        raise NdcgError(
-            f"the {set_name} set is run once, after the configuration freeze (Task 8.2, protocol §3 and §8); "
-            "use --set dev"
-        )
     if set_name not in SETS:
         raise NdcgError(f"unknown set {set_name!r}: use --set {' or --set '.join(SETS)}")
     unknown = [engine for engine in engines if engine not in ALL_ENGINES]
@@ -842,6 +992,7 @@ def _run(
         )
     if limit is not None and limit < 1:
         raise NdcgError("--limit must be at least 1")
+    require_open(repo_root, set_name, mode, limit, compare_to)
 
     started_at = datetime.now(UTC)
     started = time.monotonic()
@@ -854,8 +1005,8 @@ def _run(
             f"[gains] of {SLICE_CONFIG.as_posix()} differ from the protocol's {dict(metrics.GAINS)}"
         )
     seed = slice_config.seed
-    dev = read_dev_set(repo_root)
-    queries = dev.queries
+    query_set = read_query_set(repo_root, set_name, with_titles=set_name in (DEV, TEST))
+    queries = query_set.queries
     if set_name == DEV_TYPO:
         queries = dev_typo_queries(queries, seed, slice_config.min_word_letters)
     queries = queries[:limit] if limit else queries
@@ -872,14 +1023,20 @@ def _run(
         results.append(collect(current, connections.fetchers[current], engines, queries, write, sleep))
 
     sections = []
+    extra = ""  # breakdown (dev, test) or drop from test (test-typo), of the last mode: http when it runs
     all_scores: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for result in results:
-        scores, summaries, comparisons = summarise(result, dev.judgments, seed)
+        scores, summaries, comparisons = summarise(result, query_set.judgments, seed)
         sections.append((result.mode, summaries, comparisons))
+        if set_name in (DEV, TEST) and limit is None:
+            extra = render_breakdown(result.mode, break_down(query_set, scores, seed))
+        elif set_name == TEST_TYPO:
+            run, drops = typo_drop(repo_root, scores, seed)
+            extra = render_drop(run, drops, unchanged_typos(repo_root))
         all_scores[result.mode] = {
             engine: [asdict(item) for item in items] for engine, items in scores.items()
         }
-    agreement = consistency(results[0], results[1], dev.judgments) if mode == BOTH else []
+    agreement = consistency(results[0], results[1], query_set.judgments) if mode == BOTH else []
     compared = compare_runs(repo_root, compare_to, set_name, all_scores, results, seed) if compare_to else []
 
     seconds = time.monotonic() - started
@@ -913,7 +1070,7 @@ def _run(
             "python": platform.python_version(),
         },
         "data": {
-            **{name: digest for name, digest in dev.checksums.items()},
+            **{name: digest for name, digest in query_set.checksums.items()},
             "odoo_id_map.parquet": _sha256(repo_root / slice_builder.PROCESSED_DIR / "odoo_id_map.parquet"),
         },
         "shop": asdict(connections.facts),
@@ -940,7 +1097,7 @@ def _run(
     _write_text(folder / "rankings.jsonl", "\n".join(rankings) + "\n")
     _write_text(folder / "scores.json", json.dumps(all_scores, indent=1) + "\n")
     _write_text(folder / "run.json", json.dumps(meta, indent=2) + "\n")
-    summary = render_summary(meta, sections, agreement) + render_comparison(compare_to, compared)
+    summary = render_summary(meta, sections, agreement) + extra + render_comparison(compare_to, compared)
     for title, summaries, comparisons in sections:
         write(f"{title}: " + "; ".join(f"{item.engine} {_interval(item.ndcg)}" for item in summaries) + "\n")
         for item in comparisons:
