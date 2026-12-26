@@ -60,11 +60,12 @@ def search(
     when: datetime, session: str, query: str, results: int, page: int = 1, **kw: Any
 ) -> dict[str, Any]:
     search_id = kw.pop("search_id", str(uuid.uuid4()))
+    chosen = {"filters": filters} if (filters := kw.pop("filters", None)) else {}
     return event(
         "search",
         when,
         session,
-        search={"id": search_id, "query_normalized": query, "result_count": results, "page": page},
+        search={"id": search_id, "query_normalized": query, "result_count": results, "page": page, **chosen},
         **kw,
     )
 
@@ -116,6 +117,11 @@ def _comparable(path: str, value: Any) -> Any:
 
 def _matches(document: Mapping[str, Any], clause: Mapping[str, Any]) -> bool:
     ((kind, spec),) = clause.items()
+    if kind == "bool":  # one of should / must_not
+        ((rule, clauses),) = spec.items()
+        return any(_matches(document, c) for c in clauses) == {"should": True, "must_not": False}[rule]
+    if kind == "exists":
+        return _get(document, spec["field"]) is not None
     ((path, expected),) = spec.items()
     value = _get(document, path)
     if value is None:
@@ -207,6 +213,11 @@ def scenario() -> list[dict[str, Any]]:
         search(at(4 * hour), S3, "red mug", 0, source="rees46", traffic="replay"),
         search(at(5 * hour), S3, "red mug", 0, traffic="probe"),
     ]
+    # nothing left under a brand, price or stock filter: not a missing product, never counts
+    events += [
+        search(at(hour * n), S3, "red mug", 0, filters=chosen)
+        for n, chosen in ((6, {"brand": "acme"}), (7, {"price_max": 9.99}), (8, {"in_stock_only": True}))
+    ]
     # outside the window: before it (8 days is the previous window, 15 days is neither) and at its end
     events.append(search(at(15 * 24 * hour), S2, "red mug", 0))
     events.append(search(END, S3, "red mug", 0))  # the end is excluded
@@ -234,6 +245,17 @@ def scenario() -> list[dict[str, Any]]:
     events += [
         click(at(hour * n) + timedelta(seconds=10), S1 if n % 2 else S2, search_id(rug[n - 1]))
         for n in (1, 2, 3, 4)
+    ]
+    # "wool rug" narrowed by a filter, twice in 2 sessions: part of the search before, never one of its own
+    events += [
+        search(
+            at(hour * n) + timedelta(seconds=20),
+            S1 if n % 2 else S2,
+            "wool rug",
+            4,
+            filters={"price_min": 25.0},
+        )
+        for n in (8, 9)
     ]
     # extra later pages never count as searches of their own
     events += [search(at(hour * 9) + timedelta(seconds=5 * p), S1, "wool rug", 30, page=p) for p in (2, 3)]

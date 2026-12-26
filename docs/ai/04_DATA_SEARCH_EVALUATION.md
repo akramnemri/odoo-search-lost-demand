@@ -325,6 +325,10 @@ campaign uses a window covering its run).
 | Unsatisfied query (approved 2026-11-14) | Searches with results but no click/add-to-cart carrying the same `search.id` within 120 s: count ≥ 3, unsatisfied rate ≥ 0.5, distinct sessions ≥ 2. **A search is its first page** (supervisor, 2026-12-16, Task 6.1b): every result page is its own `search` event with its own ID, so only page-1 searches are counted; a later page belongs to the latest page-1 search of the same session and query before it, and a click or add-to-cart carrying the ID of any of its pages within 120 s of that page answers the search. Count = unsatisfied page-1 searches; rate = unsatisfied / page-1 searches with results; sessions = sessions of the unsatisfied ones |
 | Out-of-stock demand | Per product: `score = 1·views + 2·clicks + 5·add_to_cart` ≥ 15 with distinct sessions ≥ 2, **and** current Odoo stock ≤ 0 |
 
+Filters of the results page (Task 9.2): a search narrowed by brand, price or stock belongs to the search before it, like a
+later page. It never counts by itself, with or without results; a click on it answers the search it refines. The M8 campaigns
+are not affected: none of their stored searches used a filter (checked 2026-12-27).
+
 Implementation notes: aggregations (`terms`/`composite` with `cardinality` sub-aggregations); for the unsatisfied signal,
 compute search IDs with and without follow-up interaction in Python from composite aggregations, or use a continuous
 transform if it is available on Basic (verify). Trend = count in W vs count in the previous W

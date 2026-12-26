@@ -16,6 +16,9 @@ Events considered: `source = shop`, `traffic` human or virtual (never eval, prob
   sessions >= m. A page-1 search less than the answer time before the window's end is not judged yet. The
   pages and the first interaction per search ID come from `composite` aggregations; the rest runs here, so the
   session counts of this signal are exact;
+- filters of the results page (Task 9.2): a search narrowed by brand, price or stock belongs to the shopper's
+  search before it, like a later page. It never counts by itself (no result under a narrow filter is not a
+  missing product), and a click on it answers the search it refines;
 - out-of-stock demand: per product, score = 1 x product views + 2 x clicks + 5 x add-to-cart >= c, distinct
   sessions >= m, and the product's free quantity <= 0 now (`stock_of`; products it does not return, such as
   services or deleted products, are never out of stock).
@@ -47,6 +50,7 @@ KINDS = (ZERO_RESULT, UNSATISFIED, OUT_OF_STOCK)
 SOURCE = "shop"
 COUNTED_TRAFFIC = ("human", "virtual")
 VIEW_WEIGHT, CLICK_WEIGHT, ADD_WEIGHT = 1, 2, 5
+NARROWING_FILTERS = ("brand", "price_min", "price_max", "in_stock_only")
 PAGE_SIZE = 1000  # composite buckets per request
 PRECISION_THRESHOLD = 1000  # cardinality: exact enough below this many distinct sessions
 UP, DOWN, FLAT = "up", "down", "flat"
@@ -186,6 +190,12 @@ def counted_events(window: Window, *types: str) -> list[dict[str, Any]]:
     ]
 
 
+def narrowed(chosen: bool) -> dict[str, Any]:
+    """Searches with (or without) a brand, price or stock filter; the category of the page is not one."""
+    fields = [{"exists": {"field": f"search.filters.{name}"}} for name in NARROWING_FILTERS]
+    return {"bool": {"should" if chosen else "must_not": fields}}
+
+
 def composite_buckets(
     search: Search,
     filters: list[dict[str, Any]],
@@ -247,7 +257,7 @@ class Tally:
 
 
 def zero_result_tallies(search: Search, window: Window) -> dict[str, Tally]:
-    filters = [*counted_events(window, "search"), {"term": {"search.result_count": 0}}]
+    filters = [*counted_events(window, "search"), {"term": {"search.result_count": 0}}, narrowed(False)]
     tallies = {}
     for bucket in composite_buckets(
         search, filters, [_terms("q", "search.query_normalized")], _sessions_first_last()
@@ -271,11 +281,12 @@ class SearchPage:
     query: str
     page: int
     at: datetime
+    refines: bool = False  # narrowed by a filter: part of the search before it
 
 
 def search_pages(search: Search, window: Window) -> list[SearchPage]:
     """Every search page with results in `window` (one search event per page, each with its own ID)."""
-    filters = [*counted_events(window, "search"), {"range": {"search.result_count": {"gt": 0}}}]
+    with_results = [*counted_events(window, "search"), {"range": {"search.result_count": {"gt": 0}}}]
     sources = [
         _terms("id", "search.id"),
         _terms("session", "session.id"),
@@ -290,8 +301,12 @@ def search_pages(search: Search, window: Window) -> list[SearchPage]:
             query=str(key["q"]),
             page=int(key["page"]),
             at=from_millis(key["at"]),
+            refines=refines,
         )
-        for key in (bucket["key"] for bucket in composite_buckets(search, filters, sources))
+        for refines in (False, True)
+        for key in (
+            bucket["key"] for bucket in composite_buckets(search, [*with_results, narrowed(refines)], sources)
+        )
     ]
 
 
@@ -310,7 +325,8 @@ def unsatisfied_tallies(
 ) -> dict[str, Tally]:
     """Per normalized query: page-1 searches with results judged in `window`, and the unsatisfied ones.
 
-    A later page (page > 1) belongs to the latest page-1 search of the same session and query before it. A
+    A later page (page > 1), or a page narrowed by a filter, belongs to the latest page-1 search of the same
+    session and query before it. A
     search is answered when a click or an add-to-cart carries the ID of one of its pages at most
     `answer_seconds` after that page; an interaction logged before its page also answers it (the Docker host
     clock steps back up to ~1.4 s; a search ID only exists once its page was served). A page-1 search later
@@ -324,12 +340,12 @@ def unsatisfied_tallies(
     searches: list[list[SearchPage]] = []
     for page in sorted(pages, key=lambda p: (p.at, p.page, p.search_id)):
         thread = (page.session, page.query)
-        if page.page == 1:
+        if page.page == 1 and not page.refines:
             current[thread] = [page]
             searches.append(current[thread])
         elif thread in current:
             current[thread].append(page)
-        # a later page without its first page in the window (the search began before it) is ignored
+        # a later or narrowed page without its first page in the window (it began before) is ignored
 
     counts: dict[str, dict[str, Any]] = {}
     for search_pages_ in searches:
