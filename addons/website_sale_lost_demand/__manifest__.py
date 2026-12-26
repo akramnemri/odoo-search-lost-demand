@@ -31,7 +31,7 @@ confirmed automatically) or dismisses with a reason.
 Task 6.3b: basic "customers asked for" entries (queries that found nothing useful, out-of-stock products
 without a vendor); the buyer marks them handled or ignores them.
 """,
-    "version": "19.0.0.12.0",
+    "version": "19.0.0.12.1",
     "category": "Website/Website",
     "author": "Lost Demand Project",
     "license": "LGPL-3",

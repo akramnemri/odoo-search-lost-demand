@@ -384,3 +384,87 @@ Found while building and testing:
 | The first resume of the volume run sent about 45 events/s and fell further behind every second | the flush rule sent a request once its oldest event was 0.5 s past its **due** time; behind schedule every event is already overdue, so each request held one event (Task 7.3's tests only covered a replay on schedule) | the 0.5 s count from the moment an event **joins** the request; a test replays with a slow Elasticsearch and expects full requests | test a pacing loop behind schedule as well as on it |
 | The first part of the volume run froze after about 3 minutes (lag over 190 s) | the PC had 0.8 GB of memory free of 15.7 GB: Windows paged out the Docker VM (timer threads asleep 30 s, clock jumps, slow collections in the Elasticsearch log) while Kibana used 534 % CPU; the replay itself sent 5–9 events/s (night hours of 1 October) | replay stopped (checkpoint valid), memory freed by the supervisor, resumed with `--max-rate 3000` | on a 16 GB laptop, a long run needs the other applications closed; read the host's free memory, not only the containers' |
 | The first volume summary showed a mean rate (2,664 events/s) above its peak (2,355) | the mean divided every event by the sessions' durations, and the three sessions stopped from outside (process ended) had written none | rates from the 30 s resource samples, leaving out pairs that span a pause; sessions without a record say so; max rate shown at the start and at the last session | check a summary's numbers against each other before committing it |
+
+## M8 — Task 8.0a (protocol v1.3)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| The informal speed runs under 50 shoppers cannot be compared: the last one (`results/summary/dashboard-load-30d.md`) is far slower than the best one of M5 | `run.json` does not record the number of Odoo workers; `STATUS.md` says Odoo was back on `workers = 0` after the M5 runs, so the last one was probably on the development setup (not proven) | protocol v1.3: 4 workers, recorded in the run (Task 8.0b) | record every setting that changes the result, not only the ones of the tool |
+| Every run was marked as made on a changed working copy | the check counts untracked files, and one folder stays untracked on purpose | that folder is excluded in the laptop's local git settings; the check stays strict | a warning that is always on hides the real cases |
+| The default threshold of the unsatisfied signal and the detection denominator do not fit together | a hidden product counts from 3 searches, but the signal needs 5 unsatisfied ones: queries searched 3 or 4 times are misses by construction unless they return nothing | the grid of campaign D1 includes 3 and 4 (protocol v1.3 §5.3) | check that a target is reachable before measuring against it |
+
+## M8 — Task 8.0b (campaign profiles)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Locust cannot leave a 2-minute warm-up out of its statistics | its `--reset-stats` option resets when every shopper has started (10 s here); its figures also include the last visits, after the run time, when fewer and fewer shoppers load the shop | the Locust file writes one row per request (`requests.csv`); the figures come from the requests started in the measured time | keep the raw measurements: another window can then be computed without another run |
+| Two campaigns meant to have the same traffic would have had different shoppers | the random stream of a shopper was named after the run ID, which holds the start time | campaign runs name their stream (`traffic-1`…), as the protocol says | a seed is reproducible only if everything mixed into it is |
+
+## M8 — Task 8.0c (hide and detection scoring)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Choosing the thresholds on the dev campaign would have used test labels | the shoppers of every campaign search dev **and** test queries, and precision needs the labels of each reported query | in D1 a reported test query is set aside and counted (protocol v1.4, D22); the tool never keeps the test judgments for `hidden-dev` | a split of the data must also hold for the traffic, not only for the query sets |
+| Campaigns would have leaked into each other | the job looks back 7 days, and restoring the database leaves the events in Elasticsearch | the scoring adds the run ID to every request of the module's own detection code | a database snapshot is not a snapshot of the whole system |
+| A crash in the middle of hiding would leave products unpublished with no trace of which | hundreds of products are written in batches | the list is saved before the first write; the revert reads it and can run twice | write the undo before the change |
+| A summary table would make the next campaign unreportable | reported runs need a clean commit, and the scoring writes a tracked file | documented: commit the table before the next run (`loadtest/README.md`) | look at the whole sequence of a campaign, not at one command |
+
+## M8 — Task 8.0d (the "administrator" bug that was not one)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| "A signed-in administrator gets No results", written in the report as a known bug | one search on 2026-12-18 00:48:36. Its event says `engine: odoo_fallback`: Elasticsearch, idle until then, missed the 0.5 s limit and Odoo's own search answered, which finds nothing for "royal blue bedspreads". The two searches that worked 13 s later were anonymous **and** warm | no code change: on a separate stack the administrator and an anonymous shopper got the same engine and counts on 4 queries, 4 times each, also after an Elasticsearch restart; a module test locks it (`test_a_signed_in_administrator_sees_what_a_shopper_sees`); the report's sentence is corrected | two things differed between the failing and the working search; change one at a time. The shop's own events held the answer from the first minute |
+| The first search after a quiet period can fall back | cold Elasticsearch and a 0.5 s limit for the shopper | open: Task 8.0e, together with the speed measurements | a fallback that hides an error also hides its cause: read the engine before blaming the page |
+
+## M8 — Task 8.0e (speed with 4 workers, and what the first run uncovered)
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Search page p95 of 9.1 s under 50 shoppers (informal run of 2026-12-18) | that run did not record its set-up; the most likely cause is Odoo's development mode, one threaded process that serves one page of Python work at a time. The same 50 shoppers on 4 workers, on a copy without the replayed events and without Kibana, get p95 0.32 s (`shoppers-speed-20261224T161210Z`), Elasticsearch p95 55 ms | none in the module: the speed measurement uses 4 workers (`compose.loadtest.yaml`, protocol v1.3) and now records them | measure in the configuration that will be used before optimising; two things differ between the runs (workers, and Kibana with the 10M events), so the share of each is not proven |
+| After an Elasticsearch restart the shop searched **without its synonyms**, while Odoo showed "in sync: 20 rules": "television" gave 389 products before and 35 after | the index opened during the start-up loaded its search analyzer without the rules; the set itself was intact, so the job compared equal sets and did nothing | the job (every minute) also analyses one rule word on the live index and calls `_reload_search_analyzers` when the rules are not applied (`services/synonyms.py` `index_applies`). Proven on the real index: `television` → `tv, television` | "the configuration is stored" is not "the configuration is applied": check the effect |
+| Every payment of the run failed: `Expected singleton: account.payment.method.line(3, 4)`; no order confirmed, so no `purchase` event | a race in Odoo: the demo provider's line is created at its first use (`account_payment` `_compute_journal_id` → `_ensure_payment_method_line`, search then create). Two shoppers paid within 0.3 s in two workers on a fresh database | `configure_shop.py` `configure_payment` creates the line before any traffic and refuses a second one | a fresh database under real concurrency meets every "create on first use" at once |
+| 13 of 2,411 searches fell back to Odoo, all in the first 12 s after the start | each Odoo process imported the `elasticsearch` library at its first search, inside the 0.5 s limit (0.16-0.7 s measured) | imported with the module, in Odoo's master process, before the workers are forked | a time limit must not contain one-off start-up work |
+| Second speed run spoiled (`shoppers-speed-20261224T171054Z`: search p95 6.3 s at the start, 0.4 s at the end) | the mlops Kubernetes cluster was started on the same laptop 4 minutes before and used two processors | run repeated with nothing else running: `shoppers-speed-20261225T044516Z`, clean commit, 0 failures, search page p95 385 ms, all pages p95 377 ms, Elasticsearch p95 64 ms | list the running containers before and after every measurement |
+| 191 of 2,455 searches of that run fell back to Odoo, all in the first minute | Elasticsearch had just started: Java compiles the hot code while it runs, and four workers searching at once missed the 0.5 s limit, which opened the circuit for 30 s, as designed. None in the measured 10 minutes | a campaign run first sends 300 dev queries directly to Elasticsearch (`shoppers_run.py`, `warm_queries` in `run.json`), about 45 s | a system just started is not the system being measured |
+| `test_project_name_comes_from_compose_yaml` failed on the host | `COMPOSE_PROJECT_NAME` was set in that shell, to work on the campaign copy; the function reads it, by design | run the tools tests without it | an environment variable is an input of a test too |
+
+## M8 — Task 8.0f (dashboard load times)
+
+Result: `results/summary/dashboard-load.md` (run `dashboards-20261225T144739Z`). **The 5 s target is missed by all eight dashboards.** The
+same pages over a range without events take almost as long, and Elasticsearch answers the heaviest panels in under 0.25 s over 10.3 M
+events: the time is Kibana's own page start on this laptop. So the panels were not made cheaper: it would change nothing.
+Measured on a copy of the demo's Elasticsearch volume (Compose project `lost-demand-dash`), with only Elasticsearch and Kibana running.
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| Loads of 4-5 s became 9 s within minutes | Docker Desktop's backend process used 4 processor cores, with no container running | Docker Desktop restarted | look at the whole machine, not only at the containers |
+| Loads of 15-20 s (`dashboards-20261225T135659Z`, discarded) | the laptop was on battery: the processor at about half its base frequency | campaigns and dashboard timing refuse to start on battery (`tools/shoptools/power.py`) | a measuring tool must check its own conditions |
+| 6.5-9.4 s in `dashboards-20261225T142836Z`, valid conditions | the measuring browser used a private window, which cannot keep Kibana's compiled scripts: 1-2 s more per load, in 11 of 11 alternated pairs | a normal temporary profile; measured once more, and that run is the reported one | the measuring tool must behave like the user it stands for. Ruled out by a test: Windows' energy saving of background programs |
+
+## M8 — Task 8.0g (campaign D1)
+
+| Problem | Cause | Consequence | Lesson |
+|---|---|---|---|
+| The out-of-stock signal could not be tuned: 2 products of the out-of-stock set received any view, click or add-to-cart in 45 min, none reached *c* = 5 | the shop shows in-stock products first (FR3), so shoppers rarely reach a sold-out product; 11 of the 15 events on sold-out products in D1 are purchases, probably the ones that took the last item | *c* rests on the tie rule, not on evidence; the signal needs a product that sells out while people still ask for it, as in the full-loop scenario | two features can work against each other: a good stock rule in the search hides the demand the job looks for |
+| The laptop left mains power twice during D1 (5 s, and 2 min 20 s around minute 18) | loose charger | search page p95 453 ms in those 5 minutes instead of about 300; no fallback, no failure. Detection counts events, so D1 is kept | the power check at the start does not see a cut during the run |
+
+## M8 — Tasks 8.2 and 8.3 (test set, campaigns D2–D6)
+
+Results: `results/summary/ndcg-test-http.md`, `ndcg-test-typo-http.md`, `detection-spread.md`, `detection-none-traffic-1.md`. The recall target
+(0.8) is missed in every campaign, and the noisy shoppers bring it close to zero: the unsatisfied-search signal relies on shoppers **not**
+clicking, so shoppers who click on anything hide it. The noisy run also shows recall falling between minutes 15 and 20: later clicks lift the
+answered share of a query and take it out of the report. Nothing was tuned after the freeze.
+
+| Problem | Cause | Consequence | Lesson |
+|---|---|---|---|
+| After a snapshot restore, 26 products were sold out in the search index and in stock in the database (1,854 against 1,828) | the restore replaces the database, not the product index; the index kept the stock of the earlier purchases | found during the dev trial of 8.2. The index is now rebuilt after every restore: the test-set runs and D4–D6 are clean. **D2 and D3 ran before this was known**, so their index may have held a few wrong stock flags (not measured); the search only ranks such products lower, it does not remove them. Listed as a limit in `results.md` | a baseline is every store the measurement reads, not only the database |
+| D2 reports 55 queries although nothing is hidden, 22 of them neither hidden nor out of stock | real queries with weak results look the same as missing products | precision must be read with the excess flags; the buyer checks a proposal before ordering | a control run is what shows this |
+
+## M8 — Tasks 8.4 to 8.6 (speed, freshness, outage, results)
+
+| Problem | Cause | Consequence | Lesson |
+|---|---|---|---|
+| Speed run 2 looked slower (search page p95 420 ms against about 295) | the loose charger: on battery for its last minute and a half (p95 908 ms, against 306 ms on mains) | that run and the freshness probes, also on battery, were discarded and repeated | the check at the start is not enough: read Windows' power log after each measurement (Kernel-Power, event 105) |
+| The outage showed at minute 4.7 instead of 5 | the monotonic clock of the Linux virtual machine runs 3 to 6 % slow on this laptop; its wall clock is corrected in small steps | every time measured inside it (Locust, `took_ms`) is too short by that much; `shop eval speed` converts moments between the two clocks and gives the corrected p95 | compare two clocks before trusting one; a sanity check (events against pages: 2,031 for 2,028) proved the conversion |
+| A database process stopped during a restore, without a message in its log | not found; memory was close to its limit | the baseline check (0 orders, 19,869 products) stopped the script before any measurement; the retry worked | check the baseline after every restore, never assume it |
+| At the release checks, NDCG on the dev queries read 0.017 instead of 0.532 | `shop import catalog --limit 500` rewrites the product link file (`odoo_id_map.parquet`) with those 500 products only, so most results could not be mapped back | no reported result (the campaigns were finished); a full import restored the same file | after any import with `--limit`, run a full import before measuring; repeat the quality check last |

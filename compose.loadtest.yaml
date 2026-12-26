@@ -1,0 +1,8 @@
+# Odoo as the speed measurement needs it (protocol v1.3 §7, D16): 4 workers instead of the development server's
+# single threaded process. Never loaded by default: `uv run shop up` keeps using compose.yaml alone.
+#
+#   docker compose -f compose.yaml -f compose.loadtest.yaml up -d --wait odoo     # before the measurement
+#   uv run shop up                                                               # back to development afterwards
+services:
+  odoo:
+    command: ["odoo", "--workers=4"]

@@ -37,3 +37,14 @@ other = 0.02               # I and unjudged
 rate = 0.4                 # of visits that end with a non-empty cart
 country_code = "US"        # synthetic guest address (labelled synthetic)
 state_code = "IL"
+
+# Variants: only the settings that differ from the default model above, which they never change (Task 8.0b).
+# noisy (protocol §5.3, campaign D6): shoppers who sometimes click on anything, so "no click" is a weaker signal.
+[variants.noisy.click]
+random_rate = 0.05         # after a search with results: one extra click on any result not clicked yet
+[variants.noisy.click.attractiveness]
+E = 0.4
+S = 0.25
+C = 0.15
+I = 0.10
+unjudged = 0.10

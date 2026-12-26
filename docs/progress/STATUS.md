@@ -1,11 +1,72 @@
 # STATUS
 
-Updated: 2026-12-17 — **Task 7.5 (M7 note, reduced gate, release) in review** (branch `docs/m7-release`, docs PR
-to `develop`, then release PR to `main` and tag `m7-replay` after the supervisor's "merge"); Task 7.4 merged
-(PR #79, 2947a88); M6 released (tag `m6-loop`)
+Updated: 2026-12-26 — **M8 measured and reviewed**: M9 kept, M10 dropped (supervisor); release `m8-evaluation` in progress; next: M9
 
 ## Current position
-- Milestone: **M6 released 2026-12-17**: docs PR #70 squash commit e058dbc on `develop`; release PR #71
+- **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
+  (`docs/ai/05_ROADMAP.md`, M8). After M8: M9, M11, E6 study, final report, v1.0.
+- Task 8.0a — protocol v1.3 (decisions D14–D19: page-1 rule, threshold grid and rule, speed with 4 workers, dashboards,
+  clean commit, new baseline): **merged** 2026-12-24 (PR #87, squash 1ee0a9c), tag `protocol-v1.3`.
+- Task 8.0b — campaign profiles: **merged** 2026-12-24 (PR #88, squash 5c5fc2c). Profiles `detection`, `detection-short`, `detection-noisy`,
+  `speed`; traffic streams; noisy variant of the shopper model; `requests.csv` and the measured window of the speed run;
+  `shop_setup` in `run.json`; `compose.loadtest.yaml` (4 workers). Built with the stack down: unit tests, and a 15 s
+  Locust start against the stopped shop. **Not run yet against the real shop** (it would create orders in the demo
+  database): first real run after the exam, before D1, including the reading of the Odoo workers in the container.
+- Task 8.0c — hide and detection scoring: **merged** 2026-12-24 (PR #89, squash ea22b94), tag `protocol-v1.4`. `shop eval hide --set <set> --apply|--revert`
+  (`tools/shoptools/eval/hidden.py`), `shop eval detection --run <run ID> --set <set> [--control <run ID>]`
+  (`tools/shoptools/eval/detection.py`): recall, precision, grid of D1, curve every 5 min, misses with reasons, excess flags.
+  Protocol v1.4 (D20–D22, approved by the supervisor 2026-12-24; D22: test queries reported in D1 are set aside). The tools
+  need the tag `m8-freeze` for `hidden-test` and `none`. Checks: 1,120 tools tests passed (30 new, with a fake shop and a
+  fake Elasticsearch), lint, compose config. **Not run yet against the real shop or Elasticsearch** (stack down; `hide`
+  changes the shop database): first real use with D1 (Task 8.0g).
+- Task 8.0d — "No results" for a signed-in administrator: **merged** 2026-12-24 (PR #90, squash b53cc1f). **Not an administrator bug**: the event of
+  that search (2026-12-18 00:48:36) says `odoo_fallback`; Elasticsearch missed the 0.5 s limit on a first search. Not reproduced
+  on the campaign stack (4 queries, 4 times each, administrator and anonymous). One module test added, 152 passed; the report's
+  source is corrected, **`main.pdf` is not rebuilt**. The slow first search goes to 8.0e.
+- Task 8.0e — speed with 4 workers: **merged** 2026-12-25 (PR #91, squash abd2d0b). Diagnostic run `shoppers-speed-20261225T044516Z` (clean commit,
+  nothing else running): search page p95 **385 ms** (target < 1 s), Elasticsearch p95 64 ms, 0 failures; the reported figures come
+  from Task 8.4. Fixed: synonyms lost after an Elasticsearch restart, library imported inside the first search, payment line
+  created twice under concurrency, Elasticsearch not warm at the start of a campaign. Ranking unchanged (0 of 300 dev top 10s).
+  **The demo commit ea22b94 does not have the synonym fix**: after starting the demo, change or add one synonym rule in Odoo.
+- Task 8.0f — dashboard timing: **merged** 2026-12-25 (PR #92, squash af8087d). `shop eval dashboards`. **Target missed by all 8 dashboards** (medians in
+  `results/summary/dashboard-load.md`), also without data: Kibana's own page start; panels unchanged. Measured on the project
+  `lost-demand-dash` (volume `lost-demand-dash_es-data`, 3.6 GB, a copy of the demo's; can be deleted when the supervisor agrees).
+  Campaigns now refuse to start on battery.
+- Task 8.0g — campaign D1 (`shoppers-detection-20261225T150504Z`, develop af8087d, 9,454 searches, 0 failures, 0 fallbacks): table and full grid in
+  `results/summary/detection-hidden-dev-traffic-1.md`. The rule picks *a* = 2, *b* = 3, *r* = 0.5. ***c* is undecided by the data**: 2 products of
+  the out-of-stock set had any demand, F1 = 0 at 5, 10 and 15; the tie rule gives 15. Hidden products published again (19,869).
+- Task 8.1 — freeze (supervisor, 2026-12-25: "Approve, freeze with 15"): *a* = 2, *b* = 3, *r* = 0.5, *c* = 15 are the module's defaults (19.0.0.12.1, ADR-010).
+  Tag `m8-freeze` on the merge commit. After it: no change of search, thresholds or shopper models without a new freeze.
+- Task 8.3 (D3 only) — **done** 2026-12-25, run `shoppers-detection-20261225T162239Z` (git 4cf3a6f, tag `m8-freeze`): recall **0.522** (236 of 452,
+  target 0.8 **missed**), precision **0.744** (67 of 90), F1 0.614; 9,916 searches, 0 fallbacks, 1 failed request of 32,354 (Locust exit code 1).
+  Table `results/summary/detection-hidden-test-traffic-1.md`. No excess flags yet: they need the control D2.
+- Task 8.2 — **done** 2026-12-26. Test set and test-typo each run once (PR #97 for the tool; runs `ndcg-test-http-20261226T182011Z`,
+  `ndcg-test-typo-http-20261226T183344Z`): `results/summary/ndcg-test-http.md`, `ndcg-test-typo-http.md`. **Never run them again.** Misses analysis
+  (worst queries per engine) and figures: with 8.6.
+- Task 8.3 — **done** 2026-12-26. D2 control, D4, D5, D6: `results/summary/detection-spread.md` and one table per campaign. Recall target 0.8
+  missed everywhere; with noisy shoppers almost nothing is found. Hidden products published again after each campaign.
+- Tasks 8.4, 8.5 — **done** 2026-12-26: speed and outage `results/summary/speed.md` (targets met), freshness (targets met). One speed run and the first
+  probes were on battery: discarded and repeated. The virtual machine's clock is 3 to 6 % slow: see `results.md` §6.
+- Task 8.6 — `docs/evaluation/results.md` written. **Scope review (supervisor, 2026-12-26): M9 kept, M10 dropped**, described as future work. Then the
+  promotion `develop` → `main` and the tag `m8-evaluation`. The LaTeX report does not have the new results yet.
+- **After every restore, rebuild the index** (`uv run shop index rebuild`): the restore does not reset the stock flags in Elasticsearch.
+- Task 8.6a — report updated (frozen thresholds, D1, D3, speed, dashboards, ERP parts and access rights) and `docs/report/demo/erp-demo.md`.
+- **Evening of 2026-12-25 (supervisor):** only D3 runs, beside the report update and the ERP slides; then the laptop is for the demo video. D2,
+  D4–D6, 8.2 (its breakdowns are not written yet; the protocol wants them tried on dev first), 8.4, 8.5 and M9 come after the ERP exam, at full length.
+- **Standing order (supervisor, 2026-12-24): "Yes, merge and continue"**: M8 and M9 PRs are merged into `develop` when CI passes, no
+  "go" between tasks. Stop for: the freeze (8.1), protocol changes, results that look wrong, the scope review (8.6).
+- M9 is written on stacked branches (`feat/autocomplete`, `feat/asked-for-full`, `feat/facets`; worktree `local/worktrees/m9`), Odoo tests not
+  run. **Do not merge them before the M8 campaigns end**: the measured version must not change.
+- Snapshot `m8-ready` (campaign stack): baseline, module upgraded, index rebuilt, one payment line, 0 orders. Restore takes ~8 min.
+- **Campaign stack** (2026-12-24): Compose project `lost-demand-m8` with its own volumes, same ports, so only one stack runs at a
+  time. Use it with `COMPOSE_PROJECT_NAME=lost-demand-m8`. It holds `baseline-catalog` restored, the module upgraded (19.0.0.12.0)
+  and the index rebuilt. The demo's volumes (`odoo-search-lost-demand_*`) are not changed. **Demo commit: ea22b94.**
+- Merged since M7: PR #84 (demo script, informal speed readings), #85 (demo timing), #86 (final LaTeX report, 032141b). The Big
+  Data demo film is done.
+- Milestone: **M7 released 2026-12-17**: docs PR #81 squash commit 08b9489 on `develop`; release PR #82
+  `develop` → `main` merge commit 3f4ec33; annotated tag `m7-replay` (tag object 540ca50 → 3f4ec33, pushed
+  2026-12-17). Roadmap M8–M11 paused, explained in `docs/report/notes/perspectives.md`.
+- **M6 released 2026-12-17**: docs PR #70 squash commit e058dbc on `develop`; release PR #71
   `develop` → `main` merge commit 2525012; annotated tag `m6-loop` (tag object f6166db → 2525012, checked on
   GitHub 2026-12-17). M5 released 2026-12-16: docs PR #57 squash commit e732b8b on `develop`; release PR #58
   `develop` → `main` merge commit aea610b; annotated tag `m5-shoppers` (tag object 19ebb38 → aea610b, checked on
@@ -14,7 +75,8 @@ to `develop`, then release PR to `main` and tag `m7-replay` after the supervisor
   GitHub 2026-12-11). M3 released 2026-11-28 (release PR #41, merge commit 6535414 on `main`, annotated tag
   `m3-search`); M2 released 2026-11-19 (PR #32 4f62925, release PR #33 merge commit 8c7558a, tag `m2-catalog`); M1
   released 2026-11-14 (PR #22, f3926a1, tag `m1-stack`)
-- Task 7.5 — M7 milestone note and promotion: **in review** 2026-12-17 (branch `docs/m7-release`). Plan "go"
+- Task 7.5 — M7 milestone note and promotion: **merged and released** 2026-12-17 (PR #81, release PR #82, tag
+  `m7-replay`; supervisor "merge and release"). Plan "go"
   2026-12-17, defaults accepted: C1 reduced regression gate on the running stack (items 1, 6, 8, 9, 10 and the tools
   tests; items 2–5 and 7 carried over from the M6 gate, nothing they cover changed since `m6-loop`); C2 one docs PR,
   then the release PR; C3 tag `m7-replay` after the release merge. Gate 2026-12-17: **pass** — doctor 59 OK, 1 WARN
@@ -1194,9 +1256,8 @@ to `develop`, then release PR to `main` and tag `m7-replay` after the supervisor
   120 s limit inside `website_sale`'s price-range query, Elasticsearch silent at the same time, server reloaded;
   not reproduced, cause not established. Watch it at the next gate. Clean start 309 s at the same gate (target 300 s).
 - **Free disk on C: 26–29 GB** (2026-12-16, down from 37 GB at M5): the doctor's minimum is 20 GB.
-- **Every run is marked `git_dirty`** (found 2026-12-15): `snapshot.git_sha` counts untracked files, and
-  `docs/report/poster/` stays untracked on purpose, so every `run.json` on this machine says dirty (also the 4
-  December NDCG run). To decide: ignore untracked files in the check, or keep it strict.
+- **Every run was marked `git_dirty`** (found 2026-12-15) because of the untracked `docs/report/poster/`. Settled 2026-12-24
+  (supervisor): the folder is listed in this laptop's `.git/info/exclude`; the check stays strict (protocol v1.3 §8).
 - **Slow clean start and snapshot restore at the M4 gate** (2026-12-04): 375 s (target 300 s) and 184 s (target
   60 s), both slower than at M3; the real stack's restart also took 385 s. Not investigated (likely the machine)
 - **Flaky HTTP read timeouts in module tests** (2026-12-04, two different tests, each passing on a rerun)
@@ -1246,11 +1307,9 @@ to `develop`, then release PR to `main` and tag `m7-replay` after the supervisor
   the repository. Rotate it if the transcript is shared (needs `ALTER USER` on the existing volume)
 
 ## Waiting on human / supervisor
-- Decide: detection thresholds from the dev data (hidden-dev) in ADR-010, planned "at M6" by `01` open question 4,
-  not done in M6 (the defaults of `04` §8.2 are in use)
-- Decide whether to amend the evaluation protocol (v1.3, like PR #52 for v1.2) with the page-1 rule of the
-  unsatisfied signal before any detection result: `docs/evaluation/protocol.md` §5.1 still says only "the same
-  `search.id`" (the rule is in `04` §8.2 since Task 6.1b)
+- Approve the detection thresholds at the freeze (Task 8.1), from campaign D1 (Task 8.0g), by the rule of protocol v1.3 §5.3
+- After the ERP exam (2026-12-26): rotate `LOAD_TEST_KEY` in `.env` and restart Odoo; confirm deleting `film/state.json`,
+  `film/out` and `film/frames` (next to the repository)
 - Screenshots S3.1–S3.14 not done
 - Calendar of milestone dates in `docs/ai/05_ROADMAP.md` (optional, helps warn about delays)
 - Screenshots S4.1–S4.16 (`docs/report/kit/figures.md`); S4.7–S4.16 after the Task 4.8 manual test
@@ -1261,15 +1320,14 @@ to `develop`, then release PR to `main` and tag `m7-replay` after the supervisor
   `compact vdisk`). The supervisor runs it; the agent then checks the stack (`shop up`, `shop doctor`)
 
 ## Next step (exact)
-- Supervisor: read `docs/report/notes/M7.md` and `perspectives.md`, then "merge" (docs PR, then release PR
-  `develop` → `main`, then the agent tags `m7-replay`). Then: demo planning (Big Data cut first) and the ERP-side
-  plan on a small token budget (supervisor, 2026-12-17).
-- Supervisor (2026-12-17): after M7, a demo video showing the whole solution (visuals, live transactions). To
-  discuss before planning: a replay "backfill" option (2019 placed at a past date at speed 1 or slower, so
-  dashboards show weeks of history), which rows it uses (Oct 9–31, about 32M events and 10 GB, or replacing the
-  current 10M: deletion, needs the supervisor's explicit OK), and the live part (virtual shoppers, a short replay).
-  Stored events are never edited (append-only stream; the 7.4 run is a recorded result). The 7.4 events carry
-  2026-12-17 timestamps: about mid-January they leave the dashboards' default "last 30 days" view (still stored).
+- **Working mode (supervisor, 2026-12-24; replaces the "15 % budget, lean mode" note):** work normally, with the usual
+  checks. Shorten, split or parallelise any run over 1 hour without making it unreliable, and say what was reduced; if
+  the protocol requires the long version, ask first.
+- **Supervisor, 2026-12-24:** finish M8 and M9 now, and keep what the demo, the report and the presentation need. So: all work runs on
+  the campaign stack; the demo database and events, `main.pdf`, `images/stills/` and the film files stay untouched; no key
+  rotation before the exam (Saturday 2026-12-26). For the demo: check out ea22b94, then `uv run shop up` without `COMPOSE_PROJECT_NAME`.
+- **Next task (after the ERP exam): 8.3, campaigns D2 and D4–D6**, then 8.2, 8.4, 8.5 and the scope review (8.6).
+- Never delete `docs/report/latex/main.pdf` and `images/stills/`: git-ignored, only on this laptop.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit
   (PR #60's first CI lint failed on a doc edited after the local lint run).

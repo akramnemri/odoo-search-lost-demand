@@ -5,6 +5,12 @@ figure changes with the code it shows. Screenshots are listed with what they mus
 labelled synthetic catalog and never with personal data. Earlier lists: [M1](../notes/M1.md),
 [M2](../notes/M2.md) ("Screenshots to capture").
 
+State 2026-12-18 (report draft v3, `docs/report/latex/`): the report uses film stills for S3.7, S3.8, S4.4,
+S4.7, S4.11, S4.15, S6.5, S6.7 and S7.3 (`../film/report-stills/`, kept out of git), and new captures of a product
+page, the Locust report of the 2026-12-17 load run, and the Algolia and Doofinder home pages. The diagrams of the
+report are drawn in TikZ: use case (two parts), class, search sequence, and the lost-demand loop (activity). The
+other S items stay "to capture".
+
 ## D1 — Incremental product sync (Task 3.2, FR1)
 
 ```mermaid
@@ -90,8 +96,8 @@ sequenceDiagram
 | S3.4 | Terminal | `uv run shop probe products` output with p50/p95/max | to capture |
 | S3.5 | Kibana › Discover (or Dev Tools, read-only) | one product document before and after a stock change (`free_qty`, `in_stock`) | to capture |
 | S3.6 | Terminal | `uv run shop index rebuild`: "moved from shop-products-v4", count OK | to capture |
-| S3.7 | Shop › `/shop?search=royal blue bedspreads` | results found by Elasticsearch (Odoo's own search finds none for the plural, baseline screenshot 3) | to capture |
-| S3.8 | Shop › `/shop?search=theottle cable` | throttle cables despite the typo, with the category list | to capture |
+| S3.7 | Shop › `/shop?search=royal blue bedspreads` | results found by Elasticsearch (Odoo's own search finds none for the plural, baseline screenshot 3) | captured (film still, in the report) |
+| S3.8 | Shop › `/shop?search=theottle cable` | throttle cables despite the typo, with the category list | captured (film still, in the report) |
 | S3.9 | Shop, Elasticsearch stopped | same search still answers (Odoo's results), no error page | to capture |
 | S3.10 | Terminal | `uv run shop eval ndcg --engine all --mode both`: progress, per-engine NDCG@10 with intervals, Holm p-values | to capture |
 | S3.11 | `results/summary/ndcg-dev-both.md` (rendered) | the generated dev table with the consistency section | to capture |
@@ -138,7 +144,7 @@ sequenceDiagram
 |---|---|---|---|
 | S7.1 | Terminal: `uv run shop replay --from 2019-10-20T10:00 --to 2019-10-20T11:00 --speed 60`, stopped with Ctrl+C, then `--resume` (Task 7.3) | the live lines (events/s, lag, replay time, row), "Stopped … Resume with …", the resume reading up to the checkpoint's row and "Finished" | to capture |
 | S7.2 | Kibana › Discover, data view "Shop events", `source: rees46`, last 15 minutes (Task 7.3) | the histogram of the replayed hour compressed into about a minute, with the gap of the pause; one event's fields (`traffic: replay`, `labels.run_id`) | to capture |
-| S7.3 | Kibana › "7 · Volume" over the last 30 days, after the Task 7.4 run (Task 7.4) | the stored total (≥ 10 million), replayed events by type over time, the top 10 categories; the tab bar with "Volume" | to capture |
+| S7.3 | Kibana › "7 · Volume" over the last 30 days, after the Task 7.4 run (Task 7.4) | the stored total (≥ 10 million), replayed events by type over time, the top 10 categories; the tab bar with "Volume" | captured (film still, in the report) |
 | S7.4 | Terminal: the Task 7.4 volume run's last lines and `uv run shop replay summary` (Task 7.4) | "Finished: … stored", the summary line with the `rees46` total | to capture |
 
 ## Screenshots to capture — M6
@@ -149,9 +155,9 @@ sequenceDiagram
 | S6.2 | Terminal: `odoo shell`, `env["lost_demand.detector"]._detect()` after the 6.1b manual test (Task 6.1b) | the window and a zero-result signal for the query searched by hand (value, sessions, trend) | to capture |
 | S6.3 | Odoo › Purchase › Lost demand › Signals, as a buyer (Task 6.2) | active signals grouped by kind: query or product, value, distinct shoppers, trend badge, "In the latest run" | to capture |
 | S6.4 | Odoo › Purchase › Lost demand › Runs, as a shop manager, after "Run now" (Task 6.2) | the "Run now" button, a scheduled and a manual run, the window end, counts and duration; one run form with its thresholds and what was read | to capture |
-| S6.5 | Odoo › Purchase › Lost demand › Restock proposals, grouped by vendor (Task 6.3) | proposals to decide with add-to-cart attempts, suggested quantity and quantity; two selected with "Approve" and "Dismiss" | to capture |
+| S6.5 | Odoo › Purchase › Lost demand › Restock proposals, grouped by vendor (Task 6.3) | proposals to decide with add-to-cart attempts, suggested quantity and quantity; two selected with "Approve" and "Dismiss" | captured (film still, in the report) |
 | S6.6 | Odoo › Purchase › RFQ made by "Approve" (Task 6.3) | a draft RFQ, Origin "Lost demand", the product, quantity and vendor price; status RFQ (not confirmed) | to capture |
-| S6.7 | Odoo › Purchase › Lost demand › Customers asked for, as a buyer (Task 6.3b) | entries grouped by status: queries and vendor-less products, count, shoppers, trend; "Mark handled" and "Ignore" | to capture |
+| S6.7 | Odoo › Purchase › Lost demand › Customers asked for, as a buyer (Task 6.3b) | entries grouped by status: queries and vendor-less products, count, shoppers, trend; "Mark handled" and "Ignore" | captured (film still, in the report) |
 | S6.8 | Odoo › "Mark handled" wizard on an asked-for entry (Task 6.3b) | the action taken list ("Synonym added", …), the note required for "Other" | to capture |
 | S6.9 | Terminal: `uv run shop scenario full-loop` (human mode) waiting at "YOUR TURN" (Task 6.4a) | the chosen product, the shoppers and events stages, "sold out … not in the first 3 pages any more", the job's run and proposal, the instruction to approve | taken 2026-12-16 (manual test of Task 6.4a, run scenario-full-loop-20261216T193803Z) |
 | S6.10 | Odoo › Purchase › Lost demand › Restock proposals, the scenario's proposal selected, then the draft RFQ it made (Task 6.4a) | product, vendor, suggested quantity; after Approve the RFQ (Origin "Lost demand", status RFQ) | taken 2026-12-16 (manual test of Task 6.4a, run scenario-full-loop-20261216T193803Z) |

@@ -312,16 +312,16 @@ never replaced, a manual test should replay hours outside the range of the volum
 Unicode NFKC, case-fold, trim, collapse whitespace, strip surrounding punctuation; no stemming (keep it readable for the buyer);
 PII masks (`<email>`, `<phone>`) stay in place. Unit-tested with examples.
 
-### 8.2 Signals (defaults; all thresholds are module settings)
+### 8.2 Signals (defaults frozen at Task 8.1, ADR-010; all thresholds are module settings)
 
 Events considered: `source = shop`, `traffic ∈ {human, virtual}`, inside window **W = 7 days** (default; the detection
 campaign uses a window covering its run).
 
 | Signal | Definition (default) |
 |---|---|
-| Zero-result query | `count(search, result_count = 0, query_normalized = q) ≥ 3` **and** distinct sessions ≥ 2 |
-| Unsatisfied query (approved 2026-11-14) | Searches with results but no click/add-to-cart carrying the same `search.id` within 120 s: count ≥ 5, unsatisfied rate ≥ 0.6, distinct sessions ≥ 2. **A search is its first page** (supervisor, 2026-12-16, Task 6.1b): every result page is its own `search` event with its own ID, so only page-1 searches are counted; a later page belongs to the latest page-1 search of the same session and query before it, and a click or add-to-cart carrying the ID of any of its pages within 120 s of that page answers the search. Count = unsatisfied page-1 searches; rate = unsatisfied / page-1 searches with results; sessions = sessions of the unsatisfied ones |
-| Out-of-stock demand | Per product: `score = 1·views + 2·clicks + 5·add_to_cart` ≥ 10 with distinct sessions ≥ 2, **and** current Odoo stock ≤ 0 |
+| Zero-result query | `count(search, result_count = 0, query_normalized = q) ≥ 2` **and** distinct sessions ≥ 2 |
+| Unsatisfied query (approved 2026-11-14) | Searches with results but no click/add-to-cart carrying the same `search.id` within 120 s: count ≥ 3, unsatisfied rate ≥ 0.5, distinct sessions ≥ 2. **A search is its first page** (supervisor, 2026-12-16, Task 6.1b): every result page is its own `search` event with its own ID, so only page-1 searches are counted; a later page belongs to the latest page-1 search of the same session and query before it, and a click or add-to-cart carrying the ID of any of its pages within 120 s of that page answers the search. Count = unsatisfied page-1 searches; rate = unsatisfied / page-1 searches with results; sessions = sessions of the unsatisfied ones |
+| Out-of-stock demand | Per product: `score = 1·views + 2·clicks + 5·add_to_cart` ≥ 15 with distinct sessions ≥ 2, **and** current Odoo stock ≤ 0 |
 
 Implementation notes: aggregations (`terms`/`composite` with `cardinality` sub-aggregations); for the unsatisfied signal,
 compute search IDs with and without follow-up interaction in Python from composite aggregations, or use a continuous
@@ -365,6 +365,11 @@ Labels come from the qrels via the id map (ESCI ID ↔ Odoo template ID). Implem
 `tools/shoptools/shoppers.py` (decisions, tested without Locust), `loadtest/shopper_model.toml`,
 `loadtest/locustfile.py`; each visit is a fresh Odoo session; each shopper draws from its own seeded stream.
 
+Noisy variant (protocol §5.3, campaign D6; Task 8.0b, `[variants.noisy]` of the model file): attractiveness E 0.4, S 0.25,
+C 0.15, I 0.10, unjudged 0.10. The protocol's "5 % random clicks" is built as: after a search with results, with probability
+0.05, one extra click on any result of the page not clicked yet, on top of the 2 clicks. The default model is unchanged.
+Campaign runs name their traffic stream (`traffic-1`…): the same stream gives the same shoppers' choices.
+
 ## 10. Kibana dashboards (FR7)
 
 Default filter on dashboards 0–6: `source: shop and not traffic: (eval or probe)`. Auto-refresh 5 s on live dashboards.
@@ -406,7 +411,7 @@ screen, with ES|QL queries.
 
 ## 11. Evaluation protocol (spec section 11)
 
-The approved, binding protocol is `docs/evaluation/protocol.md` (v1, 2026-11-14, tag `protocol-v1`); this section is
+The approved, binding protocol is `docs/evaluation/protocol.md` (v1.3, 2026-12-24; first version tagged `protocol-v1`); this section is
 its summary. Where they differ, the protocol wins.
 
 Every campaign: restore the baseline snapshot, record `run.json`, keep raw outputs in `results/<run-id>/`,
@@ -437,9 +442,10 @@ write the summary to `results/summary/`, and report in `docs/evaluation/results.
 
 ### 11.2 Lost-demand detection — hidden catalog (target: ≥ 80 % of hidden products flagged)
 
-1. Restore baseline; `uv run shop eval hide --apply` unpublishes the hidden set; index updated.
+1. Restore baseline; `uv run shop eval hide --set <set> --apply` unpublishes the hidden set; index updated.
 2. Run the Locust `detection` profile (default: 50 users, 45 min, traffic pool, Zipf) with a run ID.
-3. Run the lost-demand job with a window covering the run; export the report.
+3. Score the run: `uv run shop eval detection --run <run ID> --set <set>` (steps 4 and 5; the detection code of the job on the
+   events of the run only, protocol v1.4 §5.2), before anything changes the stock.
 4. A hidden product **p is detected** if at least one query q with label(q, p) = E appears in the report
    (zero-result or, if approved, unsatisfied list). Only hidden products searched at least 3 times during the run count.
 5. Compute recall (target ≥ 0.8) and precision (share of reported queries that target a hidden or out-of-stock product);
@@ -448,11 +454,21 @@ write the summary to `results/summary/`, and report in `docs/evaluation/results.
 
 Secondary metric: recall of the out-of-stock signal on the out-of-stock set.
 
+As built (Task 8.0c): `hide` writes what it changes to `results/hide-<set>-<UTC time>/hide.json` before the first change, waits
+for the product index, and refuses a second set; `--revert` publishes again exactly those products. The scoring refuses a
+run whose hidden set, by these records, is not the one named. `hidden-dev` also gives the threshold grid. `hidden-test` and
+`none` need the tag `m8-freeze`. `--control <run ID>` adds the excess flags.
+
 ### 11.3 Speed (targets: page p95 < 1 s; Elasticsearch query p95 < 100 ms)
 
-Baseline restored; Odoo workers set for load tests (`01` §5.3); 2-minute warm-up; Locust `speed` profile: 50 users,
+Baseline restored; 4 Odoo workers (`01` §5.3, protocol v1.3); 2-minute warm-up; Locust `speed` profile: 50 users,
 spawn rate 5/s, 10 minutes, search-heavy mix; three repetitions. Metrics: search-page p50/p95/p99 and failure rate (Locust),
 `took_ms` p95 from the run's search events. Record the machine profile, RAM profile and settings.
+As built (Task 8.0b): `uv run shop shoppers run --profile speed --traffic traffic-<n>` refuses to start without 4 Odoo workers
+(`compose.loadtest.yaml`) and background order e-mails. The figures come from `requests.csv`, one row per request: the
+requests **started** in the 10 minutes after the warm-up, percentiles by nearest rank. Requests of the warm-up and of the
+last visits, when shoppers leave, are not counted. Every campaign profile first sends 300 dev queries directly to
+Elasticsearch (Task 8.0e; no event, no shop page), because its first searches after a start miss the shop's 0.5 s limit.
 
 ### 11.4 Freshness (targets: event < 10 s; product change < 60 s)
 

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 440" width="700" height="440" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Hidden products found over time</title>
+<rect width="700" height="440" fill="#ffffff"/>
+<text x="24.0" y="32.0" font-size="16" fill="#191919" text-anchor="start" paint-order="stroke" stroke="#ffffff" stroke-width="3">Hidden products found over time</text>
+<text x="24.0" y="52.0" font-size="12" fill="#666666" text-anchor="start" paint-order="stroke" stroke="#ffffff" stroke-width="3">Recall over the hidden products searched at least 3 times so far; one line per campaign</text>
+<rect x="64.0" y="70.0" width="12" height="12" rx="2" fill="#257de0"/>
+<text x="82.0" y="80.0" font-size="12" fill="#666666" text-anchor="start" paint-order="stroke" stroke="#ffffff" stroke-width="3">usual shoppers</text>
+<rect x="196.4" y="70.0" width="12" height="12" rx="2" fill="#f47230"/>
+<text x="214.4" y="80.0" font-size="12" fill="#666666" text-anchor="start" paint-order="stroke" stroke="#ffffff" stroke-width="3">noisy shoppers</text>
+<line x1="64.0" y1="384.0" x2="600.0" y2="384.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56.0" y="388.0" font-size="12" fill="#666666" text-anchor="end" paint-order="stroke" stroke="#ffffff" stroke-width="3">0 %</text>
+<line x1="64.0" y1="328.0" x2="600.0" y2="328.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56.0" y="332.0" font-size="12" fill="#666666" text-anchor="end" paint-order="stroke" stroke="#ffffff" stroke-width="3">20 %</text>
+<line x1="64.0" y1="272.0" x2="600.0" y2="272.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56.0" y="276.0" font-size="12" fill="#666666" text-anchor="end" paint-order="stroke" stroke="#ffffff" stroke-width="3">40 %</text>
+<line x1="64.0" y1="216.0" x2="600.0" y2="216.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56.0" y="220.0" font-size="12" fill="#666666" text-anchor="end" paint-order="stroke" stroke="#ffffff" stroke-width="3">60 %</text>
+<line x1="64.0" y1="160.0" x2="600.0" y2="160.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56.0" y="164.0" font-size="12" fill="#666666" text-anchor="end" paint-order="stroke" stroke="#ffffff" stroke-width="3">80 %</text>
+<line x1="64.0" y1="104.0" x2="600.0" y2="104.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="56.0" y="108.0" font-size="12" fill="#666666" text-anchor="end" paint-order="stroke" stroke="#ffffff" stroke-width="3">100 %</text>
+<text x="64.0" y="402.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">0</text>
+<text x="123.6" y="402.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">5</text>
+<text x="183.1" y="402.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">10</text>
+<text x="242.7" y="402.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">15</text>
+<text x="302.2" y="402.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">20</text>
+<text x="361.8" y="402.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">25</text>
+<text x="421.3" y="402.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">30</text>
+<text x="480.9" y="402.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">35</text>
+<text x="540.4" y="402.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">40</text>
+<text x="600.0" y="402.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">45</text>
+<text x="332.0" y="422.0" font-size="12" fill="#666666" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">minutes of traffic</text>
+<line x1="64.0" y1="160.0" x2="600.0" y2="160.0" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="608.0" y="164.0" font-size="12" fill="#666666" text-anchor="start" paint-order="stroke" stroke="#ffffff" stroke-width="3">target 80 %</text>
+<path d="M123.6 147.8L183.1 263.4L242.7 264.3L302.2 249.3L361.8 267.5L421.3 247.6L480.9 260.7L540.4 257.9L600.0 237.8" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="600.0" cy="237.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<path d="M123.6 384.0L183.1 272.0L242.7 295.0L302.2 312.1" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="302.2" cy="312.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<path d="M123.6 202.0L183.1 286.4L242.7 277.6L302.2 272.5" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="302.2" cy="272.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<path d="M123.6 306.6L183.1 345.3L242.7 344.2L302.2 365.3" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="302.2" cy="365.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="609.0" y="241.8" font-size="12" fill="#191919" text-anchor="start" paint-order="stroke" stroke="#ffffff" stroke-width="3">D3: 52 %</text>
+<text x="311.2" y="316.1" font-size="12" fill="#191919" text-anchor="start" paint-order="stroke" stroke="#ffffff" stroke-width="3">D4: 26 %</text>
+<text x="311.2" y="276.5" font-size="12" fill="#191919" text-anchor="start" paint-order="stroke" stroke="#ffffff" stroke-width="3">D5: 40 %</text>
+<text x="311.2" y="369.3" font-size="12" fill="#191919" text-anchor="start" paint-order="stroke" stroke="#ffffff" stroke-width="3">D6: 7 %</text>
+</svg>

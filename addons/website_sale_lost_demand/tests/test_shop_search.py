@@ -194,6 +194,21 @@ class TestShopSearch(HttpCase):
         self.assertIn("function_score", self.client.requests[0]["query"])
         self.assertNotIn("function_score", self.client.requests[1]["query"])
 
+    # --- who is searching ---
+
+    def test_a_signed_in_administrator_sees_what_a_shopper_sees(self):
+        # Task 8.0d: words Odoo's own search cannot find, so a fallback would show no result.
+        self.rank(self.gamma, self.alpha, self.beta)
+        shopper = self.shop("zqxlmap", headers={KEY_HEADER: KEY})
+
+        self.authenticate("admin", "admin")
+        administrator = self.shop("zqxlmap", headers={KEY_HEADER: KEY})
+
+        self.assertEqual(self.shown(administrator), [self.gamma.id, self.alpha.id, self.beta.id])
+        self.assertEqual(self.shown(administrator), self.shown(shopper))
+        for response in (shopper, administrator):
+            self.assertEqual(response.headers.get(ENGINE_USED_HEADER), "es_tuned_stock")
+
     # --- fallback ---
 
     def native(self):

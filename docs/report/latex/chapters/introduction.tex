@@ -1,0 +1,30 @@
+\chapter*{General Introduction}
+\addcontentsline{toc}{chapter}{General Introduction}
+\markboth{General Introduction}{}
+
+Online shopping keeps growing, and more and more small businesses sell on the internet. For these shops, the
+search bar is often the main way customers find products. When the search works badly, the customer leaves.
+When a customer looks for a product that the shop does not sell, nobody notices, because sales reports only
+record what was sold. In both cases, the shop loses sales without knowing it. We call these lost sales
+\textbf{lost demand}.
+
+An ERP such as Odoo already manages the products, the stock, the sales and the purchases of a shop. But it does
+not know what customers searched for and did not find. On the other side, search engines and event analytics,
+two classic Big Data tools, can record and study every action of the shoppers. Our project brings these two
+worlds together: an online shop on the Odoo ERP whose search runs on Elasticsearch, and which turns the searches
+that fail into restocking decisions inside Odoo.
+
+In this report, we present the steps of the design and the development of this system, and the results we
+obtained. This report is organized as follows:
+
+\begin{itemize}
+  \item Chapter 1, \textit{General context of the project}, presents the host organization, the problem, the
+  existing solutions, our proposed solution and how the work was organized.
+  \item Chapter 2, \textit{State of the art and requirements}, presents the technologies used today, the actors,
+  the functional and non-functional requirements, the use case diagram and the work environment.
+  \item Chapter 3, \textit{Architecture, design and data}, compares the possible technologies and justifies our
+  choices, then describes the components of the system, the global class diagram, how they work together, and the data used by the shop, with a measurement of what Odoo's own search misses.
+  \item Chapter 4, \textit{Implementation and results}, presents the search engine, the events and dashboards, the
+  virtual shoppers and the lost-demand detection, with the results we measured.
+  \item The general conclusion sums up the work, its limits and what comes next.
+\end{itemize}

@@ -34,7 +34,18 @@ from shoptools.data import esci, rees46, rees46_reader, slice_builder
 from shoptools.doctor.expected import VERSIONS_FILE, find_repo_root, load_expected
 from shoptools.doctor.report import SECTIONS, run_doctor
 from shoptools.envfile import PROFILES, init_env
-from shoptools.eval import baseline_search, ndcg, tuning
+from shoptools.eval import (
+    baseline_search,
+    dashboards,
+    detection,
+    detection_spread,
+    figures,
+    hidden,
+    misses,
+    ndcg,
+    speed,
+    tuning,
+)
 
 ACTION_METAVAR = "<action>"
 
@@ -400,13 +411,13 @@ def _add_eval_arguments(parser: argparse.ArgumentParser) -> None:
     )
     ndcg_parser = kinds.add_parser(
         "ndcg",
-        help="NDCG@10 of the search engines on the dev queries (Task 3.4; read-only)",
+        help="NDCG@10 of the search engines on a query set (Tasks 3.4 and 8.2; read-only)",
     )
     ndcg_parser.add_argument(
         "--set",
         dest="query_set",
         default=ndcg.DEV,
-        help="query set: dev or dev-typo (test and test-typo are refused until the freeze, Task 8.2)",
+        help="query set: dev, dev-typo, test or test-typo (the test sets run once, after the freeze)",
     )
     ndcg_parser.add_argument(
         "--engine",
@@ -440,11 +451,79 @@ def _add_eval_arguments(parser: argparse.ArgumentParser) -> None:
         help="only the first N dev queries (a quick look: writes the run folder, not the table)",
     )
 
+    hide_parser = kinds.add_parser(
+        "hide", help="hide a set of products for a detection campaign, or put them back (Task 8.0c; WRITES)"
+    )
+    hide_parser.add_argument("--set", dest="hidden_set", choices=hidden.HIDDEN_SETS, default=None)
+    direction = hide_parser.add_mutually_exclusive_group(required=True)
+    direction.add_argument("--apply", action="store_true", help="unpublish the products of --set")
+    direction.add_argument("--revert", action="store_true", help="publish again what was hidden")
+    detection_parser = kinds.add_parser(
+        "detection", help="score the lost-demand detection on one shopper run (Task 8.0c; read-only)"
+    )
+    detection_parser.add_argument("--run", dest="run_id", required=True, help="run ID, e.g. shoppers-...")
+    detection_parser.add_argument(
+        "--set",
+        dest="hidden_set",
+        choices=detection.SETS,
+        required=True,
+        help="the set hidden during the run; hidden-dev also computes the threshold grid",
+    )
+    detection_parser.add_argument(
+        "--control", default=None, help="run ID of the campaign with nothing hidden: gives the excess flags"
+    )
+    spread_parser = kinds.add_parser(
+        "detection-spread", help="the scored campaigns D3-D6 side by side (Task 8.3; read-only)"
+    )
+    spread_parser.add_argument("--main", required=True, help="run ID of D3")
+    spread_parser.add_argument("--seeds", nargs="+", required=True, help="run IDs of D4 and D5")
+    spread_parser.add_argument("--noisy", required=True, help="run ID of D6")
+    speed_parser = kinds.add_parser(
+        "speed",
+        help="page times of the finished speed runs, and of the outage run (Tasks 8.4, 8.5; read-only)",
+    )
+    speed_parser.add_argument("--runs", nargs="+", required=True, help="run IDs of the repetitions")
+    speed_parser.add_argument("--outage", default=None, help="run ID of the run with the outage")
+    misses_parser = kinds.add_parser(
+        "misses", help="why queries of a finished NDCG run failed (Task 8.2; sends no search)"
+    )
+    misses_parser.add_argument("--run", dest="run_id", required=True, help="run ID, e.g. ndcg-test-http-...")
+    figures_parser = kinds.add_parser("figures", help="the figures of docs/evaluation/results.md (Task 8.6)")
+    figures_parser.add_argument("--test", required=True, help="run ID of the test queries")
+    figures_parser.add_argument("--typo", required=True, help="run ID of the test queries with typos")
+    figures_parser.add_argument("--detection", nargs=4, required=True, help="run IDs of D3 D4 D5 D6")
+    boards = kinds.add_parser(
+        "dashboards", help="load time of the Kibana dashboards in a real browser (Task 8.0f; read-only)"
+    )
+    boards.add_argument("--from", dest="start", default="now-30d", help="start of the time range")
+    boards.add_argument("--to", dest="end", default="now", help="end of the time range")
+    boards.add_argument("--loads", type=int, default=dashboards.LOADS, help="counted loads per dashboard")
+
 
 def _run_eval(namespace: argparse.Namespace) -> int:
     repo_root = _repo_root("eval")
     if repo_root is None:
         return 1
+    if namespace.eval_kind == "hide":
+        if namespace.apply != (namespace.hidden_set is not None):
+            print("shop eval hide: use `--set <name> --apply`, or `--revert` alone", file=sys.stderr)
+            return 2
+        return hidden.run_hide(repo_root, namespace.hidden_set)
+    if namespace.eval_kind == "detection":
+        return detection.run_detection(repo_root, namespace.run_id, namespace.hidden_set, namespace.control)
+    if namespace.eval_kind == "detection-spread":
+        return detection_spread.run_spread(repo_root, namespace.main, namespace.seeds, namespace.noisy)
+    if namespace.eval_kind == "speed":
+        return speed.run_speed(repo_root, namespace.runs, namespace.outage)
+    if namespace.eval_kind == "misses":
+        return misses.run_misses(repo_root, namespace.run_id)
+    if namespace.eval_kind == "figures":
+        return figures.run_figures(repo_root, namespace.test, namespace.typo, namespace.detection)
+    if namespace.eval_kind == "dashboards":
+        if namespace.loads < 1:
+            print("shop eval dashboards: --loads must be at least 1", file=sys.stderr)
+            return 2
+        return dashboards.run_dashboards(repo_root, namespace.start, namespace.end, namespace.loads)
     if namespace.eval_kind == "tune":
         return tuning.run_tune(
             repo_root, namespace.variant, list_only=namespace.list, table_only=namespace.table
@@ -560,7 +639,10 @@ def _add_shoppers_arguments(parser: argparse.ArgumentParser) -> None:
         "run",
         help="headless Locust run in WSL with a profile of loadtest/profiles.toml; writes results/<run-id>/",
     )
-    action.add_argument("--profile", required=True, help="smoke or load (detection and speed come in M8)")
+    action.add_argument("--profile", required=True, help="a profile of that file, for example smoke or speed")
+    action.add_argument(
+        "--traffic", help="the traffic stream of a campaign profile with several (protocol section 5.3)"
+    )
     watch = actions.add_parser(
         "watch-db",
         help="sample what Odoo's database sessions wait on during a run; writes results/pgwatch-<time>/",
@@ -581,7 +663,7 @@ def _run_shoppers(namespace: argparse.Namespace) -> int:
         return 1
     if namespace.shoppers_action == "watch-db":
         return pg_watch.watch(repo_root, namespace.seconds, namespace.interval, namespace.dump_after)
-    return shoppers_run.run_shoppers(repo_root, namespace.profile)
+    return shoppers_run.run_shoppers(repo_root, namespace.profile, namespace.traffic)
 
 
 def _add_scenario_arguments(parser: argparse.ArgumentParser) -> None:

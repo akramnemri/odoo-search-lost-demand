@@ -86,12 +86,14 @@ def test_shoppers_run_needs_a_profile() -> None:
 
 
 def test_shoppers_run_passes_the_profile(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list[str] = []
+    seen: list[tuple[str, str | None]] = []
     monkeypatch.setattr(
-        "shoptools.shoppers_run.run_shoppers", lambda repo_root, profile: seen.append(profile) or 0
+        "shoptools.shoppers_run.run_shoppers",
+        lambda repo_root, profile, traffic: seen.append((profile, traffic)) or 0,
     )
     assert main(["shoppers", "run", "--profile", "smoke"]) == 0
-    assert seen == ["smoke"]
+    assert main(["shoppers", "run", "--profile", "speed", "--traffic", "traffic-2"]) == 0
+    assert seen == [("smoke", None), ("speed", "traffic-2")]
 
 
 def test_shoppers_watch_db_passes_its_options(monkeypatch: pytest.MonkeyPatch) -> None:

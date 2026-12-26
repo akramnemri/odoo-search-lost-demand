@@ -296,3 +296,46 @@ def test_guest_address_is_synthetic_and_unique() -> None:
     assert first["email"].endswith("@example.com")  # reserved domain: never a real person
     assert (first["country_id"], first["state_id"], first["csrf_token"]) == ("233", "22", "tok")
     assert {"name", "email", "street", "city", "zip"} <= set(first)
+
+
+def test_noisy_variant_changes_only_the_clicks(model: shoppers.ShopperModel) -> None:
+    noisy = shoppers.read_model(REPO_ROOT, "noisy")  # protocol §5.3, campaign D6
+    assert noisy.attractiveness == {"E": 0.4, "S": 0.25, "C": 0.15, "I": 0.10, "unjudged": 0.10}
+    assert (model.random_click_rate, noisy.random_click_rate) == (0.0, 0.05)
+    same = replace(noisy, attractiveness=model.attractiveness, random_click_rate=0.0)
+    assert same == model
+
+
+def test_unknown_variant_or_setting_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(shoppers.ShopperError, match="no shopper model variant 'calm'; variants: noisy"):
+        shoppers.read_model(REPO_ROOT, "calm")
+    text = (REPO_ROOT / shoppers.MODEL_FILE).read_text(encoding="utf-8")
+    (tmp_path / "loadtest").mkdir()
+    (tmp_path / shoppers.MODEL_FILE).write_text(
+        text + "\n[variants.typing.query]\ntypo_rat = 0.5\n", encoding="utf-8"
+    )
+    with pytest.raises(shoppers.ShopperError, match="unknown setting query.typo_rat"):
+        shoppers.read_model(tmp_path, "typing")
+
+
+def test_random_clicks_come_on_top_and_never_repeat(model: shoppers.ShopperModel) -> None:
+    nobody = dict.fromkeys(model.attractiveness, 0.0)
+    noisy = replace(model, attractiveness=nobody, random_click_rate=0.05)
+    rng = random.Random(7)
+    clicks = [shoppers.choose_clicks(_links(10), {}, noisy, rng) for _ in range(20_000)]
+    assert sum(map(len, clicks)) / len(clicks) == pytest.approx(0.05, abs=0.005)
+    assert {chosen[0].position for chosen in clicks if chosen} == set(range(1, 11))  # anywhere on the page
+    always = replace(noisy, random_click_rate=1.0)
+    everyone = replace(always, attractiveness=dict.fromkeys(model.attractiveness, 1.0))
+    chosen = shoppers.choose_clicks(_links(10), {}, everyone, rng)
+    assert len(chosen) >= everyone.max_clicks and len({link.template_id for link in chosen}) == len(chosen)
+    assert shoppers.choose_clicks([], {}, always, rng) == []
+
+
+def test_default_model_draws_nothing_for_random_clicks(model: shoppers.ShopperModel) -> None:
+    rng, expected = random.Random(3), random.Random(3)
+    nobody = replace(model, attractiveness=dict.fromkeys(model.attractiveness, 0.0))
+    shoppers.choose_clicks(_links(4), {}, nobody, rng)
+    for _ in range(4):
+        expected.random()  # one draw per result, none more
+    assert rng.random() == expected.random()

@@ -131,7 +131,7 @@ class TestLostDemandDetector(TransactionCase):
                 settings.lost_demand_detect_answer_seconds,
                 settings.lost_demand_detect_trend_band,
             ),
-            (7, 3, 5, 0.6, 10, 2, 120, 0.2),
+            (7, 2, 3, 0.5, 15, 2, 120, 0.2),
         )
 
     def test_the_settings_page_refuses_an_unusable_threshold(self):
@@ -177,7 +177,7 @@ class TestLostDemandDetector(TransactionCase):
         )
         with self.assertLogs("odoo.addons.website_sale_lost_demand.models.lost_demand_detector", "WARNING"):
             result = self.detector._detect(end=END)
-        self.assertEqual(result["settings"]["zero_result_min_searches"], 3)
+        self.assertEqual(result["settings"]["zero_result_min_searches"], 2)
 
     def test_elasticsearch_down_is_a_clear_error_and_writes_nothing(self):
         self.client.down = True

@@ -513,8 +513,8 @@ left for later); multi-server, cloud, Kafka, Spark, Hadoop; Elastic paid feature
 1. Team: one developer or a pair (binôme)? Who reviews pull requests?
 2. GitHub repository URL and visibility; license for the code (an Odoo-compatible license such as LGPL-3 is usual for modules).
 3. ~~Hidden-catalog detection definition and the "unsatisfied query" signal~~ — decided 2026-11-14 (protocol v1).
-4. Default thresholds and windows for lost demand — from the dev data (hidden-dev), decided in ADR-010 at M6 (the
-   shop-owner interview that was to inform them was cancelled on 2026-12-11).
+4. Default thresholds and windows for lost demand — from the dev data (hidden-dev), chosen by campaign D1 before
+   the M8 freeze (protocol v1.3 §5.3, ADR-010; the shop-owner interview that was to inform them was cancelled on 2026-12-11).
 5. Report language and template required by the university; key dates (milestone reviews, report deadline, defense).
 6. Which laptop is the demo machine, and its RAM profile.
 7. ~~Shop owner(s) available for the two interviews and the pilot demo~~ — none (supervisor, 2026-12-11); E6 uses

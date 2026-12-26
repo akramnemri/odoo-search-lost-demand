@@ -65,6 +65,7 @@ class ShopperModel:
     checkout_rate: float  # of visits that end with a non-empty cart
     country_code: str  # synthetic guest address (ISO code)
     state_code: str
+    random_click_rate: float = 0.0  # after a search with results: one extra click anywhere (variant "noisy")
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,7 @@ def parse_model(parsed: Mapping[str, Any]) -> ShopperModel:
             checkout_rate=_probability(parsed["checkout"]["rate"], "checkout.rate"),
             country_code=str(parsed["checkout"]["country_code"]),
             state_code=str(parsed["checkout"]["state_code"]),
+            random_click_rate=_probability(parsed["click"].get("random_rate", 0.0), "click.random_rate"),
         )
     except KeyError as error:
         raise ShopperError(f"shopper model: missing setting {error}") from error
@@ -121,9 +123,29 @@ def parse_model(parsed: Mapping[str, Any]) -> ShopperModel:
     return model
 
 
-def read_model(repo_root: Path) -> ShopperModel:
+def _merged(base: Mapping[str, Any], changes: Mapping[str, Any], path: str = "") -> dict[str, Any]:
+    """`base` with the settings of `changes`, table by table; an unknown name is a typo, not a setting."""
+    merged = dict(base)
+    for name, value in changes.items():
+        if name not in base and f"{path}{name}" != "click.random_rate":
+            raise ShopperError(f"shopper model variant: unknown setting {path}{name}")
+        if isinstance(value, Mapping):
+            merged[name] = _merged(base[name], value, f"{path}{name}.")
+        else:
+            merged[name] = value
+    return merged
+
+
+def read_model(repo_root: Path, variant: str = "") -> ShopperModel:
+    """The default model, or one of its `[variants.<name>]`: the default with a few settings changed."""
     with (repo_root / MODEL_FILE).open("rb") as handle:
-        return parse_model(tomllib.load(handle))
+        parsed = tomllib.load(handle)
+    variants = parsed.pop("variants", {})
+    if not variant:
+        return parse_model(parsed)
+    if variant not in variants:
+        raise ShopperError(f"no shopper model variant {variant!r}; variants: {', '.join(sorted(variants))}")
+    return parse_model(_merged(parsed, variants[variant]))
 
 
 def read_traffic_pool(repo_root: Path) -> tuple[list[PoolQuery], dict[int, dict[int, str]]]:
@@ -203,7 +225,9 @@ def parse_result_links(page: str) -> list[ResultLink]:
 def choose_clicks(
     links: Sequence[ResultLink], labels: Mapping[int, str], model: ShopperModel, rng: random.Random
 ) -> list[ResultLink]:
-    """Scan the results top-down; click each with its probability, stopping at `max_clicks`."""
+    """Scan the results top-down; click each with its probability, stopping at `max_clicks`.
+
+    With a `random_click_rate`, sometimes one more click on any other result, on top of `max_clicks`."""
     chosen: list[ResultLink] = []
     for link in links:
         if len(chosen) >= model.max_clicks:
@@ -211,6 +235,11 @@ def choose_clicks(
         label = labels.get(link.template_id, UNJUDGED)
         if rng.random() < click_probability(label, link.position, model):
             chosen.append(link)
+    # No draw at rate 0: the default model makes the same choices as before the variants existed.
+    if model.random_click_rate and rng.random() < model.random_click_rate:
+        others = [link for link in links if link not in chosen]
+        if others:
+            chosen.append(rng.choice(others))
     return chosen
 
 
@@ -222,9 +251,11 @@ def think_time(model: ShopperModel, rng: random.Random) -> float:
     return rng.uniform(model.think_min_s, model.think_max_s)
 
 
-def shopper_rng(seed: int, run_id: str, shopper: int) -> random.Random:
-    """One stream per shopper of a run: the same run ID and seed replay the same choices."""
-    return derived_rng(seed, f"shopper:{run_id}:{shopper}")
+def shopper_rng(seed: int, stream: str, shopper: int) -> random.Random:
+    """One stream per shopper: the same seed and stream name replay the same choices.
+
+    The name is the traffic stream of a campaign (`traffic-1`..., protocol §3) or, without one, the run ID."""
+    return derived_rng(seed, f"shopper:{stream}:{shopper}")
 
 
 # --- cart and checkout (Task 5.2) -------------------------------------------------------------------------

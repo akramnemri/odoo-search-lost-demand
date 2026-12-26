@@ -28,6 +28,7 @@ FACTS = ndcg.ShopFacts(
 )
 # Two dev queries (1 and 2) and one test query (9, must never be read); template id = 100 + product number.
 QUERIES = [(1, "blue lamp"), (2, "garden chair")]
+TITLES = ["Blue Lamps", "Lamp", "Cup", "Outdoor seat", "Table", "A vase"]
 QRELS = [
     ("dev", 1, "P1", "E", 1.0),
     ("dev", 1, "P2", "S", 0.1),
@@ -64,9 +65,27 @@ def repo(tmp_path: Path) -> Path:
         processed / "odoo_id_map.parquet",
         [{"product_id": f"P{n}", "template_id": 100 + n, "variant_id": 200 + n} for n in range(1, 7)],
     )
+    _write_parquet(
+        processed / "queries-test.parquet",
+        [{"query_id": 9, "query": "red vases", "query_normalized": "red vases"}],
+    )
+    _write_parquet(
+        processed / "queries-test-typo.parquet",
+        [{"query_id": 9, "query": "red vsaes", "query_original": "red vases"}],
+    )
+    _write_parquet(
+        processed / "catalog.parquet",
+        [{"product_id": f"P{n}", "product_title": title} for n, title in enumerate(TITLES, start=1)],
+    )
     outputs = {
         name: {"sha256": hashlib.sha256((processed / name).read_bytes()).hexdigest()}
-        for name in ("queries-dev.parquet", "qrels.parquet")
+        for name in (
+            "queries-dev.parquet",
+            "queries-test.parquet",
+            "queries-test-typo.parquet",
+            "qrels.parquet",
+            "catalog.parquet",
+        )
     }
     (processed / "slice-manifest.json").write_text(json.dumps({"outputs": outputs}), encoding="utf-8")
     for relative in (ndcg.SLICE_CONFIG, ndcg.QUERY_BUILDER, ndcg.MODULE_CONFIG, Path("compose.yaml")):
@@ -126,8 +145,11 @@ def _run_folders(repo: Path) -> list[Path]:
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"set_name": "test"}, "after the configuration freeze"),
-        ({"set_name": "test-typo"}, "after the configuration freeze"),
+        ({"set_name": "test"}, "closed until the configuration freeze"),
+        ({"set_name": "test-typo"}, "closed until the configuration freeze"),
+        ({"set_name": "test", "mode": "both"}, "run whole, in http mode"),
+        ({"set_name": "test", "limit": 5}, "run whole, in http mode"),
+        ({"set_name": "test", "compare_to": "ndcg-x"}, "run whole, in http mode"),
         ({"set_name": "train"}, "unknown set"),
         ({"engines": ("es_magic",)}, "unknown engine"),
         ({"engines": ("odoo",), "mode": "direct"}, "only in http mode"),
@@ -155,7 +177,7 @@ def test_data_that_does_not_match_the_manifest_is_refused(repo: Path, engines: F
 
 
 def test_dev_set_reads_dev_judgments_only(repo: Path) -> None:
-    dev = ndcg.read_dev_set(repo)
+    dev = ndcg.read_query_set(repo)
 
     assert dev.queries == QUERIES
     assert set(dev.judgments) == {1, 2}
@@ -175,7 +197,7 @@ def test_a_gain_that_is_not_the_protocols_is_refused(repo: Path) -> None:
     (processed / "slice-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     with pytest.raises(ndcg.NdcgError, match="not the protocol's"):
-        ndcg.read_dev_set(repo)
+        ndcg.read_query_set(repo)
 
 
 # --- fallback handling (http mode) ---
@@ -226,7 +248,12 @@ def test_full_run_writes_the_run_folder_and_the_table(repo: Path, engines: FakeE
     assert meta["command"] == "uv run shop eval ndcg --set dev --engine odoo,es_plain,es_tuned --mode http"
     assert meta["seed"] == 20261025
     assert meta["queries"] == 2
-    assert set(meta["data"]) == {"queries-dev.parquet", "qrels.parquet", "odoo_id_map.parquet"}
+    assert set(meta["data"]) == {
+        "queries-dev.parquet",
+        "qrels.parquet",
+        "catalog.parquet",
+        "odoo_id_map.parquet",
+    }
     assert meta["shop"]["index"] == "shop-products-v5"
     assert len((folder / "rankings.jsonl").read_text(encoding="utf-8").splitlines()) == 6
     table = (repo / "results" / "summary" / "ndcg-dev-http.md").read_text(encoding="utf-8")
@@ -488,3 +515,89 @@ def test_the_label_names_the_configuration_the_shop_uses() -> None:
     assert ndcg.tuned_label(Builder) == "`TUNED_V1`"  # type: ignore[arg-type]
     Builder.TUNED = object()
     assert ndcg.tuned_label(Builder) == "`TUNED` (unnamed)"  # type: ignore[arg-type]
+
+
+# --- the test sets (Task 8.2): made-up queries, never the real ones ---
+
+FINAL_RANKINGS = {
+    "odoo": {"red vases": [], "red vsaes": []},
+    "es_plain": {"red vases": ["P1", "P6"], "red vsaes": []},
+    "es_tuned": {"red vases": ["P6"], "red vsaes": ["P1", "P6"]},
+}
+
+
+@pytest.fixture
+def frozen(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
+    from shoptools.eval import hidden
+
+    monkeypatch.setattr(hidden, "is_frozen", lambda _: True)
+    monkeypatch.setattr(ndcg, "module_changed", lambda _root, _tag: False)
+    monkeypatch.setattr(ndcg.snapshot, "git_sha", lambda _: "a" * 40)
+    return monkeypatch
+
+
+def test_the_test_set_runs_once_and_test_typo_gives_the_drop(repo: Path, frozen: Any, capsys) -> None:
+    fake = FakeEngines(FINAL_RANKINGS)
+
+    assert _run(repo, fake, set_name="test-typo")[0] == 1
+    assert "run --set test first" in capsys.readouterr().err
+    assert fake.calls == []
+
+    assert _run(repo, fake, set_name="test")[0] == 0
+    table = (repo / "results" / "summary" / "ndcg-test-http.md").read_text(encoding="utf-8")
+    assert "the reported result" in table
+    assert "tuning baseline" not in table
+    assert "| 1-2 words | 1 (indicative) | 0.0000 [0.0000, 0.0000] | 0.6309" in table
+
+    calls = len(fake.calls)
+    assert _run(repo, fake, set_name="test")[0] == 1
+    assert "already been run" in capsys.readouterr().err
+    assert len(fake.calls) == calls
+
+    assert _run(repo, fake, set_name="test-typo")[0] == 0
+    table = (repo / "results" / "summary" / "ndcg-test-typo-http.md").read_text(encoding="utf-8")
+    assert "0 queries have no word" in table
+    assert "| `es_tuned` | -0.3691" in table.replace("−", "-")
+
+
+def test_a_committed_table_alone_also_closes_the_set(repo: Path, frozen: Any, capsys) -> None:
+    table = repo / "results" / "summary" / "ndcg-test-http.md"
+    table.parent.mkdir(parents=True)
+    table.write_text("done", encoding="utf-8")
+
+    assert _run(repo, FakeEngines(FINAL_RANKINGS), set_name="test")[0] == 1
+    assert "already been run" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [("module_changed", True, "needs a new freeze"), ("git_sha", "a" * 40 + "-dirty", "clean commit")],
+)
+def test_the_test_set_needs_the_frozen_module_and_a_clean_commit(
+    repo: Path, frozen: Any, name: str, value: Any, message: str, capsys
+) -> None:
+    target = ndcg if name == "module_changed" else ndcg.snapshot
+    frozen.setattr(target, name, lambda *_: value)
+    fake = FakeEngines(FINAL_RANKINGS)
+
+    assert _run(repo, fake, set_name="test")[0] == 1
+    assert message in capsys.readouterr().err
+    assert fake.calls == []
+
+
+def test_a_failed_test_run_can_be_started_again(repo: Path, frozen: Any) -> None:
+    fake = FakeEngines(FINAL_RANKINGS)
+    fake.fallbacks = {"red vases": 2}
+
+    assert _run(repo, fake, set_name="test")[0] == 1
+    assert _run_folders(repo) == []
+    assert _run(repo, fake, set_name="test")[0] == 0
+
+
+def test_dev_breakdown_is_in_the_table(repo: Path, engines: FakeEngines) -> None:
+    assert _run(repo, engines)[0] == 0
+    table = (repo / "results" / "summary" / "ndcg-dev-http.md").read_text(encoding="utf-8")
+
+    assert "| vocabulary mismatch | 1 (indicative) |" in table  # "garden chair", only Exact: "Outdoor seat"
+    assert "| a shared content word | 1 (indicative) |" in table
+    assert "2-5 Exact" not in table  # no query there

@@ -12,7 +12,7 @@ window, and free stock <= 0 now (`services/lost_demand.py`).
 1. `shoppers`: scripted virtual shoppers (`traffic: virtual`, one Odoo session each, run ID in
    `labels.run_id`): each searches that query, reads the result pages until the product (at most PAGES; each
    page is a `search` event) and opens it (a `click`), then leaves without adding it to the cart. Score per
-   shopper: 2 (a click); the default thresholds (score >= 10, >= 2 shoppers) need 5. The engine of every
+   shopper: 2 (a click); the default thresholds (score >= 15, >= 2 shoppers) need 8. The engine of every
    search page is recorded.
 2. `events`: wait until every click is searchable in `shop-events`.
 3. `out_of_stock`: the product sells out: its stock is set to 0 with an inventory adjustment (as `shop probe
@@ -59,7 +59,7 @@ from shoptools.odoo_scripts.run_lost_demand_job import RESULT_PREFIX
 
 SEED = probe.SEED
 STREAM = "scenario-full-loop"
-DEFAULT_SHOPPERS = 6
+DEFAULT_SHOPPERS = 8
 DEFAULT_WAIT_SECONDS = 1800.0  # each human step
 INDEX_TIMEOUT_SECONDS = 120.0
 EVENT_TIMEOUT_SECONDS = 60.0

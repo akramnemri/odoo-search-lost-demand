@@ -43,6 +43,17 @@ class _Indices:
         meta = {"definition_version": self._cluster.version} if self._cluster.version else {}
         return {self._cluster.index: {"mappings": {"_meta": meta}}}
 
+    def analyze(self, index, analyzer, text):
+        self._cluster.check()
+        expanded = analyzer == "shop_search" and self._cluster.synonyms_loaded
+        return {"tokens": [{"token": text}, *([{"token": "zqxsynonym"}] if expanded else [])]}
+
+    def reload_search_analyzers(self, index):
+        self._cluster.check()
+        self._cluster.analyzer_reloads += 1
+        self._cluster.synonyms_loaded = True
+        return {}
+
 
 class _Synonyms:
     """Synonyms sets by name (Task 3.6): a missing set answers 404, like Elasticsearch."""
@@ -72,6 +83,8 @@ class FakeCluster:
     def __init__(self, version, alias="shop-products", index="shop-products-v9"):
         self.alias, self.index, self.version = alias, index, version
         self.documents = {}
+        self.synonyms_loaded = True  # False: the index searches without the synonyms (after a restart)
+        self.analyzer_reloads = 0
         self.down = False
         self.refuse = {}
         self.bulk_calls = []

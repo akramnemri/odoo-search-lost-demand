@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 from conftest import REPO_ROOT
-from lost_demand_cases import END, STOCK, FakeEventIndex, scenario
+from lost_demand_cases import BY_HAND, END, STOCK, FakeEventIndex, scenario
 from test_module_events_es import HttpBulkClient
 
 from services import lost_demand
@@ -63,14 +63,14 @@ def test_the_cluster_gives_the_known_signals(tools: EsCall, loaded: tuple[str, l
     stream, built = loaded
     requests: list[Mapping[str, Any]] = []
 
-    detection = lost_demand.detect(searcher(tools, stream, requests), stock_of, end=END)
+    detection = lost_demand.detect(searcher(tools, stream, requests), stock_of, BY_HAND, end=END)
 
     assert [(s.kind, s.key, s.value, s.sessions, s.trend) for s in detection.signals] == [
         (lost_demand.ZERO_RESULT, "blue teapot", 3, 2, "up"),
         (lost_demand.UNSATISFIED, "oak shelf", 5, 2, "up"),
         (lost_demand.OUT_OF_STOCK, "101", 15, 2, "up"),
     ]
-    in_memory = lost_demand.detect(FakeEventIndex(built).search, stock_of, end=END)
+    in_memory = lost_demand.detect(FakeEventIndex(built).search, stock_of, BY_HAND, end=END)
     assert detection.signals == in_memory.signals
     assert detection.scanned == in_memory.scanned
     assert len(requests) == 8  # 4 aggregations x 2 windows, one page each
