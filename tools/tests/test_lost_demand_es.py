@@ -73,7 +73,7 @@ def test_the_cluster_gives_the_known_signals(tools: EsCall, loaded: tuple[str, l
     in_memory = lost_demand.detect(FakeEventIndex(built).search, stock_of, BY_HAND, end=END)
     assert detection.signals == in_memory.signals
     assert detection.scanned == in_memory.scanned
-    assert len(requests) == 8  # 4 aggregations x 2 windows, one page each
+    assert len(requests) == 10  # 5 aggregations x 2 windows, one page each
 
 
 def test_composite_paging_on_the_cluster(tools: EsCall, loaded: tuple[str, list[dict[str, Any]]]) -> None:

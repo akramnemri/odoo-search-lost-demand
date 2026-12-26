@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from services import suggestions
 from services.query_builder import MalformedResponse, SearchFilters
 from services.suggestions import (
     MIN_SESSIONS,
@@ -130,3 +131,17 @@ def test_no_suggestion_index_yet_still_gives_products() -> None:
 def test_an_error_of_the_product_search_is_not_an_empty_answer() -> None:
     with pytest.raises(MalformedResponse):
         read_suggestions({"responses": [{"hits": {"hits": []}}, {"error": {}, "status": 400}]}, "red")
+
+
+def test_words_as_typed_come_before_words_that_look_alike() -> None:
+    """ "headph" is headphones; "health" is one typo away and must never come first."""
+    lines = suggestions.suggest_request("shop-products", "headph", SearchFilters(website_id=1), 2)
+
+    popular = lines[1]
+    typed, typo = popular["query"]["dis_max"]["queries"]
+    assert typed["constant_score"]["filter"]["multi_match"]["type"] == "bool_prefix"
+    assert typo["constant_score"]["filter"]["match"]["query"]["fuzziness"] == "AUTO:4,8"
+    assert typed["constant_score"]["boost"] > typo["constant_score"]["boost"]
+    assert popular["sort"][0] == "_score"  # the number of sessions only decides between equals
+    products = lines[3]["query"]["bool"]["must"][0]["bool"]["should"]
+    assert products[0]["constant_score"]["boost"] == suggestions.AS_TYPED

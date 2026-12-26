@@ -44,8 +44,9 @@ def config(**changes):
     return EsConfig(**values)
 
 
-@tagged("post_install", "-at_install")
-class TestShopSearch(HttpCase):
+class ShopSearchCommon(HttpCase):
+    """Four lamps, a garden chair and a hidden lamp; the fake client and the helpers. No test of its own."""
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -105,6 +106,9 @@ class TestShopSearch(HttpCase):
     def rank(self, *products):
         self.client.ranked = [product.id for product in products]
 
+
+@tagged("post_install", "-at_install")
+class TestShopSearch(ShopSearchCommon):
     # --- Elasticsearch answers ---
 
     def test_elasticsearch_order_is_kept(self):

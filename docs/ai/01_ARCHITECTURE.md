@@ -302,7 +302,7 @@ Elasticsearch returns at most `LOST_DEMAND_ES_SEARCH_MAX_HITS` (1,000) IDs, filt
 selected category with its subcategories; Odoo re-filters with `product.template._search_get_detail()`'s base
 domain (the native filters, including tags, price and attributes) and keeps Elasticsearch's order unless the
 shopper picked a sort. Published-only applies to every user (internal users included), unlike Odoo's search.
-Searches without text and the autocomplete stay native. Evaluation headers: `X-Lost-Demand-Key` (=
+Searches without text stay native. Evaluation headers: `X-Lost-Demand-Key` (=
 `LOAD_TEST_KEY` of `.env`), `X-Lost-Demand-Engine` (`odoo`, `es_plain`, `es_tuned`, `es_tuned_stock`); with the
 key only, the response carries `X-Lost-Demand-Engine-Used` (`odoo_fallback` when Elasticsearch failed). Shopper
 searches use their own worker pool (8 threads), separate from background jobs. Details:
@@ -426,6 +426,10 @@ without a vendor become `lost_demand.asked_for` entries (Purchase › Lost deman
 kind + key, idempotent. Buyers mark them handled (what was done: synonym, published, restocked, product created,
 other with a note), ignore them (final in this version) or reopen a handled one; a run whose window starts after
 the handling and detects the entry again sets it back to new. No candidate products yet (Task 9.3).
+
+As built (Task 9.3): each query entry lists up to 5 matching products of the full catalog (`candidate_ids`, published
+or not), found by the job (new and reopened entries, at most 50 per run) or on demand; "Add synonym", "Create product"
+and "Publish" use the buyer's own rights and mark the entry handled when the record is saved.
 
 As built (Task 6.4a, `tools/shoptools/scenario.py`): `uv run shop scenario full-loop [--auto]` runs the loop on
 the real stack and times each stage: scripted virtual shoppers search for a product and click it while it is in

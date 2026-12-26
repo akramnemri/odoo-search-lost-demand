@@ -7,6 +7,7 @@ scenario on the real Elasticsearch.
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -183,6 +184,16 @@ def test_a_later_page_belongs_to_the_latest_first_page_before_it() -> None:
     interactions = {later.search_id: later.at + timedelta(seconds=5)}
     tallies = lost_demand.unsatisfied_tallies([old, new, later], interactions, WINDOW, 120)
     assert (tallies["q"].value, tallies["q"].first) == (1, old.at)  # `new` answered, `old` not
+
+
+def test_a_click_after_choosing_a_filter_answers_the_search() -> None:
+    first, narrowed = pages((HOUR, S1, 1), (HOUR - 90, S1, 1))
+    narrowed = replace(narrowed, refines=True)
+    interactions = {narrowed.search_id: narrowed.at + timedelta(seconds=100)}
+    assert lost_demand.unsatisfied_tallies([first, narrowed], interactions, WINDOW, 120) == {}
+
+    unanswered = lost_demand.unsatisfied_tallies([first, narrowed], {}, WINDOW, 120)
+    assert unanswered["q"].details["searches"] == 1  # one search, not two
 
 
 def test_a_search_too_close_to_the_end_is_not_judged() -> None:

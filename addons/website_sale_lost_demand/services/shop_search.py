@@ -18,6 +18,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from .facets import Facets, Selection, read_facets, with_facets
 from .query_builder import (
     DEFAULT_ENGINE,
     ENGINES,
@@ -65,6 +66,8 @@ class SearchOutcome:
     engine: str  # an Elasticsearch engine, "odoo" (chosen by the switch) or "odoo_fallback"
     hit_ids: tuple[int, ...] = ()  # Elasticsearch's ranked template IDs, before Odoo's filters
     took_ms: int | None = None  # Elasticsearch's own time for the search
+    facets: Facets | None = None  # filters with counts (Task 9.2)
+    selection: Selection = Selection()  # the filters chosen, whoever answered
     reason: str = ""  # why Odoo answered instead (short, never the query text)
 
     @property
@@ -76,6 +79,7 @@ class SearchOutcome:
 class SearchHits:
     ids: tuple[int, ...]
     took_ms: int | None
+    facets: Facets | None = None
 
 
 def search_template_ids(
@@ -86,11 +90,15 @@ def search_template_ids(
     filters: SearchFilters,
     size: int,
     rules: Sequence[Rule] = (),
+    selection: Selection | None = None,
 ) -> SearchHits:
-    """Ranked template IDs for `text` (already cleaned). Raises EsUnavailable or MalformedResponse."""
+    """Ranked template IDs for `text` (already cleaned). Raises EsUnavailable or MalformedResponse. With a
+    `selection` (it may be empty) the answer also carries the filters with their counts."""
     found = match_rules(text, rules)
     synonyms = SynonymMatch(*found) if found else None
     body = build_search(engine, text, filters, size, synonyms=synonyms)
+    if selection is not None:
+        body = with_facets(body, selection)
 
     def run(client: Any) -> Mapping[str, Any]:
         # Runs in a worker thread: only the client may be used here (es_client module docstring).
@@ -101,4 +109,8 @@ def search_template_ids(
     response = service.guarded(run)
     took = response.get("took")
     ids = hit_ids(response, in_stock_first=stock_first(engine))
-    return SearchHits(ids=tuple(ids), took_ms=took if isinstance(took, int) else None)
+    return SearchHits(
+        ids=tuple(ids),
+        took_ms=took if isinstance(took, int) else None,
+        facets=read_facets(response) if selection is not None else None,
+    )

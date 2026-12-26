@@ -56,6 +56,7 @@ from ..models.event_outbox import LOST
 from ..services import events as shop_events
 from ..services.config import ConfigError, load_test_key
 from ..services.es_client import EsService, EsUnavailable, shared_service
+from ..services.facets import Selection
 from ..services.product_index import PRODUCTS
 from ..services.query_builder import ODOO, MalformedResponse, SearchFilters, clean_query
 from ..services.shop_search import (
@@ -153,11 +154,12 @@ class WebsiteSaleLostDemand(WebsiteSale):
         return response
 
     def _shop_lookup_products(self, options, post, search, website):
+        selection = self._lost_demand_selection(options, post)
         choice = choose_engine(request.httprequest.headers, load_test_key(os.environ))
         text = clean_query(search)
         if not text or choice.engine == ODOO:
             # No search text (category browsing) or the evaluation asked for Odoo: the native lookup.
-            return self._lost_demand_native(choice, search, ODOO, "", options, post, website)
+            return self._lost_demand_native(choice, search, ODOO, "", options, post, website, selection)
         try:
             service = es_service()
             filters = SearchFilters(website_id=website.id, category_ids=self._lost_demand_categories(options))
@@ -169,14 +171,18 @@ class WebsiteSaleLostDemand(WebsiteSale):
                 filters,
                 service.config.search_max_hits,
                 request.env["lost_demand.synonym"]._active_rules(),
+                selection,
             )
         except (EsUnavailable, ConfigError, MalformedResponse) as error:
             _logger.debug("shop search answered by Odoo: %s", error)
             return self._lost_demand_native(
-                choice, search, ODOO_FALLBACK, type(error).__name__, options, post, website
+                choice, search, ODOO_FALLBACK, type(error).__name__, options, post, website, selection
             )
         products = self._lost_demand_products(hits.ids, options, post, website)
-        self._lost_demand_record(choice, SearchOutcome(search, choice.engine, hits.ids, hits.took_ms))
+        self._lost_demand_record(
+            choice,
+            SearchOutcome(search, choice.engine, hits.ids, hits.took_ms, hits.facets, selection),
+        )
         _logger.debug(
             "shop search: engine %s, %d hits, %d shown, took %s ms",
             choice.engine,
@@ -195,6 +201,50 @@ class WebsiteSaleLostDemand(WebsiteSale):
         # products Elasticsearch found: what `shop()` derives from it then describes the products shown.
         without_words = super()._get_shop_domain("", category, attribute_value_dict, search_in_description)
         return without_words & Domain("id", "in", list(outcome.hit_ids))
+
+    # --- filters with counts (Task 9.2) ---
+
+    def _shop_get_query_url_kwargs(self, search, min_price, max_price, order=None, tags=None, **kwargs):
+        """Every link of the page (pager, sort, categories) keeps the brand and the stock filter."""
+        values = super()._shop_get_query_url_kwargs(
+            search, min_price, max_price, order=order, tags=tags, **kwargs
+        )
+        return {
+            **values,
+            "brand": clean_query(kwargs.get("brand")),
+            "in_stock": "1" if kwargs.get("in_stock") == "1" else None,
+        }
+
+    def _get_search_options(self, **kwargs):
+        return {
+            **super()._get_search_options(**kwargs),
+            "lost_demand_brand": clean_query(kwargs.get("brand")),
+        }
+
+    def _get_additional_shop_values(self, values, **kwargs):
+        result = super()._get_additional_shop_values(values, **kwargs)
+        outcome = search_outcome()
+        if outcome is not None and outcome.facets is not None:
+            facets = outcome.facets
+            ids = [int(value.key) for value in facets.categories]
+            names = {
+                category.id: category
+                for category in request.env["product.public.category"].search([("id", "in", ids)])
+            }
+            result["lost_demand_facets"] = facets
+            result["lost_demand_facet_categories"] = [
+                (names[int(value.key)], value.count) for value in facets.categories if int(value.key) in names
+            ]
+            result["lost_demand_selection"] = outcome.selection
+        return result
+
+    def _lost_demand_selection(self, options, post):
+        return Selection(
+            brand=clean_query(post.get("brand")).lower(),
+            price_min=_positive_float(options.get("min_price")) or 0.0,
+            price_max=_positive_float(options.get("max_price")) or 0.0,
+            in_stock_only=post.get("in_stock") == "1",
+        )
 
     # --- helpers (prefixed: never collide with an Odoo method) ---
 
@@ -220,6 +270,8 @@ class WebsiteSaleLostDemand(WebsiteSale):
                     category_id=category.id if category else None,
                     price_min=_positive_float(min_price),
                     price_max=_positive_float(max_price),
+                    brand=(outcome.selection.brand or None) if outcome else None,
+                    in_stock_only=(outcome.selection.in_stock_only or None) if outcome else None,
                 ),
             )
             if event is None:
@@ -280,8 +332,10 @@ class WebsiteSaleLostDemand(WebsiteSale):
         # The category of the page's URL, else the product's first public category.
         return shop_events.with_category(facts, category.name if category else None)
 
-    def _lost_demand_native(self, choice, search, engine, reason, options, post, website):
-        self._lost_demand_record(choice, SearchOutcome(search, engine, reason=reason))
+    def _lost_demand_native(self, choice, search, engine, reason, options, post, website, selection):
+        self._lost_demand_record(choice, SearchOutcome(search, engine, reason=reason, selection=selection))
+        # Odoo answers: it applies the stock filter itself (models/product_template.py); the brand always.
+        options["lost_demand_in_stock"] = selection.in_stock_only
         return super()._shop_lookup_products(options, post, search, website)
 
     def _lost_demand_record(self, choice, outcome):
