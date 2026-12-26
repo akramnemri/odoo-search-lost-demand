@@ -94,6 +94,7 @@ QUERY_FILES = {
     TEST: slice_builder.TEST_FILE,
     TEST_TYPO: slice_builder.TYPO_FILE,
 }
+SCORES_FILE = "scores.json"  # in the run folder
 MODULE_DIR = Path("addons") / "website_sale_lost_demand"
 SLICE_CONFIG = Path("tools") / "shoptools" / "data" / "slice.toml"
 PRODUCT_ALIAS = "shop-products"
@@ -169,13 +170,27 @@ def read_query_set(repo_root: Path, set_name: str = DEV, with_titles: bool = Fal
         judgments.setdefault(int(row["query_id"]), {})[str(row["product_id"])] = float(row["gain"])
     if not with_titles:
         return QuerySet(queries, judgments, checksums)
-    exact = {product for gains in judgments.values() for product, gain in gains.items() if gain == 1.0}
+    return QuerySet(queries, judgments, checksums, _exact_titles(processed, judgments))
+
+
+def exact_products(judgments: Mapping[int, Mapping[str, float]]) -> dict[int, list[str]]:
+    """Query id -> its Exact products (the highest gain)."""
+    return {
+        query_id: [product for product, gain in gains.items() if gain >= metrics.GAINS["E"]]
+        for query_id, gains in judgments.items()
+    }
+
+
+def _exact_titles(processed: Path, judgments: Mapping[int, Mapping[str, float]]) -> dict[str, str]:
+    import pyarrow.parquet as pq
+
     catalog = pq.read_table(processed / slice_builder.CATALOG_FILE, columns=["product_id", "product_title"])
     titles = {row["product_id"]: row["product_title"] or "" for row in catalog.to_pylist()}
+    exact = {product for products in exact_products(judgments).values() for product in products}
     missing = exact - titles.keys()
     if missing:
         raise NdcgError(f"{len(missing)} Exact products are not in the catalog file: rebuild the slice")
-    return QuerySet(queries, judgments, checksums, {product: titles[product] for product in exact})
+    return {product: titles[product] for product in exact}
 
 
 def require_open(
@@ -603,11 +618,7 @@ def break_down(
     query_set: QuerySet, scores: Mapping[str, Sequence[metrics.QueryScore]], seed: int
 ) -> list[SubsetScore]:
     """NDCG@10 per engine on the subsets of protocol §6.4 (descriptive: intervals, no test)."""
-    exact = {
-        query_id: [product for product, gain in gains.items() if gain == 1.0]
-        for query_id, gains in query_set.judgments.items()
-    }
-    members = breakdowns.subsets(query_set.queries, exact, query_set.titles)
+    members = breakdowns.subsets(query_set.queries, exact_products(query_set.judgments), query_set.titles)
     rows = []
     for subset, ids in members.items():
         for engine, items in scores.items():
@@ -645,7 +656,7 @@ def typo_drop(
     """Per engine, mean of (test-typo − test) over the queries, paired (protocol §6.3)."""
     folder = previous_runs(repo_root, TEST)[-1]
     try:
-        before = json.loads((folder / "scores.json").read_text(encoding="utf-8"))[HTTP]
+        before = json.loads((folder / SCORES_FILE).read_text(encoding="utf-8"))[HTTP]
     except (OSError, ValueError, KeyError) as error:
         raise NdcgError(f"scores of the test run unreadable in {folder} ({error})") from error
     drops = {}
@@ -800,7 +811,7 @@ def compare_runs(
     folder = repo_root / "results" / other_run
     try:
         other_meta = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-        other_scores = json.loads((folder / "scores.json").read_text(encoding="utf-8"))
+        other_scores = json.loads((folder / SCORES_FILE).read_text(encoding="utf-8"))
         other_lines = (folder / "rankings.jsonl").read_text(encoding="utf-8").splitlines()
     except (OSError, ValueError) as error:
         raise NdcgError(f"cannot read run {other_run} ({error}): give a folder name of results/") from error
@@ -1070,7 +1081,7 @@ def _run(
             "python": platform.python_version(),
         },
         "data": {
-            **{name: digest for name, digest in query_set.checksums.items()},
+            **query_set.checksums,
             "odoo_id_map.parquet": _sha256(repo_root / slice_builder.PROCESSED_DIR / "odoo_id_map.parquet"),
         },
         "shop": asdict(connections.facts),
@@ -1095,7 +1106,7 @@ def _run(
         for query_id, ranking in sorted(by_query.items())
     ]
     _write_text(folder / "rankings.jsonl", "\n".join(rankings) + "\n")
-    _write_text(folder / "scores.json", json.dumps(all_scores, indent=1) + "\n")
+    _write_text(folder / SCORES_FILE, json.dumps(all_scores, indent=1) + "\n")
     _write_text(folder / "run.json", json.dumps(meta, indent=2) + "\n")
     summary = render_summary(meta, sections, agreement) + extra + render_comparison(compare_to, compared)
     for title, summaries, comparisons in sections:

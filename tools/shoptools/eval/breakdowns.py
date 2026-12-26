@@ -47,6 +47,12 @@ def content_words(text: str) -> set[str]:
     return {plural(word) for word in _WORD.findall(normalize_query(text)) if word not in STOP_WORDS}
 
 
+def _size(count: int) -> str:
+    if count == 1:
+        return ONE
+    return FEW if count <= 5 else MANY
+
+
 def subsets(
     queries: Sequence[tuple[int, str]], exact: Mapping[int, Iterable[str]], titles: Mapping[str, str]
 ) -> dict[str, set[int]]:
@@ -57,8 +63,7 @@ def subsets(
         products = list(exact.get(query_id, ()))
         if not products:
             continue
-        count = len(products)
-        found[ONE if count == 1 else FEW if count <= 5 else MANY].add(query_id)
+        found[_size(len(products))].add(query_id)
         words = content_words(text)
         if words:
             shared = any(words & content_words(titles[product]) for product in products)
