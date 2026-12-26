@@ -4,8 +4,9 @@ Locust runs in WSL (supervisor's choice, 2026-12-15; loadtest/README.md); this c
 the other tools and starts it through `wsl.exe`. The arguments go one by one with `--exec` (no shell between,
 so the spaces of the repository path stay intact); Windows paths become WSL paths with `wslpath -a`.
 
-Profiles: `loadtest/profiles.toml`: smoke and load (informal), detection, detection-short, detection-noisy and
-speed (the M8 campaigns, protocol v1.3). A campaign profile names its traffic streams (`--traffic`).
+Profiles: `loadtest/profiles.toml`: smoke and load (informal), detection, detection-short, detection-noisy,
+speed and outage (the M8 campaigns, protocol v1.3). A campaign profile names its traffic streams
+(`--traffic`).
 
 Outputs (git-ignored): `results/shoppers-<profile>-<UTC time>/` with Locust's `locust_stats.csv`,
 `locust_stats_history.csv`, `locust_failures.csv`, `locust_exceptions.csv`, `report.html`, `stats.json`,
@@ -35,7 +36,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from shoptools import events, odoo_setup, power, request_log, shoppers, snapshot, stack
+from shoptools import events, odoo_setup, outage, power, request_log, shoppers, snapshot, stack
 from shoptools.eval import ndcg
 
 PROFILES_FILE = Path("loadtest") / "profiles.toml"
@@ -67,6 +68,7 @@ class Profile:
     traffic_streams: tuple[str, ...] = ()  # the streams a run may use; none = the run ID (informal profiles)
     shopper_variant: str = ""  # a variant of the shopper model; "" = the default model
     odoo_workers: int = 0  # needed by the measurement; 0 = any number, only recorded
+    outage_s: tuple[int, ...] = ()  # Elasticsearch stopped and started, in seconds of the run time (E7)
 
 
 @dataclass(frozen=True)
@@ -106,7 +108,13 @@ def parse_profiles(parsed: Mapping[str, Any]) -> tuple[dict[str, Profile], WslSe
                 traffic_streams=tuple(str(stream) for stream in values.get("traffic_streams", ())),
                 shopper_variant=str(values.get("shopper_variant", "")),
                 odoo_workers=int(values.get("odoo_workers", 0)),
+                outage_s=tuple(int(second) for second in values.get("outage_s", ())),
             )
+            if profile.outage_s and not (
+                len(profile.outage_s) == 2
+                and 0 < profile.outage_s[0] < profile.outage_s[1] < profile.run_time_s
+            ):
+                raise ShoppersRunError(f"profile {name}: outage_s is [stop, start], inside the run time")
             if profile.warmup_s < 0 or profile.odoo_workers < 0:
                 raise ShoppersRunError(f"profile {name}: warmup_s and odoo_workers cannot be negative")
             if profile.users < 1 or profile.spawn_rate <= 0 or profile.run_time_s < 1:
@@ -359,6 +367,7 @@ class Environment:
     shop_setup: Callable[[Path], odoo_setup.ShopSetup] = odoo_setup.read_setup
     warm: Callable[[Path], int] = _warm_elasticsearch
     on_battery: Callable[[], bool] = power.on_battery
+    outage_control: Callable[[Path], outage.Control] = outage.docker_control
 
 
 def run_shoppers(
@@ -392,7 +401,12 @@ def run_shoppers(
         command = locust_command(
             wsl, profile, wsl_path(wsl, repo_root, env.run), wsl_path(wsl, folder, env.run), run_id, stream
         )
-    except (ShoppersRunError, shoppers.ShopperError) as error:
+        planned = None
+        if profile.outage_s:
+            planned = outage.Outage(
+                env.outage_control(repo_root), *(profile.warmup_s + second for second in profile.outage_s)
+            )
+    except (ShoppersRunError, shoppers.ShopperError, outage.OutageError) as error:
         print(f"shop shoppers run: {error}", file=sys.stderr)
         return 1
 
@@ -409,7 +423,12 @@ def run_shoppers(
         flush=True,
     )
     # No timeout: Locust stops itself after the run time and the stop timeout.
-    exit_code = env.run(command, check=False).returncode
+    if planned:
+        planned.begin()
+    try:
+        exit_code = env.run(command, check=False).returncode
+    finally:
+        outage_record = planned.close() if planned else None
     ended_at = env.now()
     stats_file = folder / "locust_stats.csv"
     rows = read_stats(stats_file) if stats_file.is_file() else []
@@ -452,6 +471,7 @@ def run_shoppers(
         "data": {name: _sha256(processed / name) for name in DATA_FILES if (processed / name).is_file()},
         "machine": ndcg._machine(repo_root),
         "shop_setup": asdict(setup) if setup else None,
+        "outage": asdict(outage_record) if outage_record else None,
         "locust_exit_code": exit_code,
         "results": [asdict(row) for row in ordered(rows)],
         # Only with a warm-up: the requests started in the measured time (request_log.py).
@@ -462,6 +482,9 @@ def run_shoppers(
     }
     (folder / "run.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
+    if outage_record and outage_record.problem:
+        print(f"shop shoppers run: outage: {outage_record.problem}", file=sys.stderr)
+        return 1
     if not rows:
         print(
             f"shop shoppers run: Locust wrote no statistics (exit code {exit_code}); "
