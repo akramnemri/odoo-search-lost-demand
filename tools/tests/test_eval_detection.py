@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,13 @@ START = datetime(2027, 1, 2, 11, 0, 0, tzinfo=UTC)
 RUN_ID = "shoppers-detection-20270102T110000Z"
 CONTROL_ID = "shoppers-detection-20270102T130000Z"
 SERVICE, SHOP_EVENTS = detection.load_services(REPO_ROOT)
+# The events of this file are counted by hand for these values, not for the shop's defaults.
+BY_HAND = SERVICE.DetectionSettings(
+    zero_result_min_searches=3,
+    unsatisfied_min_searches=5,
+    unsatisfied_min_rate=0.6,
+    out_of_stock_min_score=10,
+)
 S = [letter * 64 for letter in "abcdef"]
 
 
@@ -100,7 +108,7 @@ def observed(minutes: int = 10, documents: list[dict[str, Any]] | None = None) -
 
 def score(minutes: int = 10, **settings: Any) -> QueryScore:
     seen = observed(minutes)
-    flagged = detection.flagged_queries(SERVICE, seen, SERVICE.DetectionSettings(**settings))
+    flagged = detection.flagged_queries(SERVICE, seen, replace(BY_HAND, **settings))
     return detection.score_queries(truth(), seen, flagged)
 
 
@@ -172,7 +180,7 @@ def test_out_of_stock_signal() -> None:
 
 def test_first_flags_and_misses() -> None:
     windows = [observed(5), observed(10)]
-    settings = SERVICE.DetectionSettings()
+    settings = BY_HAND
     flagged = [detection.flagged_queries(SERVICE, one, settings) for one in windows]
     # P1 and P2 are reported at minute 5, after five searches; P3 never
     first = detection.first_flags(truth(), windows, flagged)
@@ -189,7 +197,7 @@ def test_a_search_in_the_last_two_minutes_is_counted_but_not_judged() -> None:
     late = [cases.search(minute(9), S[n], "red lamp", 5) for n in range(5)]
     seen = observed(documents=late)
     assert seen.searches == {"red lamp": 5} and seen.unsatisfied == {}
-    reason = detection.miss_reason("red lamp", seen, SERVICE.DetectionSettings())
+    reason = detection.miss_reason("red lamp", seen, BY_HAND)
     assert reason == "every search answered or too recent"
 
 
@@ -313,9 +321,9 @@ def test_excess_flags_against_the_control(repo: Path, monkeypatch: pytest.Monkey
     cluster = FakeCluster([*run_events(), *run_events(CONTROL_ID, control_start, missing=False)])
     assert detection.run_detection(repo, RUN_ID, "hidden-test", CONTROL_ID, es=cluster) == 0
     saved = json.loads((repo / "results" / RUN_ID / "detection.json").read_text(encoding="utf-8"))
-    # red lamp is the one flag more (b = 5), in ten minutes
-    assert (saved["excess"]["flags"], saved["excess"]["control_flags"]) == (5, 4)
-    assert saved["excess"]["per_hour"] == pytest.approx(6.0)
+    # red lamp and blue mug are the two flags more (b = 3, frozen), in ten minutes
+    assert (saved["excess"]["flags"], saved["excess"]["control_flags"]) == (6, 4)
+    assert saved["excess"]["per_hour"] == pytest.approx(12.0)
     assert saved["grid"] == []  # the thresholds are frozen
     assert saved["curve"][-1]["flags"]["hidden"] == 1  # "test words" is judged now
 

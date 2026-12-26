@@ -94,9 +94,9 @@ Defaults from `04` §8.2; thresholds are module settings, chosen on the dev camp
 
 | Signal | Definition |
 |---|---|
-| Zero-result query | ≥ *a* searches with 0 results for the same normalized query, from ≥ 2 distinct sessions, in the window (default *a* = 3) |
-| **Unsatisfied query** (approved, D1) | Searches with results but no click or add-to-cart carrying the same `search.id` within 120 s: count ≥ *b*, unsatisfied rate ≥ *r*, ≥ 2 distinct sessions (defaults *b* = 5, *r* = 0.6). **A search is its first page** (v1.3, below) |
-| Out-of-stock demand | Per product: `1·views + 2·clicks + 5·add_to_cart ≥ c`, ≥ 2 distinct sessions, and current stock ≤ 0 (default *c* = 10) |
+| Zero-result query | ≥ *a* searches with 0 results for the same normalized query, from ≥ 2 distinct sessions, in the window (default *a* = 3, **frozen 2**) |
+| **Unsatisfied query** (approved, D1) | Searches with results but no click or add-to-cart carrying the same `search.id` within 120 s: count ≥ *b*, unsatisfied rate ≥ *r*, ≥ 2 distinct sessions (defaults *b* = 5, *r* = 0.6, **frozen 3 and 0.5**). **A search is its first page** (v1.3, below) |
+| Out-of-stock demand | Per product: `1·views + 2·clicks + 5·add_to_cart ≥ c`, ≥ 2 distinct sessions, and current stock ≤ 0 (default *c* = 10, **frozen 15**) |
 
 **A search is its first page (v1.3, D14).** The shop logs one `search` event, with its own `search.id`, for every result
 page viewed. Only page-1 searches are counted, or a shopper who reads three pages would count as three searches. A later

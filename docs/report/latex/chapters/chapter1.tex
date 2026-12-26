@@ -125,7 +125,7 @@ search and purchasing. The solution does four things:
   \item \textbf{Detect:} a scheduled job finds lost demand: searches with no result, searches where nobody
   clicks or adds a product to the cart, and products in high demand that are out of stock.
   \item \textbf{Act:} it turns what it finds into Odoo actions: restock proposals and draft purchase orders that
-  the administrator approves.
+  the buyer approves.
 \end{itemize}
 Finally, we \textbf{prove} the results with numbers: search quality on real shopper queries, detection accuracy,
 speed and freshness. Figure~\ref{fig:loop} shows the loop.
@@ -137,7 +137,7 @@ speed and freshness. Figure~\ref{fig:loop} shows the loop.
   \node[box, text width=2.6cm, right=of search] (capture) {\textbf{2. Capture}\\ the search becomes an event};
   \node[box, text width=2.6cm, right=of capture] (detect) {\textbf{3. Detect}\\ the job finds lost demand};
   \node[box, text width=2.6cm, below=1.1cm of detect] (propose) {\textbf{4. Propose}\\ a draft purchase order};
-  \node[box, text width=2.6cm, left=of propose] (approve) {\textbf{5. Approve}\\ the administrator validates it};
+  \node[box, text width=2.6cm, left=of propose] (approve) {\textbf{5. Approve}\\ the buyer validates it};
   \node[box, text width=2.6cm, left=of approve] (stock) {\textbf{6. Restock}\\ the product is back in the shop};
   \draw[arrow] (search) -- (capture);
   \draw[arrow] (capture) -- (detect);
@@ -171,8 +171,8 @@ M4 & Events and Kibana dashboards & Done, 4 Dec 2026\\ \hline
 M5 & Virtual shoppers & Done, 16 Dec 2026\\ \hline
 M6 & Lost-demand detection and restock proposals & Done, 17 Dec 2026\\ \hline
 M7 & REES46 event replay & Done, 17 Dec 2026\\ \hline
-M8 & Evaluation campaign & Planned\\ \hline
-M9--M10 & Extras if time allows: autocomplete, filters, semantic search & Planned\\ \hline
+M8 & Evaluation campaign & In progress: tools built, thresholds frozen on 25 Dec 2026\\ \hline
+M9--M10 & Extras if time allows: autocomplete, filters, full ``customers asked for'' list, semantic search & Planned\\ \hline
 M11 & Final report and presentation & In progress\\ \hline
 \end{tabularx}
 \caption{The milestones of the project}
@@ -183,7 +183,7 @@ Every task follows the same steps:
 \begin{enumerate}
   \item A short written plan: the files to change, the parts of Odoo that are extended, the tests and the risks.
   \item The work is done on its own Git branch.
-  \item Automatic checks run on every change: code style, about 900 tests of the tools, more than 130 tests of the
+  \item Automatic checks run on every change: code style, more than 1,100 tests of the tools, 170 tests of the
   Odoo module against a real Elasticsearch, and a code quality analysis (SonarCloud).
   \item A manual test in the real shop, then the merge.
 \end{enumerate}

@@ -136,7 +136,9 @@ class LostDemandSynonym(models.Model):
         errors = (*service.client_errors(), DeadlineExceeded)
         try:
             result = service.admin_call(
-                lambda client: sync_set(client, names.synonyms_set, desired, service.client_errors()),
+                lambda client: sync_set(
+                    client, names.synonyms_set, desired, service.client_errors(), names.alias
+                ),
                 SYNC_TIMEOUT_SECONDS,
             )
         except errors as error:
@@ -144,6 +146,8 @@ class LostDemandSynonym(models.Model):
             return self._store_state(f"error: {describe_error(error)}")
         if result.pushed:
             _logger.info("Synonyms sent: %s rules in %s", result.rules, names.synonyms_set)
+        if result.reloaded:
+            _logger.warning("Search ran without the synonyms (Elasticsearch restart?): analyzers reloaded")
         return self._store_state(f"in sync: {result.rules} rules")
 
     @api.model

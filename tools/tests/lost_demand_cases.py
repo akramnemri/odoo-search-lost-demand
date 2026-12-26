@@ -18,6 +18,15 @@ from services import lost_demand
 END = datetime(2026, 12, 16, 12, 0, 0, tzinfo=UTC)  # the end of the window of every case
 
 
+# The scenarios of these tests are counted by hand for these values; the shop's defaults are a separate test.
+BY_HAND = lost_demand.DetectionSettings(
+    zero_result_min_searches=3,
+    unsatisfied_min_searches=5,
+    unsatisfied_min_rate=0.6,
+    out_of_stock_min_score=10,
+)
+
+
 def at(seconds_before_end: float) -> datetime:
     return END - timedelta(seconds=seconds_before_end)
 

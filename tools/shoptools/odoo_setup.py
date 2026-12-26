@@ -72,7 +72,7 @@ def _output(run: Runner, command: Sequence[str], what: str) -> str:
     return result.stdout.strip()
 
 
-def _memory_limits(repo_root: Path, run: Runner) -> dict[str, int]:
+def memory_limits(repo_root: Path, run: Runner) -> dict[str, int]:
     limits = {}
     for service in SERVICES:
         container = _output(
@@ -103,7 +103,7 @@ def read_setup(repo_root: Path, run: Runner = subprocess.run) -> ShopSetup:
             odoo_workers=int(_output(run, inside_odoo, "the number of Odoo workers")),
             # Odoo stores a true parameter as "True" and deletes a false one; `str2bool` also takes "1".
             async_emails=_output(run, inside_db, "sale.async_emails").lower() in ("true", "1"),
-            memory_limits_mb=_memory_limits(repo_root, run),
+            memory_limits_mb=memory_limits(repo_root, run),
             docker_memory_mb=round(
                 int(_output(run, ["docker", "info", "--format", "{{.MemTotal}}"], "Docker's memory")) / 2**20
             ),

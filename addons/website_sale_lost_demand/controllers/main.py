@@ -43,6 +43,10 @@ Any error while building an event is caught and counted (models/event_outbox.py 
 import logging
 import os
 
+# Not used here: loaded with the server, so that no shopper waits for it. services/es_client.py imports it at
+# the first call, inside the 0.5 s search limit; that import takes 0.2-0.7 s, so the first searches of every
+# Odoo process were answered by Odoo's own search (Task 8.0e). A declared dependency of the manifest.
+import elasticsearch  # noqa: F401
 from odoo import http
 from odoo.addons.website_sale.controllers.main import WebsiteSale
 from odoo.fields import Domain

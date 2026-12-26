@@ -3,6 +3,24 @@
 Milestone releases promoted from `develop` to `main` (`docs/ai/03_GIT_TESTING_PIPELINE.md` §2, §13). Details in the
 milestone notes (`docs/report/notes/`).
 
+## m8-evaluation — 2026-12-26
+
+### What works now
+- The evaluation campaign is measured and reported: `docs/evaluation/results.md` (targets against results, deviations, scope review).
+- **Met:** search quality (tuned search NDCG@10 0.547, Odoo 0.309, 700 test queries run once), page speed, freshness, event volume, and no
+  failed request while Elasticsearch is stopped under load.
+- Detection thresholds frozen (*a* = 2, *b* = 3, *r* = 0.5, *c* = 15; ADR-010, tag `m8-freeze`).
+- Synonyms survive an Elasticsearch restart; the first searches after a start no longer load a library inside the time limit.
+- Measuring tools: `shop eval hide`, `detection`, `detection-spread`, `ndcg --set test|test-typo`, `misses`, `speed`, `figures`, `dashboards`; campaign
+  profiles for the simulated shoppers, with a planned Elasticsearch outage.
+
+### Known limitations
+- **Missed targets:** the detection finds 52 % of the hidden products (target 80 %), and very few when shoppers click on almost anything; the
+  dashboards load in 5.75 to 7.95 s (target 5 s).
+- The out-of-stock signal could not be evaluated: too little demand reaches sold-out products.
+- Restoring a snapshot does not reset the stock flags in the search index: run `uv run shop index rebuild` after it.
+- M10 (semantic search) is dropped; M9 (shop extras) comes next.
+
 ## m7-replay — 2026-12-17
 
 ### What works now

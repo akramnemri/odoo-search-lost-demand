@@ -2,8 +2,8 @@
 
 \section{Introduction}
 This chapter presents what we built and the results we measured. We start with the search engine of the shop, then
-the events and the Kibana dashboards, then the virtual shoppers that create traffic, and the lost-demand detection, which is the part still in
-progress. Along the way, we show the main parts of the code. The chapter ends with a summary of the test results
+the events and the Kibana dashboards, then the virtual shoppers that create traffic, the lost-demand detection and its evaluation, and the replay of
+real events at volume. Along the way, we show the main parts of the code. The chapter ends with a summary of the test results
 and of the difficulties we met and their solutions.
 
 \section{The search engine}
@@ -146,8 +146,8 @@ class CircuitBreaker:
             return False
 \end{lstlisting}
 
-\paragraph{In-stock products first (FR3).} The shop shows every in-stock product before every out-of-stock one
-(rule ``tiered''). Out-of-stock products are still found, after the in-stock ones.
+\paragraph{In-stock products first (FR3).} Among the 1,000 best results, the shop shows every in-stock product before every
+out-of-stock one (rule ``tiered''). Out-of-stock products are still found, after the in-stock ones.
 
 Figure~\ref{fig:es-typo} shows a typo, ``theottle cable'', answered with throttle cables.
 
@@ -302,8 +302,13 @@ once at the evaluation (milestone M8).
   the rule was changed so that they come after the in-stock products.
   \item \textbf{The first synonym bonus} put unrelated products first; it was replaced by tiers.
   \item \textbf{Scheduled jobs of the test database} wrote to the real synonym set; the tests were isolated.
-  \item \textbf{The first search after an Elasticsearch restart} can fall back to Odoo's search for a while (cold
-  start). This is a known limit: the shop still answers.
+  \item \textbf{The first searches after a restart fell back to Odoo's search.} One cause was in our module: each Odoo
+  process loaded the Elasticsearch library during its first search, inside the 0.5 s limit. It is now loaded at start-up.
+  The other cause remains: Elasticsearch itself is slow just after it starts. This is a known limit, and the shop still
+  answers. Before each measured campaign, 300 development queries warm up Elasticsearch.
+  \item \textbf{The synonyms were lost after an Elasticsearch restart}, although Odoo showed them as sent:
+  ``television'' found 35 products instead of 389. The job that runs every minute now checks one rule on the live index
+  and reloads the synonyms if they are not applied.
 \end{itemize}
 
 \section{Events and dashboards}
@@ -345,7 +350,7 @@ and the position of the product.
 
 \subsection{How Odoo sends the events}\label{sec:pipeline-ref}
 Sending an event must never slow down or break the shopper's page, and must never lose an event. Before building
-it, we compared five designs on a copy of the shop, with limits written \textbf{before} measuring: the time added to
+it, we compared four options (A in two variants) on a copy of the shop, with limits written \textbf{before} measuring: the time added to
 the page, the delay until the event is searchable, and what happens when Elasticsearch refuses, hangs or
 disappears, or when Odoo is killed with events waiting.
 
@@ -512,7 +517,9 @@ A run is started with \texttt{uv run shop shoppers run --profile <name>}, which 
 summary file.
 \begin{itemize}
   \item \texttt{smoke}: 5 shoppers for 2 minutes, a quick check;
-  \item \texttt{load}: 50 shoppers for 10 minutes, a load test.
+  \item \texttt{load}: 50 shoppers for 10 minutes, a load test;
+  \item \texttt{speed}: the same 50 shoppers, with 4 Odoo workers and 2 minutes of warm-up that are not counted;
+  \item \texttt{detection}: 50 shoppers for 45 minutes, to evaluate the detection (Section~\ref{sec:detection-eval}).
 \end{itemize}
 
 Figure~\ref{fig:locust} shows the Locust report of the load run.
@@ -541,12 +548,14 @@ smoke & 1 process (development) & 128 & 0 & 0.32 s / 0.40 s\\ \hline
 load & 1 process & 3,824 & 1 & 2.0 s / 25 s\\ \hline
 load & 4 workers & 3,146 & 10 & 0.70 s / 9.6 s\\ \hline
 load & 4 workers, e-mails in background & 6,011 & 0 & 0.32 s / 2.0 s\\ \hline
+speed & 4 workers, e-mails in background (25 December) & 8,539 & 0 & 0.28 s / 0.39 s\\ \hline
 \end{tabularx}
 \caption{Readings of the virtual shopper runs (results/shoppers-*/run.json)}
 \label{tab:shoppers}
 \end{table}
 
-After the fix described below, the load run made 187 paid orders, all confirmed, with all their e-mails sent.
+The \texttt{speed} run was made on a separate copy of the shop, without the replayed events and without Kibana; its times
+leave out the warm-up. After the fix described below, the \texttt{load} run with 6,011 requests made 187 paid orders, all confirmed, with all their e-mails sent.
 
 \subsection{Problem met: the shop froze under load}
 With 4 Odoo workers, the shop sometimes froze for several minutes, and every worker was killed by Odoo's
@@ -571,7 +580,8 @@ Odoo, the whole loop timed once, and what remains.
 The detection reads the shop's events of the last 7 days (human and virtual traffic only) and looks for three
 kinds of lost demand. All the thresholds are settings that the administrator can change.
 
-Table~\ref{tab:signals} gives the three signals and their default thresholds.
+Table~\ref{tab:signals} gives the three signals and their default thresholds. These values were chosen on the
+development set and then frozen before the final evaluation (Section~\ref{sec:detection-eval}).
 
 \begin{table}[H]
 \centering
@@ -580,10 +590,10 @@ Table~\ref{tab:signals} gives the three signals and their default thresholds.
 \begin{tabularx}{\linewidth}{|p{3.2cm}|X|}
 \hline
 \rowcolor{lightblue}\textbf{Signal} & \textbf{Rule (default values)}\\ \hline
-Zero-result search & the same query found nothing at least 3 times, from at least 2 different sessions\\ \hline
+Zero-result search & the same query found nothing at least 2 times, from at least 2 different sessions\\ \hline
 Unsatisfied search & the query found products, but nobody clicked or added a product to the cart within 120
-seconds: at least 5 such searches, at least 60\,\% of the searches for this query, from at least 2 sessions\\ \hline
-Out-of-stock demand & a product with a demand score of at least 10 (1 per view, 2 per click, 5 per add-to-cart),
+seconds: at least 3 such searches, at least 50\,\% of the searches for this query, from at least 2 sessions\\ \hline
+Out-of-stock demand & a product with a demand score of at least 15 (1 per view, 2 per click, 5 per add-to-cart),
 from at least 2 sessions, and no stock now\\ \hline
 \end{tabularx}
 \caption{The signals of lost demand}
@@ -707,7 +717,8 @@ synthetic).
 
 The system's own part of the loop takes about 18 seconds; the rest is the time a person needs to click through
 Odoo. This is one run, on one laptop, with a crafted scenario: it shows that the loop works end to end, not how
-often the detection is right.
+often the detection is right. It was made before the thresholds were frozen, when a demand score of 10 was enough; with
+the frozen score of 15, the scenario needs 8 shoppers instead of 6.
 
 \paragraph{A negative result: a sold-out product cannot be found.} While preparing this scenario we found a
 conflict between two requirements. Under the FR3 rule, an out-of-stock product goes behind every in-stock one: in the
@@ -717,11 +728,54 @@ stock-out. The detection still works for products that sell out while people wan
 have been out of stock for a long time. A fix (for example showing sold-out exact matches with a ``notify me''
 button) is left for future work.
 
+\subsection{Evaluation of the detection}\label{sec:detection-eval}
+\paragraph{Method.} We hide every product that answers some queries (Chapter~3), as if the shop did not sell them.
+Then 50 virtual shoppers use the shop for 45 minutes, without knowing what is missing, and we compare the queries
+reported by the job with the products we hid. \textbf{Recall} is the share of the hidden products, searched at least 3
+times, that the job finds. \textbf{Precision} is the share of the reported queries that really point to a hidden or
+out-of-stock product. A first campaign on the development set chooses the thresholds; they are then frozen, and a
+second campaign on the test set, with other products, gives the reported result.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabularx}{\linewidth}{|X|r|r|>{\raggedright\arraybackslash}p{2.4cm}|}
+\hline
+\rowcolor{lightblue}\textbf{Measure (45 minutes)} & \textbf{Development} & \textbf{Test} & \textbf{Target}\\ \hline
+Recall & 0.642 (120 of 187) & \textbf{0.522} (236 of 452) & $\ge$~0.8 \textbf{(missed)}\\ \hline
+Precision & 0.528 (19 of 36) & \textbf{0.744} (67 of 90) & none\\ \hline
+F1 & 0.579 & 0.614 & none\\ \hline
+Searches (no fallback in either) & 9,454 & 9,916 & \\ \hline
+\end{tabularx}
+\caption[Detection of the hidden products]{Detection of the hidden products (campaigns D1 and D3, tables \texttt{detection-hidden-*} in
+\texttt{results/summary})}
+\label{tab:detection}
+\end{table}
+
+\paragraph{Result on the test set.} The job finds about half of the hidden products (52\,\%), so \textbf{the target of
+80\,\% is missed}. Three out of four reported queries are right (67 of 90): 27 point to hidden products and 40 to
+out-of-stock ones. Of the 23 wrong reports, 11 are typing mistakes. One request out of 32,354 failed during this run.
+
+\paragraph{Why products are missed.} Among the 216 missed products, 132 belong to queries with fewer than 3 unanswered
+searches, 29 to queries where shoppers clicked often enough on other products, and 55 to queries where every search was
+answered or was too recent to judge. A shopper who does not find the right product often clicks on a similar one, and
+the job then counts the search as answered. Another 629 hidden products were searched fewer than 3 times in 45 minutes and are
+not counted.
+
+\paragraph{Choice of the thresholds.} The development campaign had 9,454 searches, with no failure and no fallback. The
+best compromise between recall and precision is given by the lowest thresholds that we tried (2 searches with no
+result; 3 unanswered searches and 50\,\% of the searches of the query). Over 45 minutes with 50 shoppers most queries are
+searched only a few times, so stricter rules miss them.
+
+\paragraph{The out-of-stock threshold has no evidence.} Only 2 of the 1,828 out-of-stock products received any demand
+during the development campaign, because the search shows the products in stock first. No value of the threshold could be preferred, so the
+rule fixed in advance gave the highest one, 15. This confirms with numbers the negative result above.
+
 \subsection{What remains}
 \begin{enumerate}
-  \item \textbf{The evaluation of the detection} with the hidden products of Chapter~3: virtual shoppers search for
-  the 1,081 hidden test products, and the target is that the system flags at least 80\,\% of them. This campaign
-  (M8) has not been run yet, so we give no detection recall in this report.
+  \item \textbf{The other detection campaigns}: a control with nothing hidden (to count the false alarms), two other
+  streams of shoppers and a noisier shopper model.
   \item \textbf{The full ``customers asked for'' list} (FR10): candidate products, trend and the actions from the
   list (M9).
 \end{enumerate}
@@ -762,14 +816,19 @@ Figure~\ref{fig:dash-volume} shows the volume dashboard after the run.
 
 \paragraph{Dashboard speed with 10 million events.} We then opened each dashboard 5 times over the last 30 days
 (\texttt{results/summary/dashboard-load-30d.md}, informal, Kibana's start-up included). The median load time goes
-from 2.33 s (``3 · Top searches'') to 7.25 s (``6 · Search performance''). Three dashboards miss the 5-second
+from 2.33 s (``3 · Top searches'') to 7.25 s (``6 · Search performance''). In this first reading, three dashboards miss the 5-second
 display target on this laptop, among them the two the protocol names: ``5 · Demand by category'' (5.81 s) and
-``7 · Volume'' (6.71 s). This is a negative result: with 16 GB of RAM shared by Odoo, Elasticsearch and Kibana, the
-heavier dashboards are slow on a cold start.
+``7 · Volume'' (6.71 s). This is a negative result.
+
+We repeated the measure on 25 December 2026 with a committed script that opens a real browser
+(\texttt{results/summary/dashboard-load.md}, 10.3 million events, 5 loads per dashboard). The result
+is worse: \textbf{all eight dashboards miss the target}, with medians from 5.75 s to 7.95 s. The same pages opened on an
+empty time range still take 5.09 to 6.94 s. So most of the time is spent opening the Kibana page itself, not reading
+the 10 million events.
 
 \section{Summary of the test results}
 Table~\ref{tab:tests-summary} gathers the main results measured in this chapter, and the automatic tests that run
-on every change of the code (counts of 16 December 2026). The search-quality numbers are on the 300
+on every change of the code (counts of 25 December 2026). The search-quality numbers are on the 300
 \emph{development} queries: the hidden test queries have not been run yet, so they are not final results. The
 speed readings are informal, on one laptop.
 
@@ -785,14 +844,16 @@ Queries with no result & 2 of 300, against 73 of 300 for Odoo's search & As few 
 Product change visible in search & 30 of 30, p95 1.33 s, max 1.75 s & $<$ 60 s\\ \hline
 Event visible in Elasticsearch & 200 of 200, p95 1.14 s, max 2.06 s & $<$ 10 s\\ \hline
 Elasticsearch stopped & The shop still answers with Odoo's results & No error for shoppers\\ \hline
-Load run with virtual shoppers (M5) & 6,011 requests, 0 failures, search p95 2.0 s, 187 paid orders & 0 failures\\ \hline
-Load run, 50 shoppers, with 10.2 M events stored (informal) & 4,016 requests, 0 \% errors; search page p95 9.1 s & 0 failures; p95 $<$ 1 s \textbf{(missed)}\\ \hline
+Load run with virtual shoppers, 4 Odoo workers (M5) & 6,011 requests, 0 failures, search p95 2.0 s, 187 paid orders & 0 failures\\ \hline
+Load run, 50 shoppers, with 10.2 M events stored (informal, number of Odoo workers not recorded) & 4,016 requests, 0 \% errors; search page p95 9.1 s & 0 failures; p95 $<$ 1 s \textbf{(missed)}\\ \hline
+Speed run, 50 shoppers, 4 Odoo workers, without the replayed events (diagnostic run, 25 December) & 8,539 requests, 0 failures; search page p95 0.385 s & 0 failures; p95 $<$ 1 s (met, final runs to come)\\ \hline
 Full lost-demand loop (one run) & 371.91 s, of which the system 18.26 s & Works end to end\\ \hline
+Detection of hidden products (test set, 45 min) & recall 0.522 (236 of 452), precision 0.744 (67 of 90) & recall $\ge$ 0.8 \textbf{(missed)}\\ \hline
 REES46 replay volume & 10,199,947 events, 1,904 events/s, 326 B per event & $\ge$ 10 M events\\ \hline
-Dashboard load, 30 days (informal) & median 2.33--7.25 s; 3 of 8 above 5 s & $<$ 5 s \textbf{(partly missed)}\\ \hline
-Unit tests of the tools & 928 passed & All pass\\ \hline
-Tests of the event pipeline & 68 passed & All pass\\ \hline
-Tests of the Odoo module & 126 passed (143 with a real Elasticsearch) & All pass\\ \hline
+Dashboard load, 30 days (measured on 25 December) & median 5.75--7.95 s; 8 of 8 above 5 s & $<$ 5 s \textbf{(missed)}\\ \hline
+Unit tests of the tools & 1,130 passed & All pass\\ \hline
+Tests of the event pipeline & 70 passed & All pass\\ \hline
+Tests of the Odoo module & 170 passed, with a real Elasticsearch & All pass\\ \hline
 \caption{Summary of the test results}
 \label{tab:tests-summary}
 \end{longtable}
@@ -817,6 +878,7 @@ The Docker clock steps back, so some events waited a minute. & A 5-second margin
 Elasticsearch answered ``server error'' to a bad event, which would be retried forever. & The checks now answer ``bad request'' and a bad event is not retried.\\ \hline
 Re-ordering a past order skipped our events. & Cover Odoo's re-order path too.\\ \hline
 The shop froze under load (PDF deadlock). & Diagnosis tool on the database and the workers; order e-mails sent in the background (\texttt{sale.async\_emails}).\\ \hline
+The synonyms were lost after an Elasticsearch restart. & The job of every minute checks them on the live index and reloads them.\\ \hline
 Sending events must not slow the shop. & Four options measured; the outbox with a background sender was chosen.\\ \hline
 \caption{Difficulties met and their solutions}
 \label{tab:difficulties}
@@ -829,5 +891,5 @@ search on the development queries, leaving only 2 queries without results instea
 shoppers becomes an anonymous event in Elasticsearch in about one second and is shown in Kibana dashboards. The
 lost-demand job turns these events into restock proposals and draft purchase orders that the buyer approves in
 Odoo, and the whole loop works end to end. The replay of 10.2 million real REES46 events showed that the event side
-holds the volume on one laptop. Some targets are missed and we report them: the search page under load, the
-loading time of the heavier dashboards, and the sold-out products that search can no longer find.
+holds the volume on one laptop. Some targets are missed and we report them: the detection recall (0.52 against 0.8), the loading time of the
+dashboards, and the sold-out products that search can no longer find.
