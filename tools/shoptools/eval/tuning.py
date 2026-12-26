@@ -508,7 +508,7 @@ def _run(
     except slice_builder.SliceError as error:
         raise TuneError(str(error)) from error
     seed = slice_config.seed
-    dev = ndcg.read_dev_set(repo_root)
+    dev = ndcg.read_query_set(repo_root)
     sets = {DEV: dev.queries, DEV_TYPO: dev_typo_queries(dev.queries, seed, slice_config.min_word_letters)}
     try:
         esci_of = ndcg.read_id_map(repo_root)

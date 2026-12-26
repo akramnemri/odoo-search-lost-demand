@@ -1,10 +1,10 @@
 # STATUS
 
-Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0d (administrator search) in review; see "Next step"
+Updated: 2026-12-26 — **M8 measured and reviewed**: M9 kept, M10 dropped (supervisor); release `m8-evaluation` in progress; next: M9
 
 ## Current position
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
-  (`docs/ai/05_ROADMAP.md`, M8). After M8: M9, M10 only if the M8 scope review keeps it, M11, E6 study, final report, v1.0.
+  (`docs/ai/05_ROADMAP.md`, M8). After M8: M9, M11, E6 study, final report, v1.0.
 - Task 8.0a — protocol v1.3 (decisions D14–D19: page-1 rule, threshold grid and rule, speed with 4 workers, dashboards,
   clean commit, new baseline): **merged** 2026-12-24 (PR #87, squash 1ee0a9c), tag `protocol-v1.3`.
 - Task 8.0b — campaign profiles: **merged** 2026-12-24 (PR #88, squash 5c5fc2c). Profiles `detection`, `detection-short`, `detection-noisy`,
@@ -19,10 +19,45 @@ Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0d (adminis
   need the tag `m8-freeze` for `hidden-test` and `none`. Checks: 1,120 tools tests passed (30 new, with a fake shop and a
   fake Elasticsearch), lint, compose config. **Not run yet against the real shop or Elasticsearch** (stack down; `hide`
   changes the shop database): first real use with D1 (Task 8.0g).
-- Task 8.0d — "No results" for a signed-in administrator: branch `fix/admin-search-claim`. **Not an administrator bug**: the event of
+- Task 8.0d — "No results" for a signed-in administrator: **merged** 2026-12-24 (PR #90, squash b53cc1f). **Not an administrator bug**: the event of
   that search (2026-12-18 00:48:36) says `odoo_fallback`; Elasticsearch missed the 0.5 s limit on a first search. Not reproduced
   on the campaign stack (4 queries, 4 times each, administrator and anonymous). One module test added, 152 passed; the report's
   source is corrected, **`main.pdf` is not rebuilt**. The slow first search goes to 8.0e.
+- Task 8.0e — speed with 4 workers: **merged** 2026-12-25 (PR #91, squash abd2d0b). Diagnostic run `shoppers-speed-20261225T044516Z` (clean commit,
+  nothing else running): search page p95 **385 ms** (target < 1 s), Elasticsearch p95 64 ms, 0 failures; the reported figures come
+  from Task 8.4. Fixed: synonyms lost after an Elasticsearch restart, library imported inside the first search, payment line
+  created twice under concurrency, Elasticsearch not warm at the start of a campaign. Ranking unchanged (0 of 300 dev top 10s).
+  **The demo commit ea22b94 does not have the synonym fix**: after starting the demo, change or add one synonym rule in Odoo.
+- Task 8.0f — dashboard timing: **merged** 2026-12-25 (PR #92, squash af8087d). `shop eval dashboards`. **Target missed by all 8 dashboards** (medians in
+  `results/summary/dashboard-load.md`), also without data: Kibana's own page start; panels unchanged. Measured on the project
+  `lost-demand-dash` (volume `lost-demand-dash_es-data`, 3.6 GB, a copy of the demo's; can be deleted when the supervisor agrees).
+  Campaigns now refuse to start on battery.
+- Task 8.0g — campaign D1 (`shoppers-detection-20261225T150504Z`, develop af8087d, 9,454 searches, 0 failures, 0 fallbacks): table and full grid in
+  `results/summary/detection-hidden-dev-traffic-1.md`. The rule picks *a* = 2, *b* = 3, *r* = 0.5. ***c* is undecided by the data**: 2 products of
+  the out-of-stock set had any demand, F1 = 0 at 5, 10 and 15; the tie rule gives 15. Hidden products published again (19,869).
+- Task 8.1 — freeze (supervisor, 2026-12-25: "Approve, freeze with 15"): *a* = 2, *b* = 3, *r* = 0.5, *c* = 15 are the module's defaults (19.0.0.12.1, ADR-010).
+  Tag `m8-freeze` on the merge commit. After it: no change of search, thresholds or shopper models without a new freeze.
+- Task 8.3 (D3 only) — **done** 2026-12-25, run `shoppers-detection-20261225T162239Z` (git 4cf3a6f, tag `m8-freeze`): recall **0.522** (236 of 452,
+  target 0.8 **missed**), precision **0.744** (67 of 90), F1 0.614; 9,916 searches, 0 fallbacks, 1 failed request of 32,354 (Locust exit code 1).
+  Table `results/summary/detection-hidden-test-traffic-1.md`. No excess flags yet: they need the control D2.
+- Task 8.2 — **done** 2026-12-26. Test set and test-typo each run once (PR #97 for the tool; runs `ndcg-test-http-20261226T182011Z`,
+  `ndcg-test-typo-http-20261226T183344Z`): `results/summary/ndcg-test-http.md`, `ndcg-test-typo-http.md`. **Never run them again.** Misses analysis
+  (worst queries per engine) and figures: with 8.6.
+- Task 8.3 — **done** 2026-12-26. D2 control, D4, D5, D6: `results/summary/detection-spread.md` and one table per campaign. Recall target 0.8
+  missed everywhere; with noisy shoppers almost nothing is found. Hidden products published again after each campaign.
+- Tasks 8.4, 8.5 — **done** 2026-12-26: speed and outage `results/summary/speed.md` (targets met), freshness (targets met). One speed run and the first
+  probes were on battery: discarded and repeated. The virtual machine's clock is 3 to 6 % slow: see `results.md` §6.
+- Task 8.6 — `docs/evaluation/results.md` written. **Scope review (supervisor, 2026-12-26): M9 kept, M10 dropped**, described as future work. Then the
+  promotion `develop` → `main` and the tag `m8-evaluation`. The LaTeX report does not have the new results yet.
+- **After every restore, rebuild the index** (`uv run shop index rebuild`): the restore does not reset the stock flags in Elasticsearch.
+- Task 8.6a — report updated (frozen thresholds, D1, D3, speed, dashboards, ERP parts and access rights) and `docs/report/demo/erp-demo.md`.
+- **Evening of 2026-12-25 (supervisor):** only D3 runs, beside the report update and the ERP slides; then the laptop is for the demo video. D2,
+  D4–D6, 8.2 (its breakdowns are not written yet; the protocol wants them tried on dev first), 8.4, 8.5 and M9 come after the ERP exam, at full length.
+- **Standing order (supervisor, 2026-12-24): "Yes, merge and continue"**: M8 and M9 PRs are merged into `develop` when CI passes, no
+  "go" between tasks. Stop for: the freeze (8.1), protocol changes, results that look wrong, the scope review (8.6).
+- M9 is written on stacked branches (`feat/autocomplete`, `feat/asked-for-full`, `feat/facets`; worktree `local/worktrees/m9`), Odoo tests not
+  run. **Do not merge them before the M8 campaigns end**: the measured version must not change.
+- Snapshot `m8-ready` (campaign stack): baseline, module upgraded, index rebuilt, one payment line, 0 orders. Restore takes ~8 min.
 - **Campaign stack** (2026-12-24): Compose project `lost-demand-m8` with its own volumes, same ports, so only one stack runs at a
   time. Use it with `COMPOSE_PROJECT_NAME=lost-demand-m8`. It holds `baseline-catalog` restored, the module upgraded (19.0.0.12.0)
   and the index rebuilt. The demo's volumes (`odoo-search-lost-demand_*`) are not changed. **Demo commit: ea22b94.**
@@ -1291,8 +1326,7 @@ Updated: 2026-12-24 — **M8 started** (evaluation campaign). Task 8.0d (adminis
 - **Supervisor, 2026-12-24:** finish M8 and M9 now, and keep what the demo, the report and the presentation need. So: all work runs on
   the campaign stack; the demo database and events, `main.pdf`, `images/stills/` and the film files stay untouched; no key
   rotation before the exam (Saturday 2026-12-26). For the demo: check out ea22b94, then `uv run shop up` without `COMPOSE_PROJECT_NAME`.
-- **Next task: 8.0e** (speed with 4 workers, and the slow first search), then 8.0f, 8.0g, the freeze (8.1) and the campaigns.
-- Dashboard loads before 2027-01-10 (the replayed events leave "last 30 days" in mid-January).
+- **Next task (after the ERP exam): 8.3, campaigns D2 and D4–D6**, then 8.2, 8.4, 8.5 and the scope review (8.6).
 - Never delete `docs/report/latex/main.pdf` and `images/stills/`: git-ignored, only on this laptop.
 - Run the scenario from the repository folder `odoo-search-lost-demand` (from its parent folder `uv` finds no `shop`).
 - Agent note: run `shop lint` as the very last step before committing, after the docs and the report kit

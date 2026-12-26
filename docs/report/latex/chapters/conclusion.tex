@@ -13,21 +13,25 @@ reaches the search in about one second, and a shopper's event reaches Elasticsea
 the targets of 60 and 10 seconds. The shop keeps working when Elasticsearch is down, and the events carry no
 personal data. On the ERP side, the lost-demand job turns the events into restock proposals and draft purchase
 orders that the buyer approves in Odoo; the whole loop works end to end, and the system's own part of it takes
-about 18 seconds. On the Big Data side, 10.2 million real REES46 events were replayed at about 1,900 events per
+about 18 seconds. On products that we hid on purpose, the job found 52\,\% of them, and 74\,\% of its reports were
+right. On the Big Data side, 10.2 million real REES46 events were replayed at about 1,900 events per
 second and are explored in Kibana.
 
 \paragraph{Limits.} We report these limits as they are:
 \begin{itemize}
   \item \textbf{Development results only.} The search-quality numbers come from the development queries. The hidden
-  test queries have not been run, and the detection has not yet been evaluated on the hidden products. The volume run and the full-loop run are informal readings, made on a working copy with uncommitted changes.
+  test queries have not been run. The volume run and the full-loop run are informal readings, made on a working copy with uncommitted changes.
+  \item \textbf{Detection below its target.} The recall is 0.52 against a target of 0.8. It comes from one run of 45 minutes
+  with simulated shoppers; the control and the repetitions are still to come.
   \item \textbf{Synthetic data.} Prices, stock, categories and vendors are synthetic. The virtual shoppers follow a
   model whose rates are assumptions: they are a simulation, not real customers.
-  \item \textbf{Speed.} The readings are informal, on one development laptop. Under 50 virtual shoppers the search
-  page p95 was 9.1 s, far above the 1-second target, and three of the eight dashboards take more than 5 seconds to
-  open on a cold start.
+  \item \textbf{Speed.} The readings come from one development laptop. Under 50 virtual shoppers the search page p95 was
+  9.1 s in a first informal run, most likely with Odoo in development mode (one process). With 4 Odoo workers, and
+  without the replayed events, a diagnostic run gives 0.385 s, under the 1-second target; the final speed runs are still to come. All eight dashboards take more than 5 seconds to open on a cold start
+  (medians from 5.75 to 7.95 s).
   \item \textbf{Sold-out products.} Under the in-stock-first rule (FR3), a product that has been sold out for long
   is no longer found, so its demand stays invisible to the detection (FR8).
-  \item \textbf{The event pipeline.} None of the four designs we measured met every limit we had set in advance;
+  \item \textbf{The event pipeline.} None of the options we measured met every limit we had set in advance;
   we chose one and recorded the trade-off (Chapter~4).
   \item \textbf{Shop owners' needs.} The planned interviews with shop owners were cancelled; their needs come from
   public sources only.
@@ -36,6 +40,6 @@ second and are explored in Kibana.
   ``No results'' for words it cannot match.
 \end{itemize}
 
-\paragraph{Next steps.} The evaluation campaign comes first: search quality on the hidden test queries, detection
-of the hidden products, speed, freshness and volume, measured once. Then the shop extras (autocomplete, filters and
+\paragraph{Next steps.} The rest of the evaluation campaign comes first: search quality on the hidden test queries, the
+control and robustness campaigns of the detection, speed, freshness and volume. Then the shop extras (autocomplete, filters and
 the full ``customers asked for'' list) and, if time allows, semantic search.

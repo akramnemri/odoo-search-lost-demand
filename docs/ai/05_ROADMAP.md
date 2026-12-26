@@ -46,7 +46,7 @@ read docs/progress/STATUS.md
 | M7 | REES46 replay (FR12) | 7 | Must | Tag `m7-replay` |
 | M8 | Evaluation campaign (spec §11) | 8 | Must | Results report, scope review, tag `m8-evaluation` |
 | M9 | Shop extras (FR4, FR5, FR10) | 9 | Should | Tag `m9-extras` |
-| M10 | Semantic search (FR13) | 10 | Could | Tag `m10-semantic` |
+| M10 | Semantic search (FR13), **dropped 2026-12-26** | 10 | Could | – |
 | M11 | Pilot, report, presentation | 11 | Must | Final release tag |
 
 Order rationale: the spec's order is kept. Two things are pulled earlier on purpose:
@@ -477,9 +477,10 @@ Each one is a bounded task with its own "go" and PR. Until the ERP exam (2026-12
 - 8.0c — `shop eval hide --apply|--revert`, detection scoring with the threshold grid, time to detection. Stack not needed to build it.
 - 8.0d — Bug: a signed-in administrator gets "No results" in the shop search. Result: not an administrator bug, a slow first search
   answered by Odoo (fallback); a test locks "administrator = shopper", the slow first search goes to 8.0e.
-- 8.0e — Speed: cause of the slow search page with 4 workers; one round of fixes that leave the ranking unchanged.
-- 8.0f — Scripted dashboard load times; cheaper panels for the slow dashboards.
-- 8.0g — Demo database saved, new baseline, campaign D1, proposed thresholds.
+- 8.0e — Speed: cause of the slow search page with 4 workers; one round of fixes that leave the ranking unchanged. Result: with 4
+  workers the target is met without a speed fix; the round went to four defects the run uncovered (engineering log, 8.0e).
+- 8.0f — Scripted dashboard load times. Result: all 8 miss 5 s, because of Kibana's own page start, so no panel was changed.
+- 8.0g — New baseline (`m8-ready`), campaign D1, proposed thresholds. Demo database untouched: the campaigns use their own stack.
 - Autocomplete typos: left to Task 9.1 (not measured in M8).
 
 ### Task 8.1 — Freeze [SUPERVISOR]
@@ -529,6 +530,8 @@ the report says which version was measured).
 ---
 
 # M10 — Semantic search (Could): FR13
+
+> **Dropped** by the supervisor at the M8 scope review, 2026-12-26 (reason: `docs/evaluation/results.md` §8). Kept as future work.
 
 **Goal:** an optional embedding-based search beside keyword search, compared fairly.
 **Exit criteria:** hybrid engine available behind a setting; dev-set comparison recorded; test-set result reported as an addendum
