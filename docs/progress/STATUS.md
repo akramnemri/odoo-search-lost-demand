@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). thresholds frozen (Task 8.1), tag `m8-freeze` on the merge commit; see "Next step"
+Updated: 2026-12-26 — **M8 in progress**: search quality (8.2) and detection campaigns (8.3) done; next: speed (8.4)
 
 ## Current position
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
@@ -40,6 +40,12 @@ Updated: 2026-12-25 — **M8 in progress** (evaluation campaign). thresholds fro
 - Task 8.3 (D3 only) — **done** 2026-12-25, run `shoppers-detection-20261225T162239Z` (git 4cf3a6f, tag `m8-freeze`): recall **0.522** (236 of 452,
   target 0.8 **missed**), precision **0.744** (67 of 90), F1 0.614; 9,916 searches, 0 fallbacks, 1 failed request of 32,354 (Locust exit code 1).
   Table `results/summary/detection-hidden-test-traffic-1.md`. No excess flags yet: they need the control D2.
+- Task 8.2 — **done** 2026-12-26. Test set and test-typo each run once (PR #97 for the tool; runs `ndcg-test-http-20261226T182011Z`,
+  `ndcg-test-typo-http-20261226T183344Z`): `results/summary/ndcg-test-http.md`, `ndcg-test-typo-http.md`. **Never run them again.** Misses analysis
+  (worst queries per engine) and figures: with 8.6.
+- Task 8.3 — **done** 2026-12-26. D2 control, D4, D5, D6: `results/summary/detection-spread.md` and one table per campaign. Recall target 0.8
+  missed everywhere; with noisy shoppers almost nothing is found. Hidden products published again after each campaign.
+- **After every restore, rebuild the index** (`uv run shop index rebuild`): the restore does not reset the stock flags in Elasticsearch.
 - Task 8.6a — report updated (frozen thresholds, D1, D3, speed, dashboards, ERP parts and access rights) and `docs/report/demo/erp-demo.md`.
 - **Evening of 2026-12-25 (supervisor):** only D3 runs, beside the report update and the ERP slides; then the laptop is for the demo video. D2,
   D4–D6, 8.2 (its breakdowns are not written yet; the protocol wants them tried on dev first), 8.4, 8.5 and M9 come after the ERP exam, at full length.
