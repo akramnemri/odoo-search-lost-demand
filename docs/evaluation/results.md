@@ -128,12 +128,12 @@ The list is in [protocol §10](protocol.md). The ones that matter most for readi
 
 ## 8. Scope review
 
-Decision of the supervisor, **open**.
+Decision of the supervisor, 2026-12-26: **M9 is kept, M10 is dropped**.
 
-| Milestone | State | Recommendation |
+| Milestone | State | Decision |
 |---|---|---|
 | M9, shop extras | the three features are written on branches; their Odoo tests have not been run, and the regression check on the dev queries and the speed remains | **keep** |
-| M10, semantic search | not started; needs a model, a new service and a new index | **drop**, and describe it as future work |
+| M10, semantic search | not started; needs a model, a new service and a new index | **dropped**, described as future work |
 
 Reason for dropping M10: it helps when the query and the product share no word. That is 19 of the 700 test queries (2.7 %), so even a
 perfect answer to all of them would raise the average by less than 0.03, for the most expensive remaining task on a 16 GB laptop.

@@ -1,10 +1,10 @@
 # STATUS
 
-Updated: 2026-12-26 — **M8 measured**, results in `docs/evaluation/results.md`; next: the scope review by the supervisor (8.6)
+Updated: 2026-12-26 — **M8 measured and reviewed**: M9 kept, M10 dropped (supervisor); release `m8-evaluation` in progress; next: M9
 
 ## Current position
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
-  (`docs/ai/05_ROADMAP.md`, M8). After M8: M9, M10 only if the M8 scope review keeps it, M11, E6 study, final report, v1.0.
+  (`docs/ai/05_ROADMAP.md`, M8). After M8: M9, M11, E6 study, final report, v1.0.
 - Task 8.0a — protocol v1.3 (decisions D14–D19: page-1 rule, threshold grid and rule, speed with 4 workers, dashboards,
   clean commit, new baseline): **merged** 2026-12-24 (PR #87, squash 1ee0a9c), tag `protocol-v1.3`.
 - Task 8.0b — campaign profiles: **merged** 2026-12-24 (PR #88, squash 5c5fc2c). Profiles `detection`, `detection-short`, `detection-noisy`,
@@ -47,8 +47,8 @@ Updated: 2026-12-26 — **M8 measured**, results in `docs/evaluation/results.md`
   missed everywhere; with noisy shoppers almost nothing is found. Hidden products published again after each campaign.
 - Tasks 8.4, 8.5 — **done** 2026-12-26: speed and outage `results/summary/speed.md` (targets met), freshness (targets met). One speed run and the first
   probes were on battery: discarded and repeated. The virtual machine's clock is 3 to 6 % slow: see `results.md` §6.
-- Task 8.6 — `docs/evaluation/results.md` written. **Open: the scope review (M9 keep, M10 drop are recommendations)**, then the promotion
-  `develop` → `main` and the tag `m8-evaluation`. The LaTeX report does not have the new results yet.
+- Task 8.6 — `docs/evaluation/results.md` written. **Scope review (supervisor, 2026-12-26): M9 kept, M10 dropped**, described as future work. Then the
+  promotion `develop` → `main` and the tag `m8-evaluation`. The LaTeX report does not have the new results yet.
 - **After every restore, rebuild the index** (`uv run shop index rebuild`): the restore does not reset the stock flags in Elasticsearch.
 - Task 8.6a — report updated (frozen thresholds, D1, D3, speed, dashboards, ERP parts and access rights) and `docs/report/demo/erp-demo.md`.
 - **Evening of 2026-12-25 (supervisor):** only D3 runs, beside the report update and the ERP slides; then the laptop is for the demo video. D2,
