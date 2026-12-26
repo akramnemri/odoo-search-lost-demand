@@ -241,6 +241,8 @@ def _environment(
         elasticsearch_version=lambda _: "9.5.5",
         now=lambda: next(clock),
         shop_setup=shop_setup,
+        warm=lambda _: 300,
+        on_battery=lambda: False,
     )
 
 
@@ -255,6 +257,7 @@ def test_run_writes_run_json_and_fails_on_failed_requests(
     assert meta["run_id"] == "shoppers-smoke-20261215T220000Z"
     assert meta["kind"] == "shoppers"
     assert meta["command"] == "uv run shop shoppers run --profile smoke"
+    assert meta["warm_queries"] == 0
     assert meta["config"]["profile"]["users"] == 5
     assert meta["seed"] == 20261025
     assert meta["shop_setup"]["odoo_workers"] == 0 and meta["shop_setup"]["async_emails"] is True
@@ -314,9 +317,19 @@ def test_speed_run_reports_the_measured_time_only(tmp_path: Path, capsys: pytest
     search = meta["measured"][0]
     assert (search["requests"], search["p50_ms"], search["p95_ms"]) == (2, 500, 700)
     assert meta["command"].endswith("--profile speed --traffic traffic-2")
+    assert meta["warm_queries"] == 300  # Elasticsearch warmed before a campaign (Task 8.0e)
     assert meta["config"]["traffic_stream"] == "traffic-2" and meta["shop_setup"]["odoo_workers"] == 4
     out = capsys.readouterr().out
     assert "measured after a warm-up of 120 s" in out and "informal" not in out
+
+
+def test_a_campaign_does_not_start_on_battery(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repo = _repo(tmp_path)
+    env = _environment(FakeWsl(repo, STATS_CSV), setup=LOAD_TEST)
+    env.on_battery = lambda: True
+    assert shoppers_run.run_shoppers(repo, "speed", "traffic-1", env) == 1
+    assert "battery" in capsys.readouterr().err
+    assert not list((repo / "results").glob("shoppers-*"))
 
 
 @pytest.mark.parametrize(
@@ -351,3 +364,38 @@ def test_other_profiles_run_with_an_unknown_setup(tmp_path: Path, capsys: pytest
     meta = json.loads((next((repo / "results").iterdir()) / "run.json").read_text(encoding="utf-8"))
     assert meta["shop_setup"] is None  # unknown is recorded as unknown
     assert "set-up not recorded: no answer" in capsys.readouterr().err
+
+
+def test_outage_profile_stops_and_starts_elasticsearch(tmp_path: Path) -> None:
+    from shoptools import outage
+
+    repo = _repo(tmp_path)
+    profiles = repo / shoppers_run.PROFILES_FILE
+    text = profiles.read_text(encoding="utf-8")
+    assert "outage_s = [300, 420]" in text
+    calls: list[str] = []
+    env = _environment(FakeWsl(repo, CLEAN_STATS), setup=LOAD_TEST)
+    env.outage_control = lambda _: outage.Control(
+        lambda: calls.append("stop"), lambda: calls.append("start"), lambda: True, lambda: 0.0
+    )
+
+    # Locust "ends" at once here: the outage never begins, and the run says so.
+    assert shoppers_run.run_shoppers(repo, "outage", env=env) == 1
+    meta = json.loads((next((repo / "results").iterdir()) / "run.json").read_text(encoding="utf-8"))
+    assert meta["outage"]["from_s"] == 420 and meta["outage"]["to_s"] == 540  # the warm-up is added
+    assert meta["outage"]["problem"] == "the run ended before the outage"
+    assert calls == []
+
+
+@pytest.mark.parametrize("bad", ["[300]", "[420, 300]", "[300, 600]", "[0, 60]"])
+def test_outage_must_be_inside_the_run_time(bad: str) -> None:
+    parsed = _parsed()
+    parsed["profiles"]["x"] = {
+        "description": "x",
+        "users": 1,
+        "spawn_rate": 1,
+        "run_time_s": 600,
+        "outage_s": json.loads(bad),
+    }
+    with pytest.raises(ShoppersRunError, match="outage_s"):
+        shoppers_run.parse_profiles(parsed)

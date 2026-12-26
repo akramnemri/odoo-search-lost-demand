@@ -103,6 +103,18 @@ class TestSynonyms(TransactionCase):
 
         self.assertEqual(len(self.pushed()), SEED_RULES)
 
+    def test_rules_the_index_does_not_apply_are_reloaded(self):
+        # Task 8.0e: after an Elasticsearch restart the set is right but the search ran without it.
+        self.Synonym._sync_to_search()
+        self.assertEqual(self.cluster.analyzer_reloads, 0)
+        self.cluster.synonyms_loaded = False
+
+        self.Synonym._sync_to_search()
+        self.Synonym._sync_to_search()
+
+        self.assertEqual(self.cluster.analyzer_reloads, 1)
+        self.assertEqual(len(self.cluster.synonyms.puts), 1)
+
     def test_elasticsearch_down_never_raises_and_shows_in_settings(self):
         self.cluster.down = True
 

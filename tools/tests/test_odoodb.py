@@ -13,7 +13,12 @@ import pytest
 from shoptools import odoodb, stack
 from shoptools.cli import main
 from shoptools.envfile import parse_env, set_env_value
-from shoptools.odoo_scripts.configure_shop import INTEGRATION_GROUPS, RESULT_PREFIX, configure_order_emails
+from shoptools.odoo_scripts.configure_shop import (
+    INTEGRATION_GROUPS,
+    RESULT_PREFIX,
+    configure_order_emails,
+    configure_payment,
+)
 from shoptools.odoodb import (
     Settings,
     SetupError,
@@ -380,6 +385,44 @@ def test_order_emails_go_to_the_cron() -> None:
 def test_order_emails_setting_fails_if_the_cron_stays_off() -> None:
     with pytest.raises(RuntimeError, match="stayed inactive"):
         configure_order_emails(_FakeEnv(links_cron=False))
+
+
+class _FakeProvider(SimpleNamespace):
+    """Reading `journal_id` creates the payment method line when there is none, as Odoo's compute does."""
+
+    def write(self, values: dict[str, object]) -> None:
+        self.__dict__.update(values)
+
+    @property
+    def journal_id(self) -> str:
+        self.lines[0] = self.lines[0] or 1
+        return "bank"
+
+
+def _payment_env(lines: int) -> tuple[dict, _FakeProvider]:
+    counter = [lines]
+    provider = _FakeProvider(id=6, state="disabled", is_published=False, lines=counter)
+
+    class Env(dict):
+        def ref(self, xml_id: str) -> _FakeProvider:
+            assert xml_id == "payment.payment_provider_demo"
+            return provider
+
+    model = SimpleNamespace(search_count=lambda domain: counter[0])
+    return Env({"account.payment.method.line": model}), provider
+
+
+def test_the_payment_line_exists_before_the_first_shopper_pays() -> None:
+    env, provider = _payment_env(lines=0)
+    configure_payment(env)
+    configure_payment(env)  # idempotent
+    assert (provider.state, provider.is_published, provider.lines) == ("test", True, [1])
+
+
+def test_two_payment_lines_are_refused() -> None:
+    env, _ = _payment_env(lines=2)
+    with pytest.raises(RuntimeError, match="2 payment method lines"):
+        configure_payment(env)
 
 
 def test_create_restarts_odoo_last(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

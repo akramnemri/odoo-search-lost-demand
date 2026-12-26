@@ -51,3 +51,13 @@ warmup_s = 120          # before the measured time, never in the reported figure
 run_time_s = 600        # the measured time
 traffic_streams = ["traffic-1", "traffic-2", "traffic-3"]
 odoo_workers = 4        # refused with another number, or without background order e-mails (protocol v1.3, D16)
+
+[profiles.outage]
+description = "Elasticsearch stopped for two of the ten measured minutes (E7)"
+users = 50
+spawn_rate = 5
+warmup_s = 120
+run_time_s = 600
+traffic_streams = ["traffic-1"]
+odoo_workers = 4
+outage_s = [300, 420]   # stopped and started again, in seconds of the measured time (minutes 5 and 7)
