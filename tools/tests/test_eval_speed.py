@@ -59,7 +59,7 @@ class FakeEs:
         for second in range(0, 730, 10):
             fallback = down[0] <= second < down[1]
             search = {"engine": speed.FALLBACK} if fallback else {"engine": "es_tuned_stock", "took_ms": 40}
-            hits.append({"_source": {"@timestamp": _iso(second), "search": search}})
+            hits.append({"_source": {"@timestamp": _iso(second + 1), "search": search}})
         return EsResponse(200, {"timed_out": False, "_shards": {"failed": 0}, "hits": {"hits": hits}})
 
 
@@ -82,7 +82,7 @@ def test_mean_and_range_without_the_warm_up(repo: Path) -> None:
 
     assert "| `r1` | traffic-1 | 60 | 200 | 200 | 200 | 200 | 40 | 0 of 60 | 0 of 60 |" in text
     assert "**300** (200–400)" in text and "**40** (40–40)" in text
-    assert "Target met in every repetition" in text
+    assert "Target met, clock error included, in every repetition" in text
     assert "outage" not in text.split("## Speed")[1]
 
 
@@ -91,7 +91,7 @@ def test_a_slow_repetition_misses_the_target(repo: Path) -> None:
 
     assert _run(repo, ["r1", "slow"]) == 0
     text = (repo / speed.SUMMARY_FILE).read_text(encoding="utf-8")
-    assert "Target missed in at least one repetition" in text
+    assert "Target missed, clock error included, in at least one repetition" in text
 
 
 def test_outage_before_during_and_after(repo: Path) -> None:
@@ -103,7 +103,7 @@ def test_outage_before_during_and_after(repo: Path) -> None:
     assert "| Before | 300 | 30 | 200 | 200 | 0 of 30 | es_tuned_stock 30 |" in text
     assert "| 150 | 15 | 200 | 200 | 0 of 15 | odoo_fallback 15 |" in text
     assert "| After | 150 | 15 | 200 | 200 | 0 of 15 | es_tuned_stock 12, odoo_fallback 3 |" in text
-    assert "came 20.0 s after Elasticsearch answered again" in text
+    assert "came 21.0 s after Elasticsearch answered again" in text
 
 
 @pytest.mark.parametrize(
@@ -140,3 +140,28 @@ def test_refused_runs(repo: Path, capsys) -> None:
 def test_nothing_is_written_from_a_changed_folder(repo: Path) -> None:
     assert _run(repo, ["r1"], git=SHA + "-dirty") == 0
     assert not (repo / speed.SUMMARY_FILE).exists()
+
+
+def test_a_slow_clock_is_corrected() -> None:
+    """The shoppers' clock counts 100 s while 105 s pass, with one step back of the wall clock."""
+    walls = [START.timestamp() + 1.05 * second for second in range(101)]
+    clock = speed.Clock(walls, [float(second) for second in range(101)])
+
+    assert clock.slowness == pytest.approx(1.05)
+    assert clock.offset(START + timedelta(seconds=52.5)) == pytest.approx(50)
+    assert clock.offset(START - timedelta(seconds=3)) == pytest.approx(-3)
+    assert clock.offset(START + timedelta(seconds=107)) == pytest.approx(102)
+
+
+def test_the_clock_error_can_miss_the_target(repo: Path) -> None:
+    folder = repo / "results" / "drift"
+    _write(repo, "drift", "speed", "traffic-5", 960.0)
+    rows = [",".join(request_log.COLUMNS)]
+    for second in range(0, 730, 10):
+        rows.append(f"{second},{_iso((second + 0.96) * 1.05)},GET,{speed.SEARCH_ROW},960,0")
+    (folder / request_log.FILE_NAME).write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    assert _run(repo, ["drift"]) == 0
+    text = (repo / speed.SUMMARY_FILE).read_text(encoding="utf-8")
+    assert "ran 5.0% to 5.0% slower" in text and "**1,008 ms**" in text
+    assert "Target missed" in text
