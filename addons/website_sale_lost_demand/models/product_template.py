@@ -58,7 +58,9 @@ class ProductTemplate(models.Model):
         if options.get("lost_demand_brand"):
             detail["base_domain"].append([("brand", "=ilike", escape_psql(options["lost_demand_brand"]))])
         if options.get("lost_demand_in_stock"):
-            detail["base_domain"].append(["|", ("is_storable", "=", False), ("qty_available", ">", 0)])
+            # sudo: a visitor may not read stock quantities; only which products have some leaves the subquery.
+            in_stock = self.sudo()._search(["|", ("is_storable", "=", False), ("qty_available", ">", 0)])
+            detail["base_domain"].append([("id", "in", in_stock)])
         return detail
 
     @api.model_create_multi
