@@ -1,8 +1,8 @@
 """`shop eval detection-spread`: the detection campaigns side by side (protocol §5.3, Task 8.3).
 
-Reads the `detection.json` that `shop eval detection` left in each run folder and compares the campaigns at the
-same length: D3 (its curve at 20 minutes and its end), D4 and D5, with the minimum, mean and maximum of the three,
-and D6 (noisy shoppers) apart. No scoring is done here.
+Reads the `detection.json` that `shop eval detection` left in each run folder and compares the campaigns at
+the same length: D3 (its curve at 20 minutes and its end), D4 and D5, with the minimum, mean and maximum of
+the three, and D6 (noisy shoppers) apart. No scoring is done here.
 """
 
 from __future__ import annotations
@@ -86,8 +86,8 @@ def render(main: Campaign, seeds: Sequence[Campaign], noisy: Campaign, command: 
         "Frozen thresholds, hidden-test set. Definitions: `docs/evaluation/protocol.md` §5.2–5.3. "
         "Stock levels and shoppers are synthetic.",
         "",
-        "| Campaign | Run | Minutes | Recall (hidden products) | Hidden queries | Precision (reported queries) "
-        "| F1 |",
+        "| Campaign | Run | Minutes | Recall (hidden products) | Hidden queries "
+        "| Precision (reported queries) | F1 |",
         "|---|---|---:|---:|---:|---:|---:|",
         _row(main.name, main, last),
         *(_row(campaign.name, campaign, MINUTES) for campaign in (main, *seeds)),

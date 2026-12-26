@@ -447,3 +447,15 @@ Measured on a copy of the demo's Elasticsearch volume (Compose project `lost-dem
 |---|---|---|---|
 | The out-of-stock signal could not be tuned: 2 products of the out-of-stock set received any view, click or add-to-cart in 45 min, none reached *c* = 5 | the shop shows in-stock products first (FR3), so shoppers rarely reach a sold-out product; 11 of the 15 events on sold-out products in D1 are purchases, probably the ones that took the last item | *c* rests on the tie rule, not on evidence; the signal needs a product that sells out while people still ask for it, as in the full-loop scenario | two features can work against each other: a good stock rule in the search hides the demand the job looks for |
 | The laptop left mains power twice during D1 (5 s, and 2 min 20 s around minute 18) | loose charger | search page p95 453 ms in those 5 minutes instead of about 300; no fallback, no failure. Detection counts events, so D1 is kept | the power check at the start does not see a cut during the run |
+
+## M8 — Tasks 8.2 and 8.3 (test set, campaigns D2–D6)
+
+Results: `results/summary/ndcg-test-http.md`, `ndcg-test-typo-http.md`, `detection-spread.md`, `detection-none-traffic-1.md`. The recall target
+(0.8) is missed in every campaign, and the noisy shoppers bring it close to zero: the unsatisfied-search signal relies on shoppers **not**
+clicking, so shoppers who click on anything hide it. The noisy run also shows recall falling between minutes 15 and 20: later clicks lift the
+answered share of a query and take it out of the report. Nothing was tuned after the freeze.
+
+| Problem | Cause | Consequence | Lesson |
+|---|---|---|---|
+| After a snapshot restore, 26 products were sold out in the search index and in stock in the database (1,854 against 1,828) | the restore replaces the database, not the product index; the index kept the stock of the earlier purchases | found during the dev trial of 8.2. The index is now rebuilt after every restore: the test-set runs and D4–D6 are clean. **D2 and D3 ran before this was known**, so their index may have held a few wrong stock flags (not measured); the search only ranks such products lower, it does not remove them. Listed as a limit in `results.md` | a baseline is every store the measurement reads, not only the database |
+| D2 reports 55 queries although nothing is hidden, 22 of them neither hidden nor out of stock | real queries with weak results look the same as missing products | precision must be read with the excess flags; the buyer checks a proposal before ordering | a control run is what shows this |
