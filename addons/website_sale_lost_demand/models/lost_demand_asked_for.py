@@ -1,5 +1,5 @@
-"""Basic "customers asked for" entries (Task 6.3b; the full FR10 list is Task 9.3): what shoppers asked for
-and the shop could not give them, as a to-do list for the buyer.
+"""The "customers asked for" list (Task 6.3b, completed in Task 9.3, FR10): what shoppers asked for and the
+shop could not give them, as a to-do list for the buyer.
 
 Written by the lost-demand job (models/lost_demand_run.py), after the proposals:
 - `query`: a normalized query with a zero-result or an unsatisfied signal in the run (one entry per query,
@@ -12,20 +12,49 @@ with "In the latest run" off. No threshold of its own: those of the detection (W
 States (docs/ai/02_CODING_STANDARDS.md §14): `new -> handled | ignored`, `handled -> new`.
 - Mark handled (buyer, wizard/asked_for_handle.py): says what was done (synonym, published, restocked, product
   created, other with a note).
-- Ignore (buyer): final in this basic version.
+- Ignore (buyer): final.
 - Back to new: the buyer's "Reopen", or the job when a run whose window starts after the handling detects
   the entry again (the demand came back; events from before the handling never reopen it, as for dismissed
   proposals).
+
+Candidates (Task 9.3): for a query, the products of the full catalog that match it best, unpublished and
+sold-out ones included: the answer may already be in the catalog. Found by the shop's own search, for new and
+reopened entries by the job and on demand by "Find products"; Elasticsearch down only means no candidates.
+
+Actions that mark the entry handled by themselves (Task 9.3): "Add synonym" when the rule is saved, "Publish"
+on a candidate, "Create product" when the product is saved (context key ASKED_FOR_KEY). Each needs the user's
+own Odoo rights on synonyms or products; an entry never gives more.
 
 Signals are the job's evidence (read-only); these entries are the buyer's work list. Nobody creates them by
 hand.
 """
 
+import logging
+
 from odoo import Command, api, fields, models
 from odoo.exceptions import UserError
 
+from ..services.config import ConfigError
+from ..services.es_client import DeadlineExceeded, describe_error
 from ..services.lost_demand import trend
+from ..services.product_index import PRODUCTS
+from ..services.query_builder import (
+    ES_TUNED,
+    MalformedResponse,
+    SearchFilters,
+    build_search,
+    clean_query,
+    hit_ids,
+)
+from . import res_config_settings
 from .lost_demand_run import to_odoo
+
+_logger = logging.getLogger(__name__)
+# Context key of the synonym and product forms opened from an entry: the entry their creation answers.
+ASKED_FOR_KEY = "lost_demand_asked_for_id"
+MAX_CANDIDATES = 5
+JOB_CANDIDATE_ENTRIES = 50  # entries the job looks up in one run: the largest first
+CANDIDATE_TIMEOUT_SECONDS = 5.0
 
 QUERY_KINDS = ("zero_result_query", "unsatisfied_query")
 PRODUCT_KIND = "out_of_stock_demand"
@@ -51,6 +80,24 @@ class LostDemandAskedFor(models.Model):
     label = fields.Char(compute="_compute_label", string="Asked for")
     product_tmpl_id = fields.Many2one(
         "product.template", string="Product", readonly=True, ondelete="set null"
+    )
+    candidate_ids = fields.Many2many(
+        "product.template",
+        "lost_demand_asked_for_candidate_rel",
+        string="Products in the catalog",
+        readonly=True,
+        context={"active_test": False},
+        help="Products of the full catalog that match the search best, unpublished and sold-out included.",
+    )
+    candidate_count = fields.Integer(
+        string="Candidates", compute="_compute_candidate_count", store=True, aggregator=None
+    )
+    unpublished_candidate_count = fields.Integer(
+        string="Not on the shop",
+        compute="_compute_candidate_count",
+        store=True,
+        aggregator=None,
+        help="Candidates that are not published: publishing one may be enough.",
     )
     signal_ids = fields.Many2many("lost_demand.signal", string="Signals", readonly=True)
     state = fields.Selection(
@@ -104,6 +151,53 @@ class LostDemandAskedFor(models.Model):
         for entry in self:
             entry.state_order = order.get(entry.state, 9)
 
+    @api.depends("candidate_ids", "candidate_ids.is_published")
+    def _compute_candidate_count(self):
+        for entry in self:
+            entry.candidate_count = len(entry.candidate_ids)
+            entry.unpublished_candidate_count = len(
+                entry.candidate_ids.filtered(lambda product: not product.is_published)
+            )
+
+    # --- candidates in the full catalog (Task 9.3) ---
+
+    def _find_candidates(self):
+        """Look up the query entries of `self`; False when Elasticsearch could not answer (nothing raised)."""
+        entries = self.filtered(lambda entry: entry.kind == "query" and clean_query(entry.key))
+        if not entries:
+            return True
+        website = self.env["website"].search([], limit=1)
+        filters = SearchFilters(website_id=website.id, published_only=False)
+        bodies = [
+            build_search(ES_TUNED, clean_query(entry.key), filters, MAX_CANDIDATES) for entry in entries
+        ]
+
+        def search(client):
+            return [
+                hit_ids(getattr(answer, "body", answer))
+                for answer in (client.search(index=PRODUCTS.alias, body=body) for body in bodies)
+            ]
+
+        errors = (ConfigError, DeadlineExceeded, MalformedResponse)
+        try:
+            service = res_config_settings.get_es_service()
+            errors = (*errors, *service.client_errors())
+            found = service.admin_call(search, CANDIDATE_TIMEOUT_SECONDS)
+        except errors as error:
+            _logger.warning("No products looked up for the asked-for list: %s", describe_error(error))
+            return False
+        for entry, ids in zip(entries, found, strict=True):
+            products = self.env["product.template"].browse(ids).exists()
+            if products != entry.candidate_ids:
+                entry.candidate_ids = [Command.set(products.ids)]
+        return True
+
+    def action_find_candidates(self):
+        if not self:
+            raise UserError(self.env._("Select the searches to look up."))
+        if not self._find_candidates():
+            raise UserError(self.env._("The search engine does not answer now. Try again in a minute."))
+
     # --- made by the job ---
 
     @api.model
@@ -144,6 +238,7 @@ class LostDemandAskedFor(models.Model):
         products = self.env["product.template"].browse(int(i) for i in no_vendor_ids).exists()
         counts = {"created": 0, "reopened": 0}
         new_values = []
+        reopened = self.browse()
         for (kind, key), found_values in found.items():
             values = {
                 "detected": True,
@@ -174,9 +269,12 @@ class LostDemandAskedFor(models.Model):
             if entry.state == "handled" and entry.decided_on and entry.decided_on < window_start:
                 values.update(state="new", reopened_count=entry.reopened_count + 1)
                 counts["reopened"] += 1
+                reopened |= entry
             entry.write(values)
-        self.create(new_values)
+        created = self.create(new_values)
         counts["created"] = len(new_values)
+        wanted = (created | reopened).filtered(lambda entry: entry.kind == "query")
+        wanted.sorted(key=lambda entry: (-entry.value, entry.key))[:JOB_CANDIDATE_ENTRIES]._find_candidates()
         missing = self.browse(entry.id for identity, entry in stored.items() if identity not in found)
         missing.filtered("detected").write({"detected": False})
         return counts
@@ -225,6 +323,42 @@ class LostDemandAskedFor(models.Model):
         if action_taken == "other" and not (note or "").strip():
             raise UserError(self.env._("Say what was done in the note."))
         self._decide("handled", action_taken, note)
+
+    def _open_form(self, model, name, context):
+        self.ensure_one()
+        self._check_state({"new"}, self.env._("handled"))
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": model,
+            "name": name,
+            "view_mode": "form",
+            "target": "new" if model == "lost_demand.synonym" else "current",
+            "context": {ASKED_FOR_KEY: self.id, **context},
+        }
+
+    def action_add_synonym(self):
+        """The rule form with the shopper's words filled in; saving it marks this entry handled."""
+        return self._open_form(
+            "lost_demand.synonym",
+            self.env._("Add synonym"),
+            {"default_terms": self.key, "default_note": self.env._("Customers asked for: %s", self.key)},
+        )
+
+    def action_create_product(self):
+        """The product form with the shopper's words as its name; saving it marks this entry handled."""
+        return self._open_form(
+            "product.template",
+            self.env._("Create product"),
+            {"default_name": self.key, "default_type": "consu", "default_is_storable": True},
+        )
+
+    @api.model
+    def _answered_by(self, action_taken, record):
+        """A synonym or product was created from an entry's form: mark that entry handled. Only the entry
+        named by the context, only while it is new; sudo is not used, so the user must be a buyer."""
+        entry = self.browse(self.env.context.get(ASKED_FOR_KEY)).exists()
+        if entry and entry.state == "new" and entry.has_access("write"):
+            entry._handle(action_taken, record.display_name)
 
     def action_ignore(self):
         if not self:

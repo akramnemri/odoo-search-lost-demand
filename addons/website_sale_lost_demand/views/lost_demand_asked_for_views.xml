@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-Basic "customers asked for" entries (Task 6.3b; the full FR10 list is Task 9.3): Purchase > Lost demand >
+"Customers asked for" entries (Task 6.3b, completed in Task 9.3, FR10): Purchase > Lost demand >
 Customers asked for. Queries that found nothing useful and out-of-stock products without a vendor, made by the
 lost-demand job (models/lost_demand_asked_for.py), never by hand. Buyers mark them handled (saying what was done),
 ignore them, or reopen a handled one.
@@ -17,6 +17,8 @@ ignore them, or reopen a handled one.
                             groups="purchase.group_purchase_user"/>
                     <button name="action_ignore" type="object" string="Ignore"
                             groups="purchase.group_purchase_user"/>
+                    <button name="action_find_candidates" type="object" string="Find products"
+                            groups="purchase.group_purchase_user"/>
                 </header>
                 <field name="label"/>
                 <field name="kind"/>
@@ -24,6 +26,8 @@ ignore them, or reopen a handled one.
                 <field name="sessions" optional="show"/>
                 <field name="trend" widget="badge" optional="show"
                        decoration-danger="trend == 'up'" decoration-success="trend == 'down'"/>
+                <field name="candidate_count" optional="show"/>
+                <field name="unpublished_candidate_count" optional="show"/>
                 <field name="last_seen" optional="show"/>
                 <field name="detected" optional="hide"/>
                 <field name="action_taken" optional="show"/>
@@ -43,6 +47,12 @@ ignore them, or reopen a handled one.
                             invisible="state != 'new'" groups="purchase.group_purchase_user"/>
                     <button name="action_ignore" type="object" string="Ignore"
                             invisible="state != 'new'" groups="purchase.group_purchase_user"/>
+                    <button name="action_add_synonym" type="object" string="Add synonym"
+                            invisible="state != 'new' or kind != 'query'" groups="base.group_system"/>
+                    <button name="action_create_product" type="object" string="Create product"
+                            invisible="state != 'new' or kind != 'query'" groups="product.group_product_manager"/>
+                    <button name="action_find_candidates" type="object" string="Find products"
+                            invisible="kind != 'query'" groups="purchase.group_purchase_user"/>
                     <button name="action_reopen" type="object" string="Reopen"
                             invisible="state != 'handled'" groups="purchase.group_purchase_user"/>
                     <field name="state" widget="statusbar" statusbar_visible="new,handled"/>
@@ -73,6 +83,21 @@ ignore them, or reopen a handled one.
                             <field name="last_run_id"/>
                         </group>
                     </group>
+                    <separator string="Products in the catalog" invisible="kind != 'query'"/>
+                    <field name="candidate_ids" readonly="1" invisible="kind != 'query'"
+                           context="{'lost_demand_asked_for_id': id}">
+                        <list>
+                            <field name="name"/>
+                            <field name="default_code" optional="show"/>
+                            <field name="brand" optional="show"/>
+                            <field name="list_price"/>
+                            <field name="qty_available" string="On hand"/>
+                            <field name="is_published" string="On the shop"/>
+                            <button name="action_lost_demand_publish" type="object" string="Publish"
+                                    invisible="is_published" groups="product.group_product_manager"/>
+                        </list>
+                    </field>
+                    <separator string="Signals"/>
                     <field name="signal_ids" readonly="1">
                         <list>
                             <field name="kind"/>
@@ -109,6 +134,12 @@ ignore them, or reopen a handled one.
                 <filter name="products" string="Products without vendor" domain="[('kind', '=', 'product')]"/>
                 <separator/>
                 <filter name="detected" string="In the latest run" domain="[('detected', '=', True)]"/>
+                <separator/>
+                <filter name="rising" string="Rising" domain="[('trend', '=', 'up')]"/>
+                <filter name="unpublished" string="Product not on the shop"
+                        domain="[('unpublished_candidate_count', '>', 0)]"/>
+                <filter name="no_candidate" string="Nothing in the catalog"
+                        domain="[('kind', '=', 'query'), ('candidate_count', '=', 0)]"/>
                 <group>
                     <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
                     <filter name="group_kind" string="Kind" context="{'group_by': 'kind'}"/>
