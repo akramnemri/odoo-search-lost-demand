@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from services import suggestions
 from services.query_builder import MalformedResponse, SearchFilters
 from services.suggestions import (
     MIN_SESSIONS,
@@ -139,7 +140,7 @@ def test_words_as_typed_come_before_words_that_look_alike() -> None:
     popular = lines[1]
     typed, typo = popular["query"]["dis_max"]["queries"]
     assert typed["constant_score"]["filter"]["multi_match"]["type"] == "bool_prefix"
-    assert "fuzziness" in typo["constant_score"]["filter"]["match"]["query"]
+    assert typo["constant_score"]["filter"]["match"]["query"]["fuzziness"] == "AUTO:4,8"
     assert typed["constant_score"]["boost"] > typo["constant_score"]["boost"]
     assert popular["sort"][0] == "_score"  # the number of sessions only decides between equals
     products = lines[3]["query"]["bool"]["must"][0]["bool"]["should"]

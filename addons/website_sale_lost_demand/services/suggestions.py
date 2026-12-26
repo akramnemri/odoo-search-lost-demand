@@ -30,6 +30,8 @@ MAX_QUERIES = 2000
 MAX_WORDS = 6  # longer searches are too particular to suggest
 CANDIDATES = 30  # products asked for: Odoo's own rules may remove some before the few are shown
 MIN_LETTERS = 2
+# Two typos from 8 letters on (AUTO: from 6): a half-typed "headph" must not suggest searches for "head".
+POPULAR_FUZZINESS = "AUTO:4,8"
 AS_TYPED = 1000  # added to the score of the words as typed: above any relevance score of a typo match
 
 SETTINGS = {"number_of_shards": 1, "number_of_replicas": 0}
@@ -139,7 +141,7 @@ def refresh(client: Any, now: datetime) -> int:
 # --- the search bar -----------------------------------------------------------------------------------------
 
 
-def _typed(text: str, field: str, words_field: str) -> dict[str, dict[str, Any]]:
+def _typed(text: str, field: str, words_field: str, fuzziness: str = "AUTO") -> dict[str, dict[str, Any]]:
     """Two ways to match: the words as typed so far, and complete words with a typo."""
     return {
         "typed": {
@@ -152,7 +154,7 @@ def _typed(text: str, field: str, words_field: str) -> dict[str, dict[str, Any]]
         },
         "typo": {
             "match": {
-                words_field: {"query": text, "operator": "and", "fuzziness": "AUTO", "prefix_length": 1}
+                words_field: {"query": text, "operator": "and", "fuzziness": fuzziness, "prefix_length": 1}
             }
         },
     }
@@ -164,7 +166,7 @@ def _first(query: dict[str, Any], boost: int) -> dict[str, Any]:
 
 def _popular_query(text: str) -> dict[str, Any]:
     """Only two scores, as typed or with a typo: the number of sessions decides inside each."""
-    match = _typed(text, "query", "query")
+    match = _typed(text, "query", "query", POPULAR_FUZZINESS)
     return {"dis_max": {"queries": [_first(match["typed"], AS_TYPED), _first(match["typo"], 1)]}}
 
 
