@@ -961,6 +961,46 @@ Elasticsearch stopped & Odoo answers the search & Odoo answers the search, the f
 \paragraph{Limits.} The virtual shoppers use neither the suggestions nor the filters. Because the search almost always finds
 something, the matching products of an entry can be far from the request: the buyer judges.
 
+\section{Usefulness: what shop owners ask for}\label{sec:usefulness}
+No shop owner could test the system, so we studied public sources instead. The method was written and saved before any post was read:
+eight fixed searches on the Shopify Community and on the Odoo forum, posts of the last five years, and a list of codes. Reddit was
+planned too, but it refuses automated reading. Of 160 results, \textbf{14 posts} come from an online shop and
+describe not knowing what customers search for or what to restock. Table~\ref{tab:needs} gives the needs we found, and how far the module answers
+them on the demo.
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabularx}{\linewidth}{L{4.2cm}L{1.1cm}YL{1.8cm}}
+\toprule
+\textbf{Need} & \textbf{Posts} & \textbf{What the module gives} & \textbf{Verdict}\\ \midrule
+Which products to reorder, and how much & 10 & Proposals with a quantity, but only for products already sold out; no sales history & Partly met\\ \rowline
+Demand for sold-out products & 2 & A list sorted by demand, without the customers who asked for a notice & Partly met\\ \rowline
+Trend over time & 2 & Demand against the previous period, not the sales & Partly met\\ \rowline
+Words typed on Google & 2 & Nothing: outside the project & Not met\\ \rowline
+Requests for products not sold & 1 & The searches that fail, but no request form for the customer & Partly met\\ \bottomrule
+\end{tabularx}
+\caption{Needs found in 14 public posts (a post can have several)}
+\label{tab:needs}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{images/stills/S11.2-proposals.png}
+\caption{Restock proposals on the demo: the answer to the most frequent need, for sold-out products only}
+\label{fig:e6-proposals}
+\end{figure}
+
+The result is less favorable than we hoped. Most of these owners want to know what to reorder \textbf{before} a product runs out, from
+its sales. Our module sees another part of the demand: what shoppers look for and cannot buy. No post asks for the list of searches
+without results. We also read the documentation of Algolia, Doofinder, Shopify and Searchanise: all four report these
+searches, and in the pages we read none turns them into purchase proposals. The module adds this link, but the posts do not show that owners ask for it.
+
+\paragraph{Limits.} The posts are few, and 12 of the 14 are about Shopify. They show that a need exists, not how common it is. They were selected and coded with an
+AI assistant, without a second independent coder. The posts, the reasons for leaving the others out and the pages read are in the
+repository (\texttt{docs/pilot/}).
+
 \section{Summary of the test results}
 Table~\ref{tab:tests-summary} compares the results with the targets that were fixed before the measurements, and gives the automatic tests
 that run on every change of the code (counts of 27 December 2026).
@@ -981,6 +1021,7 @@ Product change visible in the search index, p95 & 1.24 s & $<$ 60 s & \met\\ \ro
 Events stored & 10.2 million & $\ge$ 10 million & \met\\ \rowline
 Dashboards, median loading time & 5.75 to 7.95 s, 8 of 8 above 5 s & $<$ 5 s & \missed\\ \rowline
 Elasticsearch stopped for 2 minutes & 0 of 1,656 requests failed & no failure & \met\\ \rowline
+Usefulness, 14 public posts & 5 needs: none fully met, 4 partly met, 1 not met & none set & --\\ \rowline
 Full lost-demand loop & closed end to end, 18.26 s without the buyer's steps & works & \met\\ \rowline
 Tests of the tools & 1,204 passed & all pass & \met\\ \rowline
 Tests of the event pipeline & 70 passed & all pass & \met\\ \rowline

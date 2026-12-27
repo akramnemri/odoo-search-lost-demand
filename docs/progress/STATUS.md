@@ -1,8 +1,10 @@
 # STATUS
 
-Updated: 2026-12-27 — **M8 and M9 released** (`m8-evaluation`, `m9-extras`); **M11 in progress**: final report updated and redesigned; next: E6 usefulness study, fresh-machine test, v1.0
+Updated: 2026-12-27 — **M8 and M9 released** (`m8-evaluation`, `m9-extras`); **M11 in progress**: final report and E6 usefulness study done; next: fresh-machine test, v1.0
 
 ## Current position
+- **Task 11.2 — usefulness study E6** (2026-12-27): `docs/pilot/e6-results.md`. 14 posts, 5 needs: 0 met, 4 partly met, 1 not met; 10 posts ask
+  what to reorder, none asks for the searches without results. **To do by the supervisor:** check the coding in `docs/pilot/e6-needs.csv`.
 - **M11 — final report** (2026-12-27): M8 results and M9 features added, ClassicThesis design, three M9 screenshots. PDF only on the laptop
   (`docs/report/latex/main.pdf`, git-ignored). No exam, defense or deadline is left (supervisor): quality first.
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6

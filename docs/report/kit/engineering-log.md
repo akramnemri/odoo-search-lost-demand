@@ -485,3 +485,5 @@ answered share of a query and take it out of the report. Nothing was tuned after
 |---|---|---|---|
 | ClassicThesis did not compile: `scrtime.sty` not found | current KOMA-Script no longer ships this file; the template only needs it for draft pages | `main.tex` marks it as loaded | read what a missing file is for before looking for a replacement |
 | Large empty spaces after the change of template | every figure and table was pinned with `[H]` | floats may move inside their section (`placeins`) | refer to figures by number, never by "below" |
+| E6: all Odoo forum posts first looked "outside the dates" | the page keeps its question one level deeper than expected, so the date was empty, and an empty date failed the test | read the right level; the log now separates "not readable" from "outside the dates" | when a filter removes everything, check the filter first |
+| E6: some forum pages came back empty | the site slows down fast readers | retry, one request every 3 s | keep unreadable pages in the log instead of dropping them |
