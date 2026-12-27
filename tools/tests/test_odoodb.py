@@ -98,6 +98,7 @@ def test_odoo_steps_run_in_the_odoo_container_with_its_config() -> None:
         "website_sale_stock",
         "purchase_stock",
         "payment_demo",
+        "website_sale_lost_demand",  # our module: the catalog import needs its `brand` field
     ]
 
 

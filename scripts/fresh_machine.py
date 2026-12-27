@@ -1,7 +1,8 @@
-"""Run the README's quick start exactly as written, on a machine that has nothing of the project (Task 11.1).
+"""Run the README's quick start exactly as written, on a machine with nothing of the project (Task 11.1).
 
-A code block is part of the test when the line above it is `<!-- fresh-machine: title -->`. Every command runs in
-a new login shell, as in a new terminal. The first failure stops the test. Used by .github/workflows/fresh-machine.yml.
+A code block is part of the test when the line above it is `<!-- fresh-machine: title -->`. Every command
+runs in a new login shell, as in a new terminal. The first failure stops the test.
+Used by .github/workflows/fresh-machine.yml.
 
 Usage: python3 scripts/fresh_machine.py [--list]
 """
