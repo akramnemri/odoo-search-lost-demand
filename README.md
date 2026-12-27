@@ -140,6 +140,9 @@ vendors are invented. The dashboards fill up as you use the shop; "Volume" stays
 | `data/`, `results/` | Datasets and run outputs (git-ignored, except instructions and summaries) |
 | `docs/` | Architecture, decisions (ADRs), setup, evaluation, report |
 
+The report, the slides, the two films and the raw results of the measurements are files of the
+[release v1.0](https://github.com/akramnemri/odoo-search-lost-demand/releases/tag/v1.0).
+
 ## Data and attribution
 
 Datasets are never committed. See [`data/README.md`](data/README.md).
