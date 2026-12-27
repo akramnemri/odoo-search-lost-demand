@@ -63,7 +63,7 @@ outside the shop, and its reports stay in Algolia's dashboard: nothing is create
 
 Figure~\ref{fig:algolia} shows Algolia's home page.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
   \centering
   \includegraphics[width=0.85\linewidth]{stills/algolia-home.png}
   \caption{Algolia, a hosted search service (home page, \texttt{www.algolia.com}, 18 December 2026)}
@@ -78,7 +78,7 @@ connected to the shop's stock and purchases.
 
 Figure~\ref{fig:doofinder} shows Doofinder's home page.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
   \centering
   \includegraphics[width=0.85\linewidth]{stills/doofinder-home.png}
   \caption{Doofinder, a site search platform for online shops (home page, \texttt{www.doofinder.com}, 18 December 2026)}
@@ -88,18 +88,18 @@ Figure~\ref{fig:doofinder} shows Doofinder's home page.
 \subsection{Critique of the existing solutions}
 Table~\ref{tab:existing} compares the two solutions on the needs of a small shop.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.3}
 \small
-\begin{tabularx}{\linewidth}{|X|*{2}{>{\centering\arraybackslash}p{3.2cm}|}}
-\hline
-\rowcolor{lightblue}\textbf{Criterion} & \logo{algolia}\ \textbf{Algolia} & \textbf{Doofinder}\\ \hline
-Tolerates typos and synonyms & Yes & Yes\\ \hline
-Shows searches with no result & Yes & Yes\\ \hline
-Free & Small free plan only & Free trial only\\ \hline
-Data stays in the shop & No & No\\ \hline
-Connects failed searches to stock and purchases & No & No\\ \hline
+\begin{tabularx}{\linewidth}{Y*{2}{>{\centering\arraybackslash}p{3.2cm}}}
+\toprule
+\textbf{Criterion} & \logo{algolia}\ \textbf{Algolia} & \textbf{Doofinder}\\ \midrule
+Tolerates typos and synonyms & Yes & Yes\\ \rowline
+Shows searches with no result & Yes & Yes\\ \rowline
+Free & Small free plan only & Free trial only\\ \rowline
+Data stays in the shop & No & No\\ \rowline
+Connects failed searches to stock and purchases & No & No\\ \bottomrule
 \end{tabularx}
 \caption{Comparison of the existing solutions}
 \label{tab:existing}
@@ -130,7 +130,7 @@ search and purchasing. The solution does four things:
 Finally, we \textbf{prove} the results with numbers: search quality on real shopper queries, detection accuracy,
 speed and freshness. Figure~\ref{fig:loop} shows the loop.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[node distance=0.6cm and 0.9cm]
   \node[box, text width=2.6cm] (search) {\textbf{1. Search}\\ the shopper searches the shop};
@@ -156,24 +156,25 @@ The project was split into \textbf{milestones}. Each milestone has one goal (for
 the milestones follows the dependencies: the search must exist before its events can be recorded, and the events
 must exist before lost demand can be detected. Table~\ref{tab:milestones} gives the milestones.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.25}
 \small
-\begin{tabularx}{\linewidth}{|p{0.9cm}|X|p{3.4cm}|}
-\hline
-\rowcolor{lightblue}\textbf{No.} & \textbf{Milestone} & \textbf{State}\\ \hline
-M0 & Environment and repository: tools, GitHub repository, automatic checks & Done\\ \hline
-M1 & Docker stack, Odoo module skeleton, debugging in PyCharm & Done, 14 Nov 2026\\ \hline
-M2 & Datasets, evaluation protocol, catalog import into Odoo & Done, 19 Nov 2026\\ \hline
-M3 & Search engine: product index, search with fallback, tuning, synonyms & Done, 28 Nov 2026\\ \hline
-M4 & Events and Kibana dashboards & Done, 4 Dec 2026\\ \hline
-M5 & Virtual shoppers & Done, 16 Dec 2026\\ \hline
-M6 & Lost-demand detection and restock proposals & Done, 17 Dec 2026\\ \hline
-M7 & REES46 event replay & Done, 17 Dec 2026\\ \hline
-M8 & Evaluation campaign & In progress: tools built, thresholds frozen on 25 Dec 2026\\ \hline
-M9--M10 & Extras if time allows: autocomplete, filters, full ``customers asked for'' list, semantic search & Planned\\ \hline
-M11 & Final report and presentation & In progress\\ \hline
+\begin{tabularx}{\linewidth}{L{0.9cm}YL{3.4cm}}
+\toprule
+\textbf{No.} & \textbf{Milestone} & \textbf{State}\\ \midrule
+M0 & Environment and repository: tools, GitHub repository, automatic checks & Done\\ \rowline
+M1 & Docker stack, Odoo module skeleton, debugging in PyCharm & Done, 14 Nov 2026\\ \rowline
+M2 & Datasets, evaluation protocol, catalog import into Odoo & Done, 19 Nov 2026\\ \rowline
+M3 & Search engine: product index, search with fallback, tuning, synonyms & Done, 28 Nov 2026\\ \rowline
+M4 & Events and Kibana dashboards & Done, 4 Dec 2026\\ \rowline
+M5 & Virtual shoppers & Done, 16 Dec 2026\\ \rowline
+M6 & Lost-demand detection and restock proposals & Done, 17 Dec 2026\\ \rowline
+M7 & REES46 event replay & Done, 17 Dec 2026\\ \rowline
+M8 & Evaluation campaign & Done, 26 Dec 2026\\ \rowline
+M9 & Shop extras: search suggestions, filters, full ``customers asked for'' list & Done, 27 Dec 2026\\ \rowline
+M10 & Semantic search & Dropped after the scope review, future work\\ \rowline
+M11 & Final report and last checks & In progress\\ \bottomrule
 \end{tabularx}
 \caption{The milestones of the project}
 \label{tab:milestones}
@@ -183,14 +184,13 @@ Every task follows the same steps:
 \begin{enumerate}
   \item A short written plan: the files to change, the parts of Odoo that are extended, the tests and the risks.
   \item The work is done on its own Git branch.
-  \item Automatic checks run on every change: code style, more than 1,100 tests of the tools, 170 tests of the
+  \item Automatic checks run on every change: code style, more than 1,200 tests of the tools, 191 tests of the
   Odoo module against a real Elasticsearch, and a code quality analysis (SonarCloud).
   \item A manual test in the real shop, then the merge.
 \end{enumerate}
 
-At the end of each milestone, a \textbf{regression check} rebuilds the whole system from nothing (empty
-databases, new containers) and checks that everything built so far still works: start-up time, catalog import,
-search, fallback, freshness and search quality. Every important choice is written down in a short decision record
+At the end of each milestone, a \textbf{regression check} goes through everything built so far: installation on an empty
+database, catalog import, search, fallback, freshness, the lost-demand loop and search quality. Every important choice is written down in a short decision record
 (ADR) in the repository, and every number in this report comes from a script and a recorded run.
 
 \section{Conclusion}

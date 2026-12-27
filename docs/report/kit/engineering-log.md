@@ -478,3 +478,14 @@ answered share of a query and take it out of the report. Nothing was tuned after
 | Typing "headph" suggested "Essential Oils for Health" | a look-alike word is rare, so its score was above the constant score of a prefix match | the words as typed get a fixed bonus above any score | try suggestions on the real catalog: the unit tests were all green |
 | Every request from Windows took 2 s more in a timing script | `localhost` is tried on IPv6 first and times out | measure on `127.0.0.1` | a constant extra delay is the client's, not the server's |
 | A module upgrade "succeeded" in one second | Git Bash rewrote `/etc/odoo/odoo.conf` into a Windows path, and the output was filtered | `MSYS_NO_PATHCONV=1`, then check the installed version in the database | check the state after a command, not only its silence |
+
+## M11 — final report
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| ClassicThesis did not compile: `scrtime.sty` not found | current KOMA-Script no longer ships this file; the template only needs it for draft pages | `main.tex` marks it as loaded | read what a missing file is for before looking for a replacement |
+| Large empty spaces after the change of template | every figure and table was pinned with `[H]` | floats may move inside their section (`placeins`) | refer to figures by number, never by "below" |
+| E6: all Odoo forum posts first looked "outside the dates" | the page keeps its question one level deeper than expected, so the date was empty, and an empty date failed the test | read the right level; the log now separates "not readable" from "outside the dates" | when a filter removes everything, check the filter first |
+| E6: some forum pages came back empty | the site slows down fast readers | retry, one request every 3 s | keep unreadable pages in the log instead of dropping them |
+| On a new machine the catalog import failed: field `brand` unknown | `shop db create` never installed our module; the laptop had it from the first milestones | the command installs it; `fresh-machine.yml` runs the README's own commands on an empty machine | a setup that works on the computer where it was built proves nothing: test it on an empty one |
+| The README's lost-demand example showed nothing | the made-up words "zzqx plumbus" are close to real ones for a typo-tolerant search: 100 products | a word tried first, `qwxzvkjq` | try every example of a guide, not only its commands |

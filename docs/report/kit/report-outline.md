@@ -22,3 +22,6 @@ material already is.
 
 Appendices worth keeping in mind: the evaluation protocol, the version table, the override list, the run
 metadata format (`04` §12).
+
+**State, 2026-12-27.** The report is written in `docs/report/latex/` (4 chapters, ClassicThesis design) with the results of M8 and the
+features of M9. The usefulness study E6 is in chapter 4 (section "Usefulness"). The fresh-machine test (`docs/setup/ENVIRONMENT.md`) is section 4.9.

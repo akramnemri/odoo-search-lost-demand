@@ -1,8 +1,17 @@
 # STATUS
 
-Updated: 2026-12-27 — **M8 released** (`m8-evaluation`); **M9 merged into `develop`**, regression checks passed (`docs/report/notes/M9.md`); next: try-out by the supervisor, release `m9-extras`, then M11
+Updated: 2026-12-27 — **M8 and M9 released** (`m8-evaluation`, `m9-extras`); **M11 in progress**: final report, E6 usefulness study and fresh-machine test done; **v1.0 prepared**, waiting for the supervisor to release it
 
 ## Current position
+- **Task 11.5 — version 1.0** (2026-12-27): final checks passed, `docs/report/notes/M11.md`; changelog, report section 4.9, tools version 1.0.0. After the
+  release: nothing planned. Open for the supervisor: the coding in `docs/pilot/e6-needs.csv`.
+- **Task 11.1 — fresh-machine test** (2026-12-27, PR #112): README rewritten and tested on new GitHub machines, by a workflow that runs its
+  commands and by a separate testing agent in two Codespaces rounds (`docs/setup/ENVIRONMENT.md`). Fixed: `shop db create` now installs our
+  module. Not covered: a new Windows computer.
+- **Task 11.2 — usefulness study E6** (2026-12-27): `docs/pilot/e6-results.md`. 14 posts, 5 needs: 0 met, 4 partly met, 1 not met; 10 posts ask
+  what to reorder, none asks for the searches without results. **To do by the supervisor:** check the coding in `docs/pilot/e6-needs.csv`.
+- **M11 — final report** (2026-12-27): M8 results and M9 features added, ClassicThesis design, three M9 screenshots. PDF only on the laptop
+  (`docs/report/latex/main.pdf`, git-ignored). No exam, defense or deadline is left (supervisor): quality first.
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
   (`docs/ai/05_ROADMAP.md`, M8). After M8: M9, M11, E6 study, final report, v1.0.
 - Task 8.0a — protocol v1.3 (decisions D14–D19: page-1 rule, threshold grid and rule, speed with 4 workers, dashboards,
