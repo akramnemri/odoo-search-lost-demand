@@ -554,6 +554,7 @@ the report says which version was measured).
 **Exit criteria:** fresh-machine setup proven; E6 study recorded; report and slides validated by the supervisor; final tag.
 
 ### Task 11.1 — Fresh-machine setup test [HUMAN]
+- Done 2026-12-27 on new GitHub machines, no second laptop being available (supervisor): `docs/setup/ENVIRONMENT.md`, "macOS / Linux".
 - On a second laptop (or a clean user account): follow the README only, time each step, run the doctor, fix every gap in docs or scripts.
 
 ### Task 11.2 — Usefulness study from public sources (E6, protocol v1.2)

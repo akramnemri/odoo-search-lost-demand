@@ -1,0 +1,45 @@
+# Can a stranger set the project up from the README alone? (Task 11.1)
+# scripts/fresh_machine.py runs the commands of README.md on a new GitHub machine; nothing is installed or cached
+# beforehand, so a step missing from the README makes this test fail. Not run on every pull request: it downloads
+# about 3.5 GB. It runs when a file of the setup path changes, or by hand.
+name: Fresh machine
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - README.md
+      - scripts/fresh_machine.py
+      - .github/workflows/fresh-machine.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fresh-machine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  readme:
+    name: README on a new machine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Follow the README
+        run: python3 scripts/fresh_machine.py
+      # What a visitor would see; the doctor has already checked the services.
+      - name: Search the shop
+        run: |
+          curl -sSf --max-time 30 "http://127.0.0.1:8069/shop?search=headphnes" -o page.html
+          products=$(grep -c 'oe_product_cart' page.html || true)
+          echo "Search \"headphnes\": $products product cards" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$products" -gt 0
+      - name: Show the stack state and logs
+        if: failure()
+        run: |
+          docker compose ps -a || true
+          docker compose logs --no-color --tail 80 || true
+          df -h / && free -m
