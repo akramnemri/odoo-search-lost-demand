@@ -8,7 +8,10 @@ the Odoo 19 Community ERP whose search runs on Elasticsearch, with typo toleranc
 first. Every search, click, add-to-cart and purchase is recorded as an event and shown on live Kibana dashboards.
 A scheduled job then finds the lost demand (searches with no result, searches nobody clicks on, and wanted
 products that are out of stock) and turns it into restock proposals that the buyer approves in Odoo. The results are
-measured with real public data: the Amazon ESCI shopping queries and the REES46 events.
+measured with real public data: the Amazon ESCI shopping queries and the REES46 events. On 700 test queries, the
+search scores 0.547 NDCG@10 against 0.309 for Odoo's own search, 95\,\% of the search pages load in 318 ms with 50 shoppers, and no
+request fails when Elasticsearch stops. The detection finds 52\,\% of the products that were hidden on purpose, below its
+target of 80\,\%, and 74\,\% of its reports are right.
 
 \textbf{Keywords:} ERP, Odoo, Elasticsearch, Kibana, Big Data, e-commerce search, lost demand.
 
@@ -23,6 +26,9 @@ tolérance aux fautes de frappe, synonymes et produits en stock en premier. Chaq
 et achat est enregistré comme un événement et affiché sur des tableaux de bord Kibana en temps réel. Une tâche
 planifiée détecte ensuite la demande perdue (recherches sans résultat, recherches sans clic, produits demandés en
 rupture de stock) et la transforme en propositions de réapprovisionnement validées par l'acheteur dans Odoo. Les
-résultats sont mesurés avec des données publiques réelles : les requêtes Amazon ESCI et les événements REES46.
+résultats sont mesurés avec des données publiques réelles : les requêtes Amazon ESCI et les événements REES46. Sur 700
+requêtes de test, la recherche obtient un NDCG@10 de 0,547 contre 0,309 pour celle d'Odoo, 95\,\% des pages de recherche
+s'affichent en 318 ms avec 50 acheteurs simulés, et aucune requête n'échoue quand Elasticsearch s'arrête. La détection retrouve 52\,\% des
+produits cachés volontairement, en dessous de l'objectif de 80\,\%, et 74\,\% de ses signalements sont corrects.
 
 \textbf{Mots-clés :} ERP, Odoo, Elasticsearch, Kibana, Big Data, recherche e-commerce, demande perdue.

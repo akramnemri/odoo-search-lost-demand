@@ -478,3 +478,10 @@ answered share of a query and take it out of the report. Nothing was tuned after
 | Typing "headph" suggested "Essential Oils for Health" | a look-alike word is rare, so its score was above the constant score of a prefix match | the words as typed get a fixed bonus above any score | try suggestions on the real catalog: the unit tests were all green |
 | Every request from Windows took 2 s more in a timing script | `localhost` is tried on IPv6 first and times out | measure on `127.0.0.1` | a constant extra delay is the client's, not the server's |
 | A module upgrade "succeeded" in one second | Git Bash rewrote `/etc/odoo/odoo.conf` into a Windows path, and the output was filtered | `MSYS_NO_PATHCONV=1`, then check the installed version in the database | check the state after a command, not only its silence |
+
+## M11 — final report
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| ClassicThesis did not compile: `scrtime.sty` not found | current KOMA-Script no longer ships this file; the template only needs it for draft pages | `main.tex` marks it as loaded | read what a missing file is for before looking for a replacement |
+| Large empty spaces after the change of template | every figure and table was pinned with `[H]` | floats may move inside their section (`placeins`) | refer to figures by number, never by "below" |

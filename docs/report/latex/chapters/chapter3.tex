@@ -15,18 +15,18 @@ the justification of our choices.
 \subsection{Comparison criteria}
 Each technology is judged with the same six technical criteria (Table~\ref{tab:criteria}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.3}
-\begin{tabularx}{\linewidth}{|p{3cm}|X|}
-\hline
-\rowcolor{lightblue}\textbf{Criterion} & \textbf{What we check}\\ \hline
-Performance & Speed of a search or a query, and the load it puts on the laptop (memory, processor).\\ \hline
-Scalability & Can it grow from thousands to millions of products and events without a new design?\\ \hline
-Security & Passwords, user rights, network exposure, and keeping shoppers' data private.\\ \hline
-Integration & How easily it works with Odoo 19 and with the other tools, through Python and HTTP.\\ \hline
-Maintenance & Documentation, community, upgrades, and how much setup and code it needs from a student team.\\ \hline
-Costs & License price and hardware needs. The budget of the project is zero, on one laptop.\\ \hline
+\begin{tabularx}{\linewidth}{L{3cm}Y}
+\toprule
+\textbf{Criterion} & \textbf{What we check}\\ \midrule
+Performance & Speed of a search or a query, and the load it puts on the laptop (memory, processor).\\ \rowline
+Scalability & Can it grow from thousands to millions of products and events without a new design?\\ \rowline
+Security & Passwords, user rights, network exposure, and keeping shoppers' data private.\\ \rowline
+Integration & How easily it works with Odoo 19 and with the other tools, through Python and HTTP.\\ \rowline
+Maintenance & Documentation, community, upgrades, and how much setup and code it needs from a student team.\\ \rowline
+Costs & License price and hardware needs. The budget of the project is zero, on one laptop.\\ \bottomrule
 \end{tabularx}
 \caption{Comparison criteria}
 \label{tab:criteria}
@@ -36,18 +36,18 @@ Costs & License price and hardware needs. The budget of the project is zero, on 
 The module of our course is about ERP, and the shop needs sales, stock and purchases in one place.
 Table~\ref{tab:cmp-erp} compares three open-source ERPs that include an online shop.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.3}
-\begin{tabularx}{\linewidth}{|p{3cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|}
-\hline
-\rowcolor{lightblue}\textbf{Criterion} & \logo{odoo}\ \textbf{Odoo 19 Community} & \logo{erpnext}\ \textbf{ERPNext} & \logo{dolibarr}\ \textbf{Dolibarr}\\ \hline
-Performance & Fast for a small shop & Fast for a small shop & Fast for a small shop \\ \hline
-Scalability & Grows with more workers and modules & Grows with more workers & Made for small companies \\ \hline
-Security & User groups and access rules & Roles and permissions & User rights \\ \hline
-Integration & Python, JSON-2 API; the shop is linked to stock and purchase & Python, REST API & PHP; a smaller online shop \\ \hline
-Maintenance & Large community; changes by inheritance without editing the core & Active community & Active community \\ \hline
-Costs & Free (LGPL) & Free (GPL) & Free (GPL) \\ \hline
+\begin{tabularx}{\linewidth}{L{3cm}>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+\textbf{Criterion} & \logo{odoo}\ \textbf{Odoo 19 Community} & \logo{erpnext}\ \textbf{ERPNext} & \logo{dolibarr}\ \textbf{Dolibarr}\\ \midrule
+Performance & Fast for a small shop & Fast for a small shop & Fast for a small shop \\ \rowline
+Scalability & Grows with more workers and modules & Grows with more workers & Made for small companies \\ \rowline
+Security & User groups and access rules & Roles and permissions & User rights \\ \rowline
+Integration & Python, JSON-2 API; the shop is linked to stock and purchase & Python, REST API & PHP; a smaller online shop \\ \rowline
+Maintenance & Large community; changes by inheritance without editing the core & Active community & Active community \\ \rowline
+Costs & Free (LGPL) & Free (GPL) & Free (GPL) \\ \bottomrule
 \end{tabularx}
 \caption{Comparison of open-source ERP platforms}
 \label{tab:cmp-erp}
@@ -61,20 +61,20 @@ module, without touching Odoo's code. It is also written in Python, like our too
 Table~\ref{tab:cmp-search} compares the search engines that could replace Odoo's own search. Odoo's own search is
 included as the reference: it searches the database with simple text matching.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.3}
 \small
-\begin{tabularx}{\linewidth}{|p{2.2cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|}
-\hline
-\rowcolor{lightblue}\textbf{Criterion} & \logo{elasticsearch}\newline\textbf{Elastic\-search} & \logo{opensearch}\newline\textbf{Open\-Search} & \logo{apachesolr}\newline\textbf{Apache Solr} & \logo{meilisearch}\newline\textbf{Meili\-search} & \logo{postgresql}\newline\textbf{Odoo search (database)}\\ \hline
-Performance & Very fast, ranked results & Very fast, ranked results & Very fast, ranked results & Very fast & Simple text match, no ranking\\ \hline
-Scalability & Millions of documents and events & Millions of documents and events & Millions of documents & Made for search, not for millions of events & Limited by the shop's database\\ \hline
-Security & Passwords and roles in the free license & Passwords and roles & Passwords and roles & API keys & Inside Odoo\\ \hline
-Integration & Python client; Kibana; stores events too & Python client; own dashboards & No live dashboards & Search only & Built in\\ \hline
-Maintenance & Largest community; used in our course & Good community & More setup work & Very easy to start & Nothing to maintain\\ \hline
-Costs & Free (Basic license) & Free (Apache 2.0) & Free (Apache 2.0) & Free (MIT) & Free\\ \hline
-Typo tolerance, synonyms & Yes & Yes & Yes, with more setup & Yes & No\\ \hline
+\begin{tabularx}{\linewidth}{L{2.2cm}>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+\textbf{Criterion} & \logo{elasticsearch}\newline\textbf{Elastic\-search} & \logo{opensearch}\newline\textbf{Open\-Search} & \logo{apachesolr}\newline\textbf{Apache Solr} & \logo{meilisearch}\newline\textbf{Meili\-search} & \logo{postgresql}\newline\textbf{Odoo search (database)}\\ \midrule
+Performance & Very fast, ranked results & Very fast, ranked results & Very fast, ranked results & Very fast & Simple text match, no ranking\\ \rowline
+Scalability & Millions of documents and events & Millions of documents and events & Millions of documents & Made for search, not for millions of events & Limited by the shop's database\\ \rowline
+Security & Passwords and roles in the free license & Passwords and roles & Passwords and roles & API keys & Inside Odoo\\ \rowline
+Integration & Python client; Kibana; stores events too & Python client; own dashboards & No live dashboards & Search only & Built in\\ \rowline
+Maintenance & Largest community; used in our course & Good community & More setup work & Very easy to start & Nothing to maintain\\ \rowline
+Costs & Free (Basic license) & Free (Apache 2.0) & Free (Apache 2.0) & Free (MIT) & Free\\ \rowline
+Typo tolerance, synonyms & Yes & Yes & Yes, with more setup & Yes & No\\ \bottomrule
 \end{tabularx}
 \caption{Comparison of search engines}
 \label{tab:cmp-search}
@@ -90,18 +90,18 @@ shows nothing for 24\,\% of real queries (Section~\ref{sec:baseline-ref}).
 Odoo needs PostgreSQL: this choice is fixed. The real question is where to store the events of the shoppers
 (Table~\ref{tab:cmp-db}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.3}
-\begin{tabularx}{\linewidth}{|p{3cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|}
-\hline
-\rowcolor{lightblue}\textbf{Criterion} & \logo{postgresql}\ \textbf{PostgreSQL (Odoo's database)} & \logo{elasticsearch}\ \textbf{Elasticsearch data stream} & \logo{clickhouse}\ \textbf{ClickHouse}\\ \hline
-Performance & Slows the shop under many writes & Fast counts over time & Fast counts over time \\ \hline
-Scalability & Limited for millions of events & Time-based storage, grows easily & Grows easily \\ \hline
-Security & Already protected by Odoo & Passwords and roles & Passwords and roles \\ \hline
-Integration & Already there & Same engine as the search; read by Kibana & One more service and other dashboards \\ \hline
-Maintenance & Nothing new to learn & One engine for search and events & One more tool to learn and run \\ \hline
-Costs & Free & Free & Free \\ \hline
+\begin{tabularx}{\linewidth}{L{3cm}>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+\textbf{Criterion} & \logo{postgresql}\ \textbf{PostgreSQL (Odoo's database)} & \logo{elasticsearch}\ \textbf{Elasticsearch data stream} & \logo{clickhouse}\ \textbf{ClickHouse}\\ \midrule
+Performance & Slows the shop under many writes & Fast counts over time & Fast counts over time \\ \rowline
+Scalability & Limited for millions of events & Time-based storage, grows easily & Grows easily \\ \rowline
+Security & Already protected by Odoo & Passwords and roles & Passwords and roles \\ \rowline
+Integration & Already there & Same engine as the search; read by Kibana & One more service and other dashboards \\ \rowline
+Maintenance & Nothing new to learn & One engine for search and events & One more tool to learn and run \\ \rowline
+Costs & Free & Free & Free \\ \bottomrule
 \end{tabularx}
 \caption{Comparison of event storage options}
 \label{tab:cmp-db}
@@ -115,18 +115,18 @@ data stream keeps everything in one engine.
 
 Table~\ref{tab:cmp-dash} compares the dashboard tools.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.3}
-\begin{tabularx}{\linewidth}{|p{3cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|}
-\hline
-\rowcolor{lightblue}\textbf{Criterion} & \logo{kibana}\ \textbf{Kibana} & \logo{grafana}\ \textbf{Grafana} & \logo{metabase}\ \textbf{Metabase}\\ \hline
-Performance & Fast on large event data & Fast & Good for small data \\ \hline
-Scalability & Follows Elasticsearch & Many data sources & Made for SQL databases \\ \hline
-Security & Same users and roles as Elasticsearch & Own users & Own users \\ \hline
-Integration & Made for Elasticsearch; dashboards saved as files & Elasticsearch plugin & Made for SQL databases \\ \hline
-Maintenance & Same version as Elasticsearch & One more service & One more service \\ \hline
-Costs & Free (Basic license) & Free (AGPL) & Free (AGPL) \\ \hline
+\begin{tabularx}{\linewidth}{L{3cm}>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+\textbf{Criterion} & \logo{kibana}\ \textbf{Kibana} & \logo{grafana}\ \textbf{Grafana} & \logo{metabase}\ \textbf{Metabase}\\ \midrule
+Performance & Fast on large event data & Fast & Good for small data \\ \rowline
+Scalability & Follows Elasticsearch & Many data sources & Made for SQL databases \\ \rowline
+Security & Same users and roles as Elasticsearch & Own users & Own users \\ \rowline
+Integration & Made for Elasticsearch; dashboards saved as files & Elasticsearch plugin & Made for SQL databases \\ \rowline
+Maintenance & Same version as Elasticsearch & One more service & One more service \\ \rowline
+Costs & Free (Basic license) & Free (AGPL) & Free (AGPL) \\ \bottomrule
 \end{tabularx}
 \caption{Comparison of dashboard tools}
 \label{tab:cmp-dash}
@@ -139,18 +139,18 @@ dashboards can be exported as files and stored in Git with the code.
 Events must go from Odoo to Elasticsearch without slowing the shop and without being lost
 (Table~\ref{tab:cmp-transport}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.3}
-\begin{tabularx}{\linewidth}{|p{3cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|}
-\hline
-\rowcolor{lightblue}\textbf{Criterion} & \textbf{Outbox table + bulk sending (Python)} & \logo{logstash}\ \textbf{Logstash} & \logo{apachekafka}\ \textbf{Apache Kafka}\\ \hline
-Performance & About 1 s delay (measured) & Good & Very fast \\ \hline
-Scalability & Enough for our volume & Good & Very large volumes \\ \hline
-Security & No new open port & One more service & One more service to protect \\ \hline
-Integration & Inside our module & Needs a pipeline setup & Needs a connector \\ \hline
-Maintenance & Our own tested code & Java service that needs memory & Heavy on a laptop \\ \hline
-Costs & Free & Free & Free, but needs more memory \\ \hline
+\begin{tabularx}{\linewidth}{L{3cm}>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+\textbf{Criterion} & \textbf{Outbox table + bulk sending (Python)} & \logo{logstash}\ \textbf{Logstash} & \logo{apachekafka}\ \textbf{Apache Kafka}\\ \midrule
+Performance & About 1 s delay (measured) & Good & Very fast \\ \rowline
+Scalability & Enough for our volume & Good & Very large volumes \\ \rowline
+Security & No new open port & One more service & One more service to protect \\ \rowline
+Integration & Inside our module & Needs a pipeline setup & Needs a connector \\ \rowline
+Maintenance & Our own tested code & Java service that needs memory & Heavy on a laptop \\ \rowline
+Costs & Free & Free & Free, but needs more memory \\ \bottomrule
 \end{tabularx}
 \caption{Comparison of event transport options}
 \label{tab:cmp-transport}
@@ -164,17 +164,17 @@ measurements of the four pipeline options are in Section~\ref{sec:pipeline-ref}.
 
 Table~\ref{tab:cmp-load} compares the load-testing tools.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.3}
-\begin{tabularx}{\linewidth}{|p{3cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|}
-\hline
-\rowcolor{lightblue}\textbf{Criterion} & \logo{locust}\ \textbf{Locust} & \logo{apachejmeter}\ \textbf{Apache JMeter} & \logo{k6}\ \textbf{k6}\\ \hline
-Performance & Good & Good & Very good \\ \hline
-Scalability & Several workers & Several machines & Very high load \\ \hline
-Integration & Python: reuses our data readers & Java, XML test plans & JavaScript scripts \\ \hline
-Maintenance & Tests are plain Python code & Graphical editor, hard to review in Git & Simple scripts \\ \hline
-Costs & Free (MIT) & Free (Apache 2.0) & Free (AGPL) \\ \hline
+\begin{tabularx}{\linewidth}{L{3cm}>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+\textbf{Criterion} & \logo{locust}\ \textbf{Locust} & \logo{apachejmeter}\ \textbf{Apache JMeter} & \logo{k6}\ \textbf{k6}\\ \midrule
+Performance & Good & Good & Very good \\ \rowline
+Scalability & Several workers & Several machines & Very high load \\ \rowline
+Integration & Python: reuses our data readers & Java, XML test plans & JavaScript scripts \\ \rowline
+Maintenance & Tests are plain Python code & Graphical editor, hard to review in Git & Simple scripts \\ \rowline
+Costs & Free (MIT) & Free (Apache 2.0) & Free (AGPL) \\ \bottomrule
 \end{tabularx}
 \caption{Comparison of load-testing tools}
 \label{tab:cmp-load}
@@ -188,18 +188,18 @@ machines, while our project runs on one laptop and must start with one command.
 \subsection{Architectures considered}
 We considered three ways to organize the system (Table~\ref{tab:cmp-archi}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.3}
-\begin{tabularx}{\linewidth}{|p{2.6cm}|X|X|X|}
-\hline
-\rowcolor{lightblue}\textbf{Criterion} & \textbf{A. Separate search service beside Odoo} & \textbf{B. One Odoo module + Elasticsearch + Kibana} & \textbf{C. Big Data platform (Kafka, Spark, Hadoop)}\\ \hline
-Performance & One extra network step & Direct, inside the shop & Heavy for one laptop \\ \hline
-Scalability & High & Enough for millions of events & Very high \\ \hline
-Security & A new API to protect & Odoo users and rights & Many services to protect \\ \hline
-Integration & The shop page must call it & Inheritance of the shop & Far from Odoo \\ \hline
-Maintenance & Two code bases & One module, one test suite & Many tools to run \\ \hline
-Costs & Low & One laptop & Cluster or cloud needed \\ \hline
+\begin{tabularx}{\linewidth}{L{2.6cm}YYY}
+\toprule
+\textbf{Criterion} & \textbf{A. Separate search service beside Odoo} & \textbf{B. One Odoo module + Elasticsearch + Kibana} & \textbf{C. Big Data platform (Kafka, Spark, Hadoop)}\\ \midrule
+Performance & One extra network step & Direct, inside the shop & Heavy for one laptop \\ \rowline
+Scalability & High & Enough for millions of events & Very high \\ \rowline
+Security & A new API to protect & Odoo users and rights & Many services to protect \\ \rowline
+Integration & The shop page must call it & Inheritance of the shop & Far from Odoo \\ \rowline
+Maintenance & Two code bases & One module, one test suite & Many tools to run \\ \rowline
+Costs & Low & One laptop & Cluster or cloud needed \\ \bottomrule
 \end{tabularx}
 \caption{Comparison of the architectures considered}
 \label{tab:cmp-archi}
@@ -212,23 +212,23 @@ stack. The details are given in the next sections.
 \subsection{Justification of the technology choices}
 Table~\ref{tab:choices} sums up our choices and the main reason for each one.
 
-\begin{longtable}{|p{3.3cm}|p{3.6cm}|p{7.2cm}|}
-\hline
-\rowcolor{lightblue}\textbf{Need} & \textbf{Choice} & \textbf{Main reason}\\ \hline
+\begin{longtable}{L{3.3cm}L{3.6cm}L{7.2cm}}
+\toprule
+\textbf{Need} & \textbf{Choice} & \textbf{Main reason}\\ \midrule
 \endfirsthead
-\hline
-\rowcolor{lightblue}\textbf{Need} & \textbf{Choice} & \textbf{Main reason}\\ \hline
+\toprule
+\textbf{Need} & \textbf{Choice} & \textbf{Main reason}\\ \midrule
 \endhead
-ERP and shop & \logo{odoo}\ Odoo 19 Community & Shop, stock and purchase in one database; changes by inheritance; free.\\ \hline
-Search & \logo{elasticsearch}\ Elasticsearch 9.5.5 & Relevance, typos, synonyms; the same engine also stores events; free Basic license.\\ \hline
-Event storage & \logo{elasticsearch}\ Data stream & Fast counts over time; keeps Odoo's database light.\\ \hline
-Dashboards & \logo{kibana}\ Kibana 9.5.5 & Made for Elasticsearch; dashboards stored as files in Git.\\ \hline
-Event transport & Outbox + bulk & No event lost, no slower shop, nothing extra to run.\\ \hline
-Database & \logo{postgresql}\ PostgreSQL 16 & Required by Odoo.\\ \hline
-Language & \logo{python}\ Python 3.12 & Language of Odoo; one language for the module and the tools.\\ \hline
-Virtual shoppers & \logo{locust}\ Locust & Python load tests that reuse our data code.\\ \hline
-Deployment & \logo{docker}\ Docker Compose & One command starts everything on one laptop; pinned versions.\\ \hline
-Tools and code & \logo{uv}\ uv, \logo{github}\ Git and GitHub & Same tools on every machine; history and automatic checks.\\ \hline
+ERP and shop & \logo{odoo}\ Odoo 19 Community & Shop, stock and purchase in one database; changes by inheritance; free.\\ \rowline
+Search & \logo{elasticsearch}\ Elasticsearch 9.5.5 & Relevance, typos, synonyms; the same engine also stores events; free Basic license.\\ \rowline
+Event storage & \logo{elasticsearch}\ Data stream & Fast counts over time; keeps Odoo's database light.\\ \rowline
+Dashboards & \logo{kibana}\ Kibana 9.5.5 & Made for Elasticsearch; dashboards stored as files in Git.\\ \rowline
+Event transport & Outbox + bulk & No event lost, no slower shop, nothing extra to run.\\ \rowline
+Database & \logo{postgresql}\ PostgreSQL 16 & Required by Odoo.\\ \rowline
+Language & \logo{python}\ Python 3.12 & Language of Odoo; one language for the module and the tools.\\ \rowline
+Virtual shoppers & \logo{locust}\ Locust & Python load tests that reuse our data code.\\ \rowline
+Deployment & \logo{docker}\ Docker Compose & One command starts everything on one laptop; pinned versions.\\ \rowline
+Tools and code & \logo{uv}\ uv, \logo{github}\ Git and GitHub & Same tools on every machine; history and automatic checks.\\ \bottomrule
 \caption{Justification of the technology choices}
 \label{tab:choices}
 \end{longtable}
@@ -247,7 +247,7 @@ The system has four main parts, shown in Figure~\ref{fig:architecture}:
 
 Only the Odoo server talks to Elasticsearch on behalf of the shoppers: the browser never calls Elasticsearch.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[node distance=1.0cm and 1.3cm,
@@ -280,20 +280,20 @@ Only the Odoo server talks to Elasticsearch on behalf of the shoppers: the brows
 The whole system starts with one command (\texttt{uv run shop up}), which runs Docker Compose. Table~\ref{tab:services}
 lists the services. Every version is pinned, so the system can be rebuilt the same way on another machine.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.25}
 \small
-\begin{tabularx}{\linewidth}{|p{2.6cm}|>{\raggedright\arraybackslash}p{3.6cm}|X|}
-\hline
-\rowcolor{lightblue}\textbf{Service} & \textbf{Image} & \textbf{Role}\\ \hline
-\texttt{db} & PostgreSQL 16 & Odoo's database; not reachable from outside the stack\\ \hline
-\texttt{elasticsearch} & Elasticsearch 9.5.5 & Product index and event stream; one node, security on, free Basic license\\ \hline
+\begin{tabularx}{\linewidth}{L{2.6cm}>{\raggedright\arraybackslash}p{3.6cm}Y}
+\toprule
+\textbf{Service} & \textbf{Image} & \textbf{Role}\\ \midrule
+\texttt{db} & PostgreSQL 16 & Odoo's database; not reachable from outside the stack\\ \rowline
+\texttt{elasticsearch} & Elasticsearch 9.5.5 & Product index and event stream; one node, security on, free Basic license\\ \rowline
 \texttt{es-setup} & Elasticsearch 9.5.5 & Runs once at start: checks the license, creates the users and roles, applies the
-index templates and pipelines\\ \hline
-\texttt{kibana} & Kibana 9.5.5 & Dashboards; can be left off on an 8\,GB laptop\\ \hline
+index templates and pipelines\\ \rowline
+\texttt{kibana} & Kibana 9.5.5 & Dashboards; can be left off on an 8\,GB laptop\\ \rowline
 \texttt{odoo} & custom image based on \texttt{odoo:19.0-20261015} & The shop, the back office, our module and the
-scheduled jobs\\ \hline
+scheduled jobs\\ \bottomrule
 \end{tabularx}
 \caption{Services of the Docker Compose stack}
 \label{tab:services}
@@ -312,7 +312,7 @@ the \texttt{.env} file.
 Listing~\ref{lst:compose} shows the Elasticsearch service of \texttt{compose.yaml}. It runs as one node, with
 security turned on, the free Basic license, and a port that only the laptop itself can reach.
 
-\begin{lstlisting}[language=yaml, caption={Elasticsearch service in compose.yaml (shortened)}, label={lst:compose}]
+\begin{lstlisting}[float=htbp, language=yaml, caption={Elasticsearch service in compose.yaml (shortened)}, label={lst:compose}]
 elasticsearch:
   image: docker.elastic.co/elasticsearch/elasticsearch:9.5.5
   environment:
@@ -340,7 +340,7 @@ words, set to lower case, accents are removed, and words are reduced to a simple
 stemmer}). At search time, the same steps run, plus the synonyms, which the administrator can update without
 rebuilding the index (\texttt{updateable}).
 
-\begin{lstlisting}[language=json, caption={Analyzers of the product index (settings.json)}, label={lst:analyzers}]
+\begin{lstlisting}[float=htbp, language=json, caption={Analyzers of the product index (settings.json)}, label={lst:analyzers}]
 {
   "number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "1s",
   "analysis": {
@@ -365,7 +365,7 @@ rebuilding the index (\texttt{updateable}).
 The mapping (Listing~\ref{lst:mapping}) lists the fields of a product document. It is \texttt{strict}: a field that
 is not in the list is refused, so a mistake in the code is found at once.
 
-\begin{lstlisting}[language=json, caption={Part of the product mapping (mappings.json)}, label={lst:mapping}]
+\begin{lstlisting}[float=htbp, language=json, caption={Part of the product mapping (mappings.json)}, label={lst:mapping}]
 {
   "dynamic": "strict",
   "properties": {
@@ -385,12 +385,13 @@ is not in the list is refused, so a mistake in the code is found at once.
 \end{lstlisting}
 
 \subsection{The scheduled jobs}
-The module declares three scheduled jobs of Odoo. The detection of lost demand runs every hour. The two others
+The module declares four scheduled jobs of Odoo. Two run every hour: the detection of lost demand, and the list of popular
+searches used by the search bar. The two others
 (Listing~\ref{lst:cron}) send data to Elasticsearch. They run every minute as a safety
 net; in normal use they are woken at once after a change, which is why data reaches Elasticsearch in about one
 second.
 
-\begin{lstlisting}[language=XML, caption={The two sending jobs of the module (ir\_cron\_data.xml, shortened)}, label={lst:cron}]
+\begin{lstlisting}[float=htbp, language=XML, caption={The two sending jobs of the module (ir\_cron\_data.xml, shortened)}, label={lst:cron}]
 <record id="ir_cron_product_index_sync" model="ir.cron">
     <field name="name">Lost-demand search: sync product changes to Elasticsearch</field>
     <field name="model_id" ref="model_lost_demand_index_queue"/>
@@ -415,7 +416,7 @@ the module extends Odoo \textbf{by inheritance}, so Odoo can still be updated. T
   builder, event builder, lost-demand rules). This code is tested quickly without Odoo.
   \item \texttt{models/}: the link with Odoo's data (product and stock hooks, the outbox tables, synonyms,
   settings).
-  \item \texttt{controllers/}: small extensions of the shop's pages (search, product page, cart).
+  \item \texttt{controllers/}: small extensions of the shop's pages (search, suggestions, filters, product page, cart).
   \item \texttt{views/}, \texttt{data/}, \texttt{security/}: screens, scheduled jobs and access rights.
 \end{itemize}
 
@@ -425,18 +426,18 @@ Table~\ref{tab:erp-touch} shows what it adds to each part of the ERP. Each inher
 (\texttt{super()}) and then adds one small step. The only exception is the shop's search, where Odoo's own method is
 the fallback.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.25}
 \small
-\begin{tabularx}{\linewidth}{|p{2.2cm}|>{\raggedright\arraybackslash}p{5.2cm}|X|}
-\hline
-\rowcolor{lightblue}\textbf{ERP part} & \textbf{Odoo element} & \textbf{What the module adds}\\ \hline
-Online shop & shop controller, \texttt{\_shop\_lookup\_products} & the search with Elasticsearch, and the events of the pages\\ \hline
-Products & \texttt{product.template}, \texttt{product.product}, \texttt{product.public.category} & a brand field; every change is sent to the search index\\ \hline
-Inventory & \texttt{stock.quant}, \texttt{\_update\_available\_quantity} & every stock change is sent to the search index\\ \hline
-Sales & \texttt{sale.order}, \texttt{action\_confirm} & a purchase event for each line of a confirmed shop order\\ \hline
-Purchase & \texttt{purchase.order} (used, not changed) & an approved proposal creates or extends a draft request for quotation\\ \hline
+\begin{tabularx}{\linewidth}{L{2.2cm}>{\raggedright\arraybackslash}p{5.2cm}Y}
+\toprule
+\textbf{ERP part} & \textbf{Odoo element} & \textbf{What the module adds}\\ \midrule
+Online shop & shop controller, \texttt{\_shop\_lookup\_products} & the search with Elasticsearch, the suggestions, the filters, and the events of the pages\\ \rowline
+Products & \texttt{product.template}, \texttt{product.product}, \texttt{product.public.category} & a brand field; every change is sent to the search index\\ \rowline
+Inventory & \texttt{stock.quant}, \texttt{\_update\_available\_quantity} & every stock change is sent to the search index\\ \rowline
+Sales & \texttt{sale.order}, \texttt{action\_confirm} & a purchase event for each line of a confirmed shop order\\ \rowline
+Purchase & \texttt{purchase.order} (used, not changed) & an approved proposal creates or extends a draft request for quotation\\ \bottomrule
 \end{tabularx}
 \caption{The parts of the ERP used by the module}
 \label{tab:erp-touch}
@@ -560,7 +561,7 @@ Figure~\ref{fig:search-seq} shows what happens when a shopper searches the shop.
 category, price) and draws the page. The search event is written in the same database transaction as the
 request, and sent to Elasticsearch later by a background job, so the shopper never waits for it.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[font=\small]
@@ -654,24 +655,24 @@ stock move, like in a real shop. The import can run again safely: a second run c
 
 Table~\ref{tab:import} gives the counts of the catalog import.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.25}
-\begin{tabular}{|l|r|}
-\hline
-\rowcolor{lightblue}\textbf{Measure} & \textbf{Value}\\ \hline
-Products imported & 19,869\\ \hline
-In stock / out of stock & 18,041 / 1,828\\ \hline
-Time of the first import & 442 s (21.9 ms per product)\\ \hline
-Time of a second run (nothing to change) & 40 s\\ \hline
+\begin{tabular}{lr}
+\toprule
+\textbf{Measure} & \textbf{Value}\\ \midrule
+Products imported & 19,869\\ \rowline
+In stock / out of stock & 18,041 / 1,828\\ \rowline
+Time of the first import & 442 s (21.9 ms per product)\\ \rowline
+Time of a second run (nothing to change) & 40 s\\ \bottomrule
 \end{tabular}
-\caption{Catalog import (results/summary/catalog-import.md)}
+\caption[Catalog import]{Catalog import (results/summary/catalog-import.md)}
 \label{tab:import}
 \end{table}
 
 Figure~\ref{fig:product-page} shows a product page of the shop after the import.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
   \centering
   \includegraphics[width=0.85\linewidth]{stills/shop-product-page.png}
   \caption{A product page of the shop (ESCI product with a synthetic price; the catalog has no product photos)}
@@ -696,18 +697,18 @@ in the shop. The longer the query, the worse it gets: 15\,\% for 1--2 words, 23\
 words or more, and 46\,\% when the query has a negation word like ``without''. Table~\ref{tab:baseline} gives real
 examples.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.25}
 \small
-\begin{tabularx}{\linewidth}{|p{2.5cm}|X|X|}
-\hline
-\rowcolor{lightblue}\textbf{Problem} & \textbf{Query with no result} & \textbf{Why}\\ \hline
-Typo & ``theottle cable'', ``mazada 5 drain plug'' & one wrong letter; corrected, the product is found at rank 1--3\\ \hline
-Other word & ``skechers boys dyna-lite trainers'' & the product says ``sneaker''\\ \hline
-Plural & ``royal blue bedspreads'' & found at rank 1 in the singular\\ \hline
-Brand & ``nintendo pokemon channel'' & the brand is only in the brand field\\ \hline
-Negation & ``blood sugar monitor without finger pricks'' & the word ``without'' must be in the product text\\ \hline
+\begin{tabularx}{\linewidth}{L{2.5cm}YY}
+\toprule
+\textbf{Problem} & \textbf{Query with no result} & \textbf{Why}\\ \midrule
+Typo & ``theottle cable'', ``mazada 5 drain plug'' & one wrong letter; corrected, the product is found at rank 1--3\\ \rowline
+Other word & ``skechers boys dyna-lite trainers'' & the product says ``sneaker''\\ \rowline
+Plural & ``royal blue bedspreads'' & found at rank 1 in the singular\\ \rowline
+Brand & ``nintendo pokemon channel'' & the brand is only in the brand field\\ \rowline
+Negation & ``blood sugar monitor without finger pricks'' & the word ``without'' must be in the product text\\ \bottomrule
 \end{tabularx}
 \caption{Examples of real queries that Odoo's own search misses}
 \label{tab:baseline}
@@ -718,7 +719,7 @@ finds the product. This shows that the failures come from the search itself, not
 
 Figure~\ref{fig:baseline-typo} shows the gap on one real query, side by side.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
   \centering
   \includegraphics[width=0.95\linewidth]{stills/baseline-odoo-vs-elasticsearch-juicy-hoodie-women.png}
   \caption{The same real ESCI query in Odoo's own search and in our Elasticsearch search}

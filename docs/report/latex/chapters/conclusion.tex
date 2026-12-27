@@ -3,43 +3,47 @@
 \markboth{General Conclusion}{}
 
 In this project, we built an online shop on the Odoo 19 ERP whose search runs on Elasticsearch, and which records
-everything its shoppers do in order to find lost demand. Everything runs on one laptop, with free tools only, and
+what its shoppers do in order to find lost demand. Everything runs on one laptop, with free tools only, and
 starts with one command.
 
-The results are measured with real data. On real shopper queries from Amazon ESCI, Odoo's own search shows
-nothing for 24\,\% of them, although the products are in the shop. On the 300 development queries, our search scores
-0.53 NDCG@10 against 0.32 for Odoo's search and leaves only 2 queries without results instead of 73. A product change
-reaches the search in about one second, and a shopper's event reaches Elasticsearch in about one second, far below
-the targets of 60 and 10 seconds. The shop keeps working when Elasticsearch is down, and the events carry no
-personal data. On the ERP side, the lost-demand job turns the events into restock proposals and draft purchase
-orders that the buyer approves in Odoo; the whole loop works end to end, and the system's own part of it takes
-about 18 seconds. On products that we hid on purpose, the job found 52\,\% of them, and 74\,\% of its reports were
-right. On the Big Data side, 10.2 million real REES46 events were replayed at about 1,900 events per
-second and are explored in Kibana.
+\vspace{4mm}
+\noindent\keyfigure{0.547}{NDCG@10 on the test queries, against 0.309 for Odoo's own search}\hfill
+\keyfigure{318 ms}{for 95\,\% of the search pages, with 50 shoppers}\hfill
+\keyfigure{0}{failed request while Elasticsearch was stopped}\hfill
+\keyfigure{52\,\%}{of the hidden products found, for a target of 80\,\%}
+\vspace{6mm}
 
-\paragraph{Limits.} We report these limits as they are:
+Our main question had two parts. For the first one, a search that finds products despite typos and different words, the answer is clear:
+on 700 real queries that were never used for tuning, our search is far better than Odoo's own, and a typing mistake costs it little.
+A product change and a shopper's event both reach Elasticsearch in about one second. The shop keeps working when Elasticsearch is
+down, and the events carry no personal data.
+
+For the second part, turning the searches that fail into restocking decisions, the answer is more nuanced. The whole loop works:
+the job turns the events into restock proposals and draft purchase orders that the buyer approves in Odoo. But the job is
+a help for the buyer, not a complete list. About 7 reports in 10 are right, and about half of the missing products are found.
+
+\needspace{6\baselineskip}
+\paragraph{Limits.}
 \begin{itemize}
-  \item \textbf{Development results only.} The search-quality numbers come from the development queries. The hidden
-  test queries have not been run. The volume run and the full-loop run are informal readings, made on a working copy with uncommitted changes.
-  \item \textbf{Detection below its target.} The recall is 0.52 against a target of 0.8. It comes from one run of 45 minutes
-  with simulated shoppers; the control and the repetitions are still to come.
+  \item \textbf{Detection below its target.} The recall is 0.522 against a target of 0.8. The main reason is that the signal is the
+  missing click: a shopper who clicks on a similar product hides the demand.
+  \item \textbf{Sold-out products.} In-stock products come first, so a product sold out for a long time
+  is no longer seen, and its demand stays invisible. The out-of-stock signal could therefore not be evaluated.
+  \item \textbf{Slow dashboards.} The eight dashboards need 5.75 to 7.95 seconds to open, against a target of 5 seconds, mostly because of
+  Kibana's own start on this laptop.
   \item \textbf{Synthetic data.} Prices, stock, categories and vendors are synthetic. The virtual shoppers follow a
   model whose rates are assumptions: they are a simulation, not real customers.
-  \item \textbf{Speed.} The readings come from one development laptop. Under 50 virtual shoppers the search page p95 was
-  9.1 s in a first informal run, most likely with Odoo in development mode (one process). With 4 Odoo workers, and
-  without the replayed events, a diagnostic run gives 0.385 s, under the 1-second target; the final speed runs are still to come. All eight dashboards take more than 5 seconds to open on a cold start
-  (medians from 5.75 to 7.95 s).
-  \item \textbf{Sold-out products.} Under the in-stock-first rule (FR3), a product that has been sold out for long
-  is no longer found, so its demand stays invisible to the detection (FR8).
-  \item \textbf{The event pipeline.} None of the options we measured met every limit we had set in advance;
+  \item \textbf{No shop owner has used the system.} The planned interviews were cancelled, so its usefulness in a real shop is not shown.
+  \item \textbf{The event pipeline.} None of the options we measured met every limit set in advance;
   we chose one and recorded the trade-off (Chapter~4).
-  \item \textbf{Shop owners' needs.} The planned interviews with shop owners were cancelled; their needs come from
-  public sources only.
-  \item \textbf{Known limits of the search.} Odoo's own autocomplete finds nothing for typos. The first search after a
-  quiet period or an Elasticsearch restart can miss the 0.5-second limit; Odoo's own search then answers, and shows
-  ``No results'' for words it cannot match.
 \end{itemize}
 
-\paragraph{Next steps.} The rest of the evaluation campaign comes first: search quality on the hidden test queries, the
-control and robustness campaigns of the detection, speed, freshness and volume. Then the shop extras (autocomplete, filters and
-the full ``customers asked for'' list) and, if time allows, semantic search.
+\needspace{6\baselineskip}
+\paragraph{What could come next.}
+\begin{itemize}
+  \item \textbf{A stronger signal for missing products}, which also looks at how well the results match the query, not only at the clicks.
+  \item \textbf{Sold-out products that stay visible}, with a ``notify me'' button, so that their demand is measured.
+  \item \textbf{Semantic search}, which finds products by meaning. We left it out because it would help few queries here: 19 of the 700
+  test queries share no important word with any right product.
+  \item \textbf{A trial in a real shop}, the only way to know how useful the restock proposals are to a buyer.
+\end{itemize}

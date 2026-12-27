@@ -1,8 +1,10 @@
 # STATUS
 
-Updated: 2026-12-27 — **M8 released** (`m8-evaluation`); **M9 merged into `develop`**, regression checks passed (`docs/report/notes/M9.md`); next: try-out by the supervisor, release `m9-extras`, then M11
+Updated: 2026-12-27 — **M8 and M9 released** (`m8-evaluation`, `m9-extras`); **M11 in progress**: final report updated and redesigned; next: E6 usefulness study, fresh-machine test, v1.0
 
 ## Current position
+- **M11 — final report** (2026-12-27): M8 results and M9 features added, ClassicThesis design, three M9 screenshots. PDF only on the laptop
+  (`docs/report/latex/main.pdf`, git-ignored). No exam, defense or deadline is left (supervisor): quality first.
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
   (`docs/ai/05_ROADMAP.md`, M8). After M8: M9, M11, E6 study, final report, v1.0.
 - Task 8.0a — protocol v1.3 (decisions D14–D19: page-1 rule, threshold grid and rule, speed with 4 workers, dashboards,

@@ -83,7 +83,7 @@ for the dashboards) before any of their actions, and Odoo shows each one only th
 \subsection{Functional requirements}
 The functional requirements are the features that the system must offer. Each one has an ID (FR1 to FR13, the IDs
 of the specification) and a priority: \textbf{Must} (needed for the core demo), \textbf{Should} (if time allows)
-or \textbf{Could} (optional). Requirements that are not built yet are marked \emph{(planned)}.
+or \textbf{Could} (optional). All of them are built except one, semantic search (FR13), which is left for future work.
 
 \textbf{Shoppers (guest and signed-in)}
 \begin{itemize}
@@ -93,8 +93,8 @@ or \textbf{Could} (optional). Requirements that are not built yet are marked \em
   \item Add a product to the cart, change its quantity, remove it or clear the cart.
   \item Check out and confirm the order (a purchase).
   \item Signed-in shopper only: see past orders and re-order one from the customer portal.
-  \item Get suggestions while typing (FR4, Should, \emph{planned}); filter results by category, brand, price and
-  stock (FR5, Should, \emph{planned}); search by meaning (FR13, Could, \emph{planned}).
+  \item Get suggestions of searches and products while typing (FR4, Should); filter the results by category, brand,
+  price and stock (FR5, Should). Search by meaning (FR13, Could) is not built.
 \end{itemize}
 
 \textbf{Shop manager}
@@ -110,7 +110,7 @@ or \textbf{Could} (optional). Requirements that are not built yet are marked \em
   \item Approve a restock proposal, which creates a draft purchase order (request for quotation) for the vendor, or
   dismiss it with a reason (FR9). Nothing is ever ordered without the buyer.
   \item Handle the ``customers asked for'' entries: mark each one handled with the action taken, or ignored (FR10,
-  Should; a basic version is built).
+  Should).
 \end{itemize}
 
 \textbf{Administrator}
@@ -141,45 +141,45 @@ Table~\ref{tab:backlog} lists all the features expected in the application. Each
 time of writing.
 
 \renewcommand{\arraystretch}{1.3}
-\begin{longtable}{|p{0.6cm}|p{2.8cm}|p{8.0cm}|p{1.0cm}|p{1.3cm}|}
+\begin{longtable}{L{0.6cm}L{2.8cm}L{7.5cm}L{1.0cm}L{1.3cm}}
 \caption{User stories}\label{tab:backlog}\\
-\hline
-\rowcolor{lightblue}\textbf{ID} & \textbf{Feature} & \textbf{User story} & \textbf{Prio.} & \textbf{State}\\ \hline
+\toprule
+\textbf{ID} & \textbf{Feature} & \textbf{User story} & \textbf{Prio.} & \textbf{State}\\ \midrule
 \endfirsthead
-\hline
-\rowcolor{lightblue}\textbf{ID} & \textbf{Feature} & \textbf{User story} & \textbf{Prio.} & \textbf{State}\\ \hline
+\toprule
+\textbf{ID} & \textbf{Feature} & \textbf{User story} & \textbf{Prio.} & \textbf{State}\\ \midrule
 \endhead
 \multirow{2}{*}{1} & \multirow{2}{2.8cm}{Product index (FR1)} & As an administrator, I want every product (name,
 description, category, brand, price, stock) indexed in Elasticsearch, so that search uses up-to-date data. & 1 & Built\\
-\cline{3-5}
- & & As an administrator, I want a change to a product to show in search within 1 minute. & 1 & Built\\ \hline
+\partline{3-5}
+ & & As an administrator, I want a change to a product to show in search within 1 minute. & 1 & Built\\ \rowline
 \multirow{4}{*}{2} & \multirow{4}{2.8cm}{Smart search (FR2, FR3)} & As a shopper, I want results ranked by relevance, so that
-the best products come first. & 1 & Built\\ \cline{3-5}
- & & As a shopper, I want to find products even with a typo or a different word (synonyms). & 1 & Built\\ \cline{3-5}
- & & As a shopper, I want in-stock products shown before out-of-stock ones. & 1 & Built\\ \cline{3-5}
- & & As a shopper, I want the shop to keep working with Odoo's own search if Elasticsearch is down. & 1 & Built\\ \hline
-3 & Synonym management & As an administrator, I want to add, edit and remove synonyms in Odoo. & 1 & Built\\ \hline
+the best products come first. & 1 & Built\\ \partline{3-5}
+ & & As a shopper, I want to find products even with a typo or a different word (synonyms). & 1 & Built\\ \partline{3-5}
+ & & As a shopper, I want in-stock products shown before out-of-stock ones. & 1 & Built\\ \partline{3-5}
+ & & As a shopper, I want the shop to keep working with Odoo's own search if Elasticsearch is down. & 1 & Built\\ \rowline
+3 & Synonym management & As an administrator, I want to add, edit and remove synonyms in Odoo. & 1 & Built\\ \rowline
 \multirow{2}{*}{4} & \multirow{2}{2.8cm}{Shopping and checkout} & As a shopper, I want to add products to my cart,
-change or remove them, and check out. & 1 & Odoo\\ \cline{3-5}
- & & As a signed-in shopper, I want to re-order a past order from my account. & 1 & Odoo\\ \hline
+change or remove them, and check out. & 1 & Odoo\\ \partline{3-5}
+ & & As a signed-in shopper, I want to re-order a past order from my account. & 1 & Odoo\\ \rowline
 5 & Event capture (FR6) & As a shop manager, I want every search, click, add-to-cart, remove-from-cart and purchase
-recorded as an anonymous event. & 1 & Built\\ \hline
+recorded as an anonymous event. & 1 & Built\\ \rowline
 6 & Dashboards (FR7) & As a shop manager, I want live dashboards: activity, purchase funnel, top searches, searches
-with no result, demand by category. & 1 & Built\\ \hline
+with no result, demand by category. & 1 & Built\\ \rowline
 7 & Lost-demand detection (FR8) & As a shop manager, I want an hourly job, and a ``Run now'' button, that finds
-repeated searches with no result, searches nobody clicks on, and wanted products that are out of stock. & 1 & Built\\ \hline
+repeated searches with no result, searches nobody clicks on, and wanted products that are out of stock. & 1 & Built\\ \rowline
 8 & Restock proposals (FR9) & As a buyer, I want lost demand to become restock proposals that I approve, each
-approval making a draft purchase order, or dismiss with a reason. & 1 & Built\\ \hline
+approval making a draft purchase order, or dismiss with a reason. & 1 & Built\\ \rowline
 9 & Customers asked for (FR10) & As a buyer, I want a list of what customers asked for and did not find, with
-counts and trend, that I mark as handled. & 2 & Basic\\ \hline
+counts, trend, matching products and direct actions, that I mark as handled. & 2 & Built\\ \rowline
 10 & Virtual shoppers (FR11) & As the team, we want virtual shoppers that replay real ESCI queries against the shop,
-to test the whole loop and its speed. & 1 & Built\\ \hline
+to test the whole loop and its speed. & 1 & Built\\ \rowline
 11 & Event replay (FR12) & As the team, we want to stream REES46 events into Elasticsearch at an adjustable speed, to
-test volume and dashboards. & 1 & Built\\ \hline
+test volume and dashboards. & 1 & Built\\ \rowline
 \multirow{2}{*}{12} & \multirow{2}{2.8cm}{Autocomplete and filters (FR4, FR5)} & As a shopper, I want suggestions of
-searches and products while I type. & 2 & Planned\\ \cline{3-5}
- & & As a shopper, I want to filter results by category, brand, price range and stock. & 2 & Planned\\ \hline
-13 & Semantic search (FR13) & As a shopper, I want an option to search by meaning, using embeddings. & 3 & Planned\\ \hline
+searches and products while I type. & 2 & Built\\ \partline{3-5}
+ & & As a shopper, I want to filter results by category, brand, price range and stock. & 2 & Built\\ \rowline
+13 & Semantic search (FR13) & As a shopper, I want an option to search by meaning, using embeddings. & 3 & Future\\ \bottomrule
 \end{longtable}
 \noindent ``Odoo'' means the feature is Odoo's own, unchanged; our module only records its events.
 
@@ -213,8 +213,9 @@ boundary: the shop that shoppers use (Figure~\ref{fig:usecase-front}) and the ba
 does the included one) and \guillemotleft extend\guillemotright{} (the extension happens only under a condition);
 arrows with a hollow triangle are generalisations.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
+\resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[
   uc/.style={ellipse, draw=mainblue, fill=lightblue, align=center, font=\small, inner sep=0pt,
              minimum width=4.3cm, minimum height=1.1cm},
@@ -224,7 +225,7 @@ arrows with a hollow triangle are generalisations.
   st/.style={font=\scriptsize, fill=softgray, inner sep=1pt}]
   \draw[rounded corners=4pt, fill=softgray, draw=black!50] (-4.0,1.7) rectangle (5.6,-8.2);
   \node[font=\small\bfseries] at (0.8,1.3) {Online shop (Odoo + our module)};
-  \node[uc] (search) at (-1.5,0)     {Search for products\\(FR2, FR3)};
+  \node[uc] (search) at (-1.5,0)     {Search, suggestions,\\filters (FR2 to FR5)};
   \node[uc] (click)  at (-1.5,-1.5)  {Open a product\\from the results};
   \node[uc] (cart)   at (-1.5,-3.0)  {Manage the cart\\(add, change, remove)};
   \node[uc] (buy)    at (-1.5,-4.5)  {Check out and\\confirm the order};
@@ -240,7 +241,7 @@ arrows with a hollow triangle are generalisations.
   \draw[dep] (reord.east) -- (login.west);
   \node[st] at (1.25,-5.8) {\guillemotleft include\guillemotright};
   \node[draw=black!50, dashed, rounded corners=3pt, font=\scriptsize, align=center, fill=white, text width=8.6cm]
-    at (0.8,-7.45) {Planned, not built: suggestions while typing (FR4), filters (FR5),\\ semantic search (FR13).};
+    at (0.8,-7.45) {Not built: semantic search (FR13), left for future work.};
   \actor{guest}{-6.1,-1.8}{Guest shopper}
   \actor{signed}{-6.1,-5.9}{Signed-in shopper}
   \foreach \c in {search, click, cart, buy} \draw[line] (guest) -- (\c.west);
@@ -250,7 +251,7 @@ arrows with a hollow triangle are generalisations.
   \node[font=\scriptsize] at (7.3,-2.3) {\guillemotleft system\guillemotright};
   \draw[line] (es) -- (event.east);
   \draw[line] (es) -- (fall.east);
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{Use case diagram, part 1: the shop (front office)}
 \label{fig:usecase-front}
 \end{figure}
@@ -259,8 +260,9 @@ In part 1, every action of a shopper that matters for lost demand (search, click
 includes the recording of an anonymous event. The fallback to Odoo's search extends the search only when
 Elasticsearch does not answer in time. The signed-in shopper inherits all the cases of the guest.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
+\resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[
   uc/.style={ellipse, draw=mainblue, fill=lightblue, align=center, font=\small, inner sep=0pt,
              minimum width=4.3cm, minimum height=1.1cm},
@@ -306,7 +308,7 @@ Elasticsearch does not answer in time. The signed-in shopper inherits all the ca
   \node[font=\scriptsize] at (7.4,-6.7) {\guillemotleft system\guillemotright};
   \draw[line] (cron) -- (det.east);
   \draw[line] (cron) -- (sync.east);
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{Use case diagram, part 2: the back office and the scheduled jobs}
 \label{fig:usecase-back}
 \end{figure}
@@ -324,15 +326,15 @@ In this part, we present the hardware and the software used in the project.
 We developed the project on two laptops, one for each team member (Table~\ref{tab:hardware}). The whole system
 runs on one laptop.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.3}
-\begin{tabular}{|p{3.5cm}|p{5cm}|p{5cm}|}
-\hline
-\rowcolor{lightblue} & \textbf{Laptop 1} & \textbf{Laptop 2}\\ \hline
-Brand & MSI & Lenovo IdeaPad\\ \hline
-RAM & 16 GB & 16 GB\\ \hline
-Processor & Intel Core i7, 10th generation & Intel Core i7, 10th generation\\ \hline
+\begin{tabular}{L{3.5cm}L{5cm}L{5cm}}
+\toprule
+ & \textbf{Laptop 1} & \textbf{Laptop 2}\\ \midrule
+Brand & MSI & Lenovo IdeaPad\\ \rowline
+RAM & 16 GB & 16 GB\\ \rowline
+Processor & Intel Core i7, 10th generation & Intel Core i7, 10th generation\\ \bottomrule
 \end{tabular}
 \caption{Hardware environment}
 \label{tab:hardware}
@@ -341,20 +343,20 @@ Processor & Intel Core i7, 10th generation & Intel Core i7, 10th generation\\ \h
 \subsection{Software environment}
 Table~\ref{tab:dev-tools} lists the tools used to build our solution.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.5}
-\begin{tabular}{|>{\centering\arraybackslash}m{1.4cm}|p{3.4cm}|p{9.6cm}|}
-\hline
-\rowcolor{lightblue} & \textbf{Tool} & \textbf{Use in the project}\\ \hline
+\begin{tabular}{>{\centering\arraybackslash}m{1.4cm}L{3.4cm}L{9.0cm}}
+\toprule
+ & \textbf{Tool} & \textbf{Use in the project}\\ \midrule
 \logo{pycharm} & PyCharm & IDE for Python (JetBrains, free Pro version for students): we write the module and the
-tools, and run Odoo with breakpoints to debug it.\\ \hline
+tools, and run Odoo with breakpoints to debug it.\\ \rowline
 \logo{docker} & Docker Desktop and Docker Compose & each service (Odoo, PostgreSQL, Elasticsearch, Kibana) runs in
-its own container; one command starts them all.\\ \hline
+its own container; one command starts them all.\\ \rowline
 \logo{git}\,\logo{github} & Git and GitHub & Git tracks every change; GitHub hosts the code, and GitHub Actions runs
-our automatic checks on every change.\\ \hline
-\logo{uv} & uv & installs Python and the libraries of our tools.\\ \hline
- & LaTeX and TikZ & this report and its UML diagrams.\\ \hline
+our automatic checks on every change.\\ \rowline
+\logo{uv} & uv & installs Python and the libraries of our tools.\\ \rowline
+ & LaTeX and TikZ & this report and its UML diagrams.\\ \bottomrule
 \end{tabular}
 \caption{Development tools}
 \label{tab:dev-tools}
@@ -363,21 +365,21 @@ our automatic checks on every change.\\ \hline
 \subsection{Technologies and languages used}
 Table~\ref{tab:tech} lists the technologies that run in the final system.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \renewcommand{\arraystretch}{1.5}
-\begin{tabular}{|>{\centering\arraybackslash}m{1.4cm}|p{3.4cm}|p{9.6cm}|}
-\hline
-\rowcolor{lightblue} & \textbf{Technology} & \textbf{Role}\\ \hline
-\logo{odoo} & Odoo 19 Community & the ERP: shop, products, stock, sales and purchases; it hosts our module.\\ \hline
+\begin{tabular}{>{\centering\arraybackslash}m{1.4cm}L{3.4cm}L{9.0cm}}
+\toprule
+ & \textbf{Technology} & \textbf{Role}\\ \midrule
+\logo{odoo} & Odoo 19 Community & the ERP: shop, products, stock, sales and purchases; it hosts our module.\\ \rowline
 \logo{python} & Python 3.12 & the language of Odoo, so one language covers our module and all our tools (data
-import, replay, evaluation).\\ \hline
-\logo{postgresql} & PostgreSQL 16 & the relational database of Odoo.\\ \hline
+import, replay, evaluation).\\ \rowline
+\logo{postgresql} & PostgreSQL 16 & the relational database of Odoo.\\ \rowline
 \logo{elasticsearch} & Elasticsearch 9.5 (Basic license) & the search engine of the shop and the store of all
-the events.\\ \hline
-\logo{kibana} & Kibana 9.5 & the live dashboards over the events.\\ \hline
+the events.\\ \rowline
+\logo{kibana} & Kibana 9.5 & the live dashboards over the events.\\ \rowline
 \logo{locust} & Locust 2.47 & open-source load testing in Python: the virtual shoppers that replay real ESCI
-queries against the shop.\\ \hline
+queries against the shop.\\ \bottomrule
 \end{tabular}
 \caption{Technologies of the system}
 \label{tab:tech}
