@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-26 — **M8 measured and reviewed**: M9 kept, M10 dropped (supervisor); release `m8-evaluation` in progress; next: M9
+Updated: 2026-12-27 — **M8 released** (`m8-evaluation`); **M9 merged into `develop`**, regression checks passed (`docs/report/notes/M9.md`); next: try-out by the supervisor, release `m9-extras`, then M11
 
 ## Current position
 - **M8 in progress** (plan accepted by the supervisor, 2026-12-24): tasks 8.0a–8.0g before the freeze (8.1), then 8.2–8.6
@@ -55,8 +55,8 @@ Updated: 2026-12-26 — **M8 measured and reviewed**: M9 kept, M10 dropped (supe
   D4–D6, 8.2 (its breakdowns are not written yet; the protocol wants them tried on dev first), 8.4, 8.5 and M9 come after the ERP exam, at full length.
 - **Standing order (supervisor, 2026-12-24): "Yes, merge and continue"**: M8 and M9 PRs are merged into `develop` when CI passes, no
   "go" between tasks. Stop for: the freeze (8.1), protocol changes, results that look wrong, the scope review (8.6).
-- M9 is written on stacked branches (`feat/autocomplete`, `feat/asked-for-full`, `feat/facets`; worktree `local/worktrees/m9`), Odoo tests not
-  run. **Do not merge them before the M8 campaigns end**: the measured version must not change.
+- **M9 — merged into `develop`** 2026-12-27: suggestions (#105), "customers asked for" (#106), filters (#107); module 19.0.0.15.0. The database of the
+  campaign stack is upgraded; the demo's database is not (still the demo commit).
 - Snapshot `m8-ready` (campaign stack): baseline, module upgraded, index rebuilt, one payment line, 0 orders. Restore takes ~8 min.
 - **Campaign stack** (2026-12-24): Compose project `lost-demand-m8` with its own volumes, same ports, so only one stack runs at a
   time. Use it with `COMPOSE_PROJECT_NAME=lost-demand-m8`. It holds `baseline-catalog` restored, the module upgraded (19.0.0.12.0)

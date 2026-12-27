@@ -468,3 +468,13 @@ answered share of a query and take it out of the report. Nothing was tuned after
 | The outage showed at minute 4.7 instead of 5 | the monotonic clock of the Linux virtual machine runs 3 to 6 % slow on this laptop; its wall clock is corrected in small steps | every time measured inside it (Locust, `took_ms`) is too short by that much; `shop eval speed` converts moments between the two clocks and gives the corrected p95 | compare two clocks before trusting one; a sanity check (events against pages: 2,031 for 2,028) proved the conversion |
 | A database process stopped during a restore, without a message in its log | not found; memory was close to its limit | the baseline check (0 orders, 19,869 products) stopped the script before any measurement; the retry worked | check the baseline after every restore, never assume it |
 | At the release checks, NDCG on the dev queries read 0.017 instead of 0.532 | `shop import catalog --limit 500` rewrites the product link file (`odoo_id_map.parquet`) with those 500 products only, so most results could not be mapped back | no reported result (the campaigns were finished); a full import restored the same file | after any import with `--limit`, run a full import before measuring; repeat the quality check last |
+
+## M9 — shop extras
+
+| Problem | Cause | Fix | Lesson |
+|---|---|---|---|
+| "Access denied" (403) for visitors with the filter "in stock only", only when Elasticsearch was down | the filter searched `qty_available`, which reads stock records a visitor may not read | the lookup runs with `sudo()` and leaves only a list of product IDs | test every filter on the fallback path, as a visitor |
+| A narrow filter with no result would have counted as a missing product | the detection counts every first page with 0 results | a search narrowed by brand, price or stock belongs to the search before it | a new feature that writes events can change what the detection means: read the detector before merging |
+| Typing "headph" suggested "Essential Oils for Health" | a look-alike word is rare, so its score was above the constant score of a prefix match | the words as typed get a fixed bonus above any score | try suggestions on the real catalog: the unit tests were all green |
+| Every request from Windows took 2 s more in a timing script | `localhost` is tried on IPv6 first and times out | measure on `127.0.0.1` | a constant extra delay is the client's, not the server's |
+| A module upgrade "succeeded" in one second | Git Bash rewrote `/etc/odoo/odoo.conf` into a Windows path, and the output was filtered | `MSYS_NO_PATHCONV=1`, then check the installed version in the database | check the state after a command, not only its silence |
