@@ -68,4 +68,14 @@ PyCharm were already installed. Only uv was missing.
 
 ## macOS / Linux
 
-Not set up yet. Follow `docs/ai/06_ENVIRONMENT_SETUP.md` §4.2–4.3 and record here what worked.
+macOS: not tried.
+
+Linux: the README was followed on new Ubuntu machines on 2026-12-27 (Task 11.1), because no second laptop is available.
+
+- **GitHub Actions** (`.github/workflows/fresh-machine.yml`, 4 cores, 16 GB): runs the README's own commands, then searches the shop.
+  First run failed (`shop db create` did not install our module: fixed); after the fix all commands pass, in 9 to 13 minutes, doctor 0 FAIL.
+- **GitHub Codespaces** (4 cores, 16 GB, 32 GB disk): an AI agent that only had the README followed it by hand and tried the pages in a
+  browser, twice, each time on a new machine. Round 1: installed, but the lost-demand example found 100 products and showed nothing, and
+  disk space, a Linux setting and durations were missing or wrong. Round 2, after the corrections: everything worked with the README alone.
+  One doctor FAIL remains there: 4.7 GB of disk left, under the minimum of 20 GB.
+- **Not covered:** a new Windows or macOS computer (Docker Desktop and WSL installation), the `lowmem` profile, a human reader.

@@ -76,7 +76,7 @@ uv run shop db create
 ```
 
 **5. Load the products.** The first command downloads the Amazon ESCI dataset (1.2 GB); the others choose about 20,000 products, put them
-in Odoo and make them searchable. The import is the longest step: 8 to 10 minutes. It shows the time left.
+in Odoo and make them searchable. The import is the longest step: 5 to 15 minutes. It shows the time left.
 
 <!-- fresh-machine: Load the products -->
 ```bash
@@ -95,7 +95,8 @@ uv run shop doctor
 ```
 
 A line marked FAIL is a problem, and it says how to fix it. Three warnings are normal here: `core.autocrlf`, `.odoo-src/` (only for
-developers) and REES46 (a second dataset, only for the volume test). More help:
+developers) and REES46 (a second dataset, only for the volume test). A fourth, `product changes waiting`, goes away by itself after a
+few minutes. More help:
 [`docs/setup/TROUBLESHOOTING.md`](docs/setup/TROUBLESHOOTING.md).
 
 ## Try it
