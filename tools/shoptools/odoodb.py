@@ -31,8 +31,8 @@ from shoptools.odoo_scripts.configure_shop import RESULT_PREFIX
 
 ODOO_CONFIG = "/etc/odoo/odoo.conf"  # written from the environment by docker/odoo/entrypoint.sh
 LANGUAGE = "en_US"
-# eCommerce, stock availability on the shop, purchase with stock (restock proposals), test payment provider, and
-# our own module: the catalog import writes its `brand` field (missing until the fresh-machine test, Task 11.1).
+# eCommerce, stock availability on the shop, purchase with stock (restock proposals), test payment provider,
+# and our own module: the catalog import writes its `brand` field (Task 11.1).
 APPS = ("website_sale", "website_sale_stock", "purchase_stock", "payment_demo", "website_sale_lost_demand")
 COMPANY_NAME = "Lost Demand Demo Shop"
 WEBSITE_NAME = "Lost Demand Demo Shop"
