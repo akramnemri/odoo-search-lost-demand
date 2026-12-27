@@ -16,7 +16,7 @@ from a recorded run. Prices, stock levels, categories, vendors and shoppers are 
 | E4 | Product change searchable, p95 | < 60 s | **1.24 s** | **yes** |
 | E5 | Events stored | ≥ 10 million | **10.2 million** | **yes** |
 | E5 | Dashboards load, median | < 5 s | **5.75 s to 7.95 s**, all eight above the target | **no** |
-| E6 | Usefulness | study in the report | Task 11.2, not done yet | – |
+| E6 | Usefulness | study in the report | 14 public posts, 5 needs: 0 met, 4 partly met, 1 not met ([study](../pilot/e6-results.md)) | done, no pass mark |
 | E7 | Elasticsearch stopped for 2 minutes | no failed request | **0 of 1,656** requests failed during the outage | **yes** |
 
 Two targets are missed: the recall of the detection and the loading time of the dashboards.
@@ -124,7 +124,8 @@ The list is in [protocol §10](protocol.md). The ones that matter most for readi
 - ESCI's judgments come from Amazon's catalog and judges, and every product of our catalog is judged for some query: a real shop has more
   unrelated products. Results without a judgment count as wrong; 67.5 % of the tuned search's top 10 is judged, 76.6 % of Odoo's.
 - One laptop, one shop size: the times would differ elsewhere.
-- Not yet shown: that a shop owner finds the reports useful. E6 will only cover public sources.
+- Not shown: that a shop owner finds the reports useful. E6 covers public sources only: 10 of its 14 posts ask what to reorder from sales, which
+  the module does not do; none asks for the searches without results.
 
 ## 8. Scope review
 

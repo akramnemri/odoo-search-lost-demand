@@ -192,3 +192,6 @@ sequenceDiagram
 | S9.1 | Shop › search bar, after typing "sams" (Task 9.1) | two popular searches with the magnifier, then products with price and category | captured 2026-12-27, `images/stills/S9.1-search-bar-sams.png` |
 | S9.2 | Shop › search "headphones", brand menu open (Task 9.2) | the bar of filters with the number of products of each brand | captured 2026-12-27, `images/stills/S9.2-filters-headphones-brand.png` |
 | S9.3 | Odoo › Purchase › Lost demand › Customers asked for, one entry open (Task 9.3) | the matching products and the buttons Add synonym, Create product, Publish | captured 2026-12-27, `images/stills/S9.3-customers-asked-for-entry.png` |
+| S11.1 | Odoo › Purchase › Lost demand › Signals, group "Out-of-stock demand" open (Task 11.2, need N5) | 8 sold-out products with their demand and number of shoppers | captured 2026-12-27, `images/stills/S11.1-signals.png` |
+| S11.2 | Odoo › Purchase › Lost demand › Restock proposals (Task 11.2, need N6) | 6 proposals to decide, with vendor and quantity | captured 2026-12-27, `images/stills/S11.2-proposals.png` |
+| S11.3 | Odoo › Purchase › Lost demand › Customers asked for (Task 11.2, need N8) | failed searches with counts and trend | captured 2026-12-27, `images/stills/S11.3-asked-for.png` |
