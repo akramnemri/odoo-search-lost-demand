@@ -15,7 +15,8 @@ Results: [`docs/evaluation/results.md`](docs/evaluation/results.md). Progress: [
 
 ## What you need
 
-- A computer with **16 GB of memory** (8 GB works without Kibana, see "Good to know") and **25 GB of free disk**.
+- A computer with **16 GB of memory** (8 GB works without Kibana, see "Good to know") and **40 GB of free disk**. The project
+  takes about 15 GB, and the final check wants 20 GB to stay free.
 - [Git](https://git-scm.com/downloads).
 - Docker with Compose: [Docker Desktop](https://docs.docker.com/get-started/get-docker/) on Windows and macOS (started, with 8 GB of
   memory), or Docker Engine on Linux.
@@ -28,12 +29,19 @@ Results: [`docs/evaluation/results.md`](docs/evaluation/results.md). Progress: [
   ```
 
   Then open a new terminal.
+- On Linux only, a setting that Elasticsearch needs (it lasts until the next restart; to keep it, see
+  [`TROUBLESHOOTING.md`](docs/setup/TROUBLESHOOTING.md)):
+
+  <!-- fresh-machine: Linux setting for Elasticsearch -->
+  ```bash
+  sudo sysctl -w vm.max_map_count=262144
+  ```
 
 The ports 8069, 8072, 9200 and 5601 must be free. No account or key is needed.
 
 ## Quick start
 
-Run the commands in this order. They are the same in PowerShell and in a Linux or macOS terminal.
+Run the commands in this order. They are the same in PowerShell and in a Linux or macOS terminal. Allow 15 to 30 minutes, mostly waiting.
 
 **1. Get the project.**
 
@@ -50,7 +58,7 @@ uv sync
 uv run shop env init
 ```
 
-**3. Download the images** (about 2.3 GB, once).
+**3. Download the images** (about 2.3 GB, once; 2 to 5 minutes or more, depending on your connection).
 
 <!-- fresh-machine: Download the images -->
 ```bash
@@ -59,7 +67,7 @@ docker pull odoo:19.0-20261015
 docker compose build odoo
 ```
 
-**4. Start Elasticsearch, Kibana and Odoo, then create the shop.**
+**4. Start Elasticsearch, Kibana and Odoo, then create the shop** (about 3 minutes).
 
 <!-- fresh-machine: Start and create the shop -->
 ```bash
@@ -68,7 +76,7 @@ uv run shop db create
 ```
 
 **5. Load the products.** The first command downloads the Amazon ESCI dataset (1.2 GB); the others choose about 20,000 products, put them
-in Odoo and make them searchable.
+in Odoo and make them searchable. The import is the longest step: 8 to 10 minutes. It shows the time left.
 
 <!-- fresh-machine: Load the products -->
 ```bash
@@ -86,7 +94,8 @@ uv run shop kibana import
 uv run shop doctor
 ```
 
-The doctor may show warnings; only a line marked FAIL is a problem, and it says how to fix it. More help:
+A line marked FAIL is a problem, and it says how to fix it. Three warnings are normal here: `core.autocrlf`, `.odoo-src/` (only for
+developers) and REES46 (a second dataset, only for the volume test). More help:
 [`docs/setup/TROUBLESHOOTING.md`](docs/setup/TROUBLESHOOTING.md).
 
 ## Try it
@@ -95,19 +104,22 @@ The doctor may show warnings; only a line marked FAIL is a problem, and it says 
 |---|---|---|
 | Shop | <http://127.0.0.1:8069/shop> | none |
 | Odoo back office | <http://127.0.0.1:8069/odoo> | `admin`, password `ODOO_ADMIN_LOGIN_PASSWORD` in `.env` |
-| Kibana dashboards | <http://127.0.0.1:5601> | `KIBANA_PERSONAL_USER` and `KIBANA_PERSONAL_PASSWORD` in `.env` |
+| Kibana dashboards | <http://127.0.0.1:5601/app/dashboards>, then "0 · Overview" | `KIBANA_PERSONAL_USER` and `KIBANA_PERSONAL_PASSWORD` in `.env` |
 
 1. In the shop, search for `headphnes`: the typing mistake does not matter.
-2. Search for something the shop does not have, such as `zzqx plumbus`, in a normal window and again in a private window. Two different
-   visitors are needed.
-3. Wait two minutes, then open the back office: Purchase › Lost demand › Runs, and click "Run now". Your search is in
-   Purchase › Lost demand › Customers asked for.
+2. Search for `qwxzvkjq`, a word that finds nothing, in a normal window and again in a private window: two different visitors are needed.
+3. Wait three minutes, then open the back office: Purchase › Lost demand › Runs, and click "Run now".
+4. Open Purchase › Lost demand › Customers asked for, and click the group "New": your search is there.
+
+What is normal: the products have a grey picture and the site shows "Your Logo", because the project has no images. Prices, stock and
+vendors are invented. The dashboards fill up as you use the shop; "Volume" stays empty without the REES46 dataset.
 
 ## Good to know
 
 - `uv run shop status` shows the state, `uv run shop logs <service>` the logs, and `uv run shop down` stops everything and keeps the data.
 - With 8 GB of memory: in step 2 use `uv run shop env init --profile lowmem`, in step 4 `uv run shop up --no-kibana`, and skip
   `uv run shop kibana import`.
+- Step 5 rewrites two reports in `results/summary/`. Before a `git pull`, undo that with `git restore results/summary`.
 - Simulated shoppers: [`loadtest/README.md`](loadtest/README.md).
 - Development: `uv run pytest`, `uv run pre-commit install`, `uv run shop lint`. Pinned versions:
   [`docs/setup/VERSIONS.md`](docs/setup/VERSIONS.md); how the first computer was prepared: [`docs/setup/ENVIRONMENT.md`](docs/setup/ENVIRONMENT.md).
