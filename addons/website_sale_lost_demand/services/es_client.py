@@ -80,6 +80,8 @@ class EsService(Protocol):
 
     def guarded(self, operation: Callable[[Any], T], timeout: float | None = None) -> T: ...
 
+    def guarded_suggestions(self, operation: Callable[[Any], T]) -> T: ...
+
 
 def _body(response: Any) -> Mapping[str, Any]:
     # The real client returns ObjectApiResponse (its JSON in `.body`); fakes return plain dicts.
@@ -113,6 +115,9 @@ class EsClient:
         self._lock = threading.Lock()
         self._cached: tuple[float, ClusterStatus] | None = None
         self.breaker = CircuitBreaker(config.breaker_failures, config.breaker_reset_seconds, clock)
+        # The search bar has its own circuit: its limit is five times shorter, and slow suggestions must never
+        # switch off the shop search (Task 9.1).
+        self.suggest_breaker = CircuitBreaker(config.breaker_failures, config.breaker_reset_seconds, clock)
         self._pool = ThreadPoolExecutor(max_workers=POOL_WORKERS, thread_name_prefix="lost-demand-es")
         self._search_pool = ThreadPoolExecutor(
             max_workers=SEARCH_POOL_WORKERS, thread_name_prefix="lost-demand-search"
@@ -222,9 +227,15 @@ class EsClient:
         Every client error counts as a failure, including a 4xx: a wrong password or a broken query
         must not hammer the cluster on every shopper request either.
         """
-        if not self.breaker.allow_request():
+        return self._guarded(operation, timeout or self.config.search_timeout, self.breaker)
+
+    def guarded_suggestions(self, operation: Callable[[Any], T]) -> T:
+        """`guarded()` for the search bar: its own time limit and circuit."""
+        return self._guarded(operation, self.config.suggest_timeout, self.suggest_breaker)
+
+    def _guarded(self, operation: Callable[[Any], T], seconds: float, breaker: CircuitBreaker) -> T:
+        if not breaker.allow_request():
             raise EsUnavailable("circuit open: Elasticsearch failed recently")
-        seconds = timeout or self.config.search_timeout
         try:
             result = self._within(
                 seconds,
@@ -232,10 +243,10 @@ class EsClient:
                 pool=self._search_pool,
             )
         except (*self._client_errors(), DeadlineExceeded) as error:
-            if self.breaker.record_failure():
+            if breaker.record_failure():
                 _logger.warning("Elasticsearch circuit opened: %s", describe_error(error))
             raise EsUnavailable(describe_error(error)) from error
-        self.breaker.record_success()
+        breaker.record_success()
         return result
 
 

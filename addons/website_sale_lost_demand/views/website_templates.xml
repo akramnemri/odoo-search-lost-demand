@@ -14,4 +14,76 @@
             <attribute name="t-value">product._get_product_url(category, lost_demand_link_params(product, product_query_params) if lost_demand_link_params else product_query_params, grouped_attributes_values)</attribute>
         </xpath>
     </template>
+
+    <!-- Task 9.2 (FR5): filters with counts above the search results, as plain links (no JavaScript). The
+         values come from controllers/main.py, `_get_additional_shop_values`; absent when Odoo answered. Odoo
+         19.0: the page header is `header#o_wsale_products_header` of `website_sale.products`; `keep` (QueryURL)
+         builds a link that keeps every other choice. -->
+    <template id="search_facets" name="Lost demand: search filters">
+        <t t-set="chosen" t-value="lost_demand_selection"/>
+        <t t-set="prices" t-value="lost_demand_facets.prices"/>
+        <t t-set="by_price" t-value="chosen.price_min or chosen.price_max"/>
+        <t t-set="money" t-value="{'widget': 'monetary', 'display_currency': website.currency_id}"/>
+        <div id="lost_demand_facets" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <a t-if="chosen.in_stock_only or lost_demand_facets.in_stock" rel="nofollow"
+               t-att-href="keep(in_stock=None if chosen.in_stock_only else '1')"
+               t-attf-class="btn btn-sm #{'btn-primary' if chosen.in_stock_only else 'btn-light'}">
+                In stock only (<t t-out="lost_demand_facets.in_stock"/>)
+            </a>
+            <div t-if="lost_demand_facets.brands or chosen.brand" class="dropdown" data-facet="brand">
+                <button type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                        t-attf-class="btn btn-sm dropdown-toggle #{'btn-primary' if chosen.brand else 'btn-light'}">
+                    Brand<t t-if="chosen.brand">: <t t-out="chosen.brand"/></t>
+                </button>
+                <div class="dropdown-menu">
+                    <a t-if="chosen.brand" class="dropdown-item" rel="nofollow"
+                       t-att-href="keep(brand='')">All brands</a>
+                    <a t-foreach="lost_demand_facets.brands" t-as="value" rel="nofollow"
+                       t-attf-class="dropdown-item #{'active' if value.key == chosen.brand else ''}"
+                       t-att-href="keep(brand=value.key)">
+                        <t t-out="value.label"/> (<t t-out="value.count"/>)
+                    </a>
+                </div>
+            </div>
+            <div t-if="prices or by_price" class="dropdown" data-facet="price">
+                <button type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                        t-attf-class="btn btn-sm dropdown-toggle #{'btn-primary' if by_price else 'btn-light'}">
+                    Price
+                </button>
+                <div class="dropdown-menu">
+                    <a t-if="by_price" class="dropdown-item" rel="nofollow"
+                       t-att-href="keep(min_price=0, max_price=0)">All prices</a>
+                    <t t-foreach="prices" t-as="value">
+                        <t t-set="is_chosen"
+                           t-value="value.low == chosen.price_min and value.high == chosen.price_max"/>
+                        <a t-attf-class="dropdown-item #{'active' if is_chosen else ''}" rel="nofollow"
+                           t-att-href="keep(min_price=value.low, max_price=value.high)">
+                            <t t-if="value.low and value.high">
+                                <t t-out="value.low" t-options="money"/> to
+                                <t t-out="value.high" t-options="money"/>
+                            </t>
+                            <t t-elif="value.high">Up to <t t-out="value.high" t-options="money"/></t>
+                            <t t-else="">From <t t-out="value.low" t-options="money"/></t>
+                            (<t t-out="value.count"/>)
+                        </a>
+                    </t>
+                </div>
+            </div>
+            <div t-if="lost_demand_facet_categories and not category" class="dropdown" data-facet="category">
+                <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown"
+                        aria-expanded="false">Category</button>
+                <div class="dropdown-menu">
+                    <a t-foreach="lost_demand_facet_categories" t-as="value" rel="nofollow"
+                       class="dropdown-item" t-att-href="keep('/shop/category/' + slug(value[0]))">
+                        <t t-out="value[0].name"/> (<t t-out="value[1]"/>)
+                    </a>
+                </div>
+            </div>
+        </div>
+    </template>
+    <template id="products_facets" inherit_id="website_sale.products" name="Lost demand: search filters bar">
+        <xpath expr="//header[@id='o_wsale_products_header']" position="after">
+            <t t-if="lost_demand_facets" t-call="website_sale_lost_demand.search_facets"/>
+        </xpath>
+    </template>
 </odoo>

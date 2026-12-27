@@ -3,6 +3,19 @@
 Milestone releases promoted from `develop` to `main` (`docs/ai/03_GIT_TESTING_PIPELINE.md` §2, §13). Details in the
 milestone notes (`docs/report/notes/`).
 
+## m9-extras — 2026-12-27
+
+### What works now
+- **Search bar:** popular searches and products while typing, typing mistakes included; Odoo's own suggestions when Elasticsearch is slow or down.
+- **Filters with counts** on the results page: in stock only, brand, price, category.
+- **"Customers asked for" list:** matching products of the whole catalog, and direct actions (add a synonym, publish, create a product).
+- No regression: dev NDCG@10 0.532 and search page p95 299 ms (295 ms at M8, same traffic).
+
+### Known limitations
+- After the update, run `docker compose up -d` once: the search user gets the rights on the new index `shop-suggestions`.
+- The M8 results were measured before these features (tag `m8-freeze`). The detection now treats a filtered search as part of the search before it.
+- The simulated shoppers use neither the suggestions nor the filters; the Kibana dashboards do not show the filters.
+
 ## m8-evaluation — 2026-12-26
 
 ### What works now

@@ -112,6 +112,17 @@ Timeouts are hard deadlines: each call runs in a small worker pool (4 threads; s
 8) and the caller stops waiting when the deadline passes. The client's own `request_timeout` does not cover
 the DNS lookup, which takes ~8 s when the `elasticsearch` container is stopped.
 
+Version `19.0.0.13.0` (Task 9.1) answers the **search bar** (FR4): up to 2 popular searches and typo-tolerant product
+names from Elasticsearch in at most 100 ms, else Odoo's own suggestions. The scheduled action *refresh the popular
+searches* rebuilds the index `shop-suggestions` every hour from the events (at least 3 sessions). The role `odoo_app`
+needs new rights on that index: run `docker compose up es-setup` once after the update.
+
+Version `19.0.0.14.0` (Task 9.3) completes **Customers asked for** (FR10): matching products of the full catalog,
+published or not, and direct actions (add synonym, publish, create product).
+
+Version `19.0.0.15.0` (Task 9.2) adds **filters with counts** to the search results (FR5): brand, price, category, in
+stock only. They are plain links; Odoo checks every product again, and applies the filters itself during an outage.
+
 ## Tests
 
 ```bash

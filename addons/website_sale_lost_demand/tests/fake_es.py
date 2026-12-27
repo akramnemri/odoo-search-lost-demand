@@ -175,9 +175,23 @@ class FakeSearchClient:
         self.down = False
         self.hang = None  # a threading.Event to make calls hang
         self.requests = []
+        self.facets = None  # the counts of the results page (Task 9.2)
+        self.popular = []  # popular searches of the search bar (Task 9.1)
 
     def options(self, request_timeout):
         return self
+
+    def msearch(self, searches):
+        """The search bar's request: popular searches, then products."""
+        body = searches[3]
+        products = self.search(searches[2]["index"], body)
+        products["hits"]["total"] = {"value": len(self.ranked)}
+        return {
+            "responses": [
+                {"hits": {"hits": [{"_source": {"query": query}} for query in self.popular]}},
+                products,
+            ]
+        }
 
     def search(self, index, body):
         self.requests.append({"index": index, **body})
@@ -191,7 +205,15 @@ class FakeSearchClient:
             if "docvalue_fields" in body:
                 hit["fields"] = {"in_stock": [template_id not in self.sold_out]}
             hits.append(hit)
-        return {"took": 3, "hits": {"hits": hits}}
+        response = {"took": 3, "hits": {"hits": hits}}
+        if "aggs" in body:  # filters with counts (Task 9.2)
+            response["aggregations"] = self.facets or {
+                "brand": {"values": {"buckets": []}},
+                "category": {"values": {"buckets": []}},
+                "price": {"values": {"buckets": []}},
+                "stock": {"values": {"doc_count": 0}},
+            }
+        return response
 
 
 class FakeEventStream:

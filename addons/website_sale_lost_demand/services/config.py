@@ -20,6 +20,7 @@ REQUIRED = ("URL", "USERNAME", "PASSWORD")
 OPTIONAL_NUMBERS: dict[str, tuple[float, float]] = {
     # Both are hard deadlines, DNS lookup included (es_client.EsClient._within).
     "SEARCH_TIMEOUT_MS": (500, 1),  # one shopper call: short, then fall back to Odoo (docs/ai/02 §3)
+    "SUGGEST_TIMEOUT_MS": (100, 1),  # the search bar's suggestions (FR4), then Odoo's own
     "STATUS_TIMEOUT_MS": (2000, 1),  # the whole status check of the settings page (3 requests)
     "HEALTH_CACHE_SECONDS": (10, 0),  # how long the settings page reuses the last status
     "BREAKER_FAILURES": (3, 1),  # consecutive failures that open the circuit
@@ -50,6 +51,7 @@ class EsConfig:
     breaker_failures: int = 3
     breaker_reset_seconds: float = 30.0
     search_max_hits: int = 1000
+    suggest_timeout: float = 0.1  # seconds
 
 
 def _number(environ: Mapping[str, str], name: str, problems: list[str]) -> float:
@@ -100,6 +102,7 @@ def load_config(environ: Mapping[str, str]) -> EsConfig:
         breaker_failures=int(numbers["BREAKER_FAILURES"]),
         breaker_reset_seconds=numbers["BREAKER_RESET_SECONDS"],
         search_max_hits=int(numbers["SEARCH_MAX_HITS"]),
+        suggest_timeout=numbers["SUGGEST_TIMEOUT_MS"] / 1000,
     )
 
 

@@ -36,6 +36,13 @@ Updated at every task that adds or changes an extension point (rule in `CLAUDE.m
 | 3.6 | `lost_demand.synonym` (new model) | — (new model, views, menu under Website › Configuration) | model + views | search synonyms managed by administrators; changes trigger the sync job |
 | 3.6 | `res.config.settings` | — (new fields and an action button) | fields + view block | synonym rule count, sync state, "Manage synonyms" |
 
+| 9.1 | `Website` controller | `autocomplete` | override, `super()` renders | popular searches and typo-tolerant products in the search bar |
+| 9.1 | `website` | `_search_exact` | override (`super()` when we have no answer) | Odoo's suggestions keep Elasticsearch's order |
+| 9.2 | `WebsiteSale` controller | `_shop_get_query_url_kwargs`, `_get_search_options`, `_get_additional_shop_values` | override (`super()` first) | brand and stock filters in the links, the filter domain and the page |
+| 9.2 | `product.template` | `_search_get_detail` | override (`super()` first) | Odoo checks the brand itself, and the stock when it answers |
+| 9.2 | `website_sale.products` | page header | view inheritance | the bar of filters with counts |
+| 9.3 | `product.template` | — (new method) | method | "Publish" from a "customers asked for" entry |
+
 New models (ours, not inherited): `lost_demand.product.index` (abstract: reads products, full rebuild) and
 `lost_demand.index.queue` (the outbox).
 
@@ -204,8 +211,7 @@ wrong shape: `super()` answers. A warning is logged once per breaker opening.
 | `request.future_response.headers` | `odoo/http.py:1777`, injected at line 2456 | `X-Lost-Demand-Engine-Used` (evaluation requests only) |
 | `child_of` on `product.public.category` | ORM | the selected category's subcategories, for Elasticsearch's filter |
 
-Not changed: the search-bar autocomplete (`/website/snippet/autocomplete`, FR4 later) and category pages without
-search text stay Odoo's.
+Not changed: category pages without search text stay Odoo's. The search bar is Task 9.1 (below).
 
 ## Task 3.6 — synonyms managed in Odoo (FR2)
 
@@ -379,6 +385,40 @@ trend by the detection's own rule `services/lost_demand.py` `trend`, links to th
 and the wizard `lost_demand.asked_for.handle` (what was done, note). The job (`_run_job`) calls
 `lost_demand.asked_for._upsert` after the proposals; `_propose` now returns the vendor-less product IDs. A handled
 entry is reopened only by a run whose window starts after the handling (as for dismissed proposals).
+
+## Task 9.1 — suggestions in the search bar (FR4)
+
+Module 19.0.0.13.0. `Website.autocomplete` (`website/controllers/main.py:498`, route `/website/snippet/autocomplete`)
+answers the search bar: it searches, then renders five rows. For the shop's search bar we ask Elasticsearch once, at
+most 100 ms: popular searches (index `shop-suggestions`) and product names (`name.sayt`, typos allowed). `super()`
+still renders the products; popular searches are ordinary rows put before them, so Odoo's JavaScript and template
+are unchanged. `website._search_exact` (`website/models/website.py:2084`) receives the IDs through the request and
+keeps their order; Odoo's own domain still decides what the visitor may see. Any failure: Odoo's suggestions.
+A popular search is a query that found products in at least 3 sessions in the last 30 days: a rare text, perhaps
+personal, is never shown to others. New model `lost_demand.suggestion` (abstract) and an hourly scheduled action.
+
+## Task 9.2 — filters with counts (FR5)
+
+Module 19.0.0.15.0. On a search results page, a bar gives the brands, price ranges, categories and "in stock only",
+each with its number of products. `services/facets.py`: the choices go to `post_filter` and each count ignores its
+own group. Price and category reuse Odoo's own parameters and address; `brand` and `in_stock` are new parameters.
+
+| Odoo 19.0 | What Odoo does | What we add |
+|---|---|---|
+| `WebsiteSale._shop_get_query_url_kwargs` (`website_sale/controllers/main.py:249`) | the parameters every link of the page keeps | `brand`, `in_stock` |
+| `WebsiteSale._get_search_options` (line 214) | the options of the shop's search | the brand |
+| `WebsiteSale._get_additional_shop_values` (line 262) | an empty hook for the page's values | the counts and the choices |
+| `product.template._search_get_detail` (`website_sale/models/product_template.py:873`) | the shop's filter domain | the brand (always); the stock when Odoo answers |
+| `website_sale.products` (`website_sale/views/templates.xml:635`) | the page header | the bar after it |
+
+When Odoo answers (outage) there are no counts, so no bar, but the chosen filters still apply.
+
+## Task 9.3 — the full "customers asked for" list (FR10)
+
+Module 19.0.0.14.0. No Odoo method or view is overridden. Each query entry shows up to 5 products of the full
+catalog that match it, unpublished and sold-out ones included; the job looks them up for new and reopened entries
+(at most 50 per run), and a button does it on demand. "Add synonym", "Create product" and "Publish" open or run
+Odoo's own form or field with the buyer's own rights, and mark the entry handled only once the record is saved.
 
 ## Task 6.4a — full-loop scenario (`shop scenario full-loop`, FR8–FR9)
 
