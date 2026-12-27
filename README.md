@@ -10,7 +10,7 @@ every search, click, add-to-cart and purchase into restocking decisions inside O
 - A lost-demand job that finds zero-result searches and out-of-stock demand, and proposes draft purchase orders
 - Evaluation on real shopping queries (Amazon ESCI) and large-scale behavior data (REES46)
 
-**Status:** the shop, the dashboards, the lost-demand job and the evaluation are finished; version 1.0 is being prepared.
+**Status:** the shop, the dashboards, the lost-demand job and the evaluation are finished (version 1.0).
 Results: [`docs/evaluation/results.md`](docs/evaluation/results.md). Progress: [`docs/progress/STATUS.md`](docs/progress/STATUS.md).
 
 ## What you need

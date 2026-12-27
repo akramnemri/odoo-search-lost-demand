@@ -3,6 +3,21 @@
 Milestone releases promoted from `develop` to `main` (`docs/ai/03_GIT_TESTING_PIPELINE.md` §2, §13). Details in the
 milestone notes (`docs/report/notes/`).
 
+## v1.0 — 2026-12-27
+
+First complete version. Same shop, search and dashboards as `m9-extras`.
+
+### What works now
+- **Installation from the README alone**, tested on new Linux machines; a GitHub workflow repeats it when the README changes.
+- `uv run shop db create` also installs our module: before, a new installation could not import the catalog.
+- **Usefulness study** from 14 public posts of shop owners (`docs/pilot/e6-results.md`): of 5 needs, 0 fully met, 4 partly met, 1 not met.
+- Final report finished; final checks passed (`docs/report/notes/M11.md`).
+
+### Known limitations
+- **Missed targets:** the detection finds 52 % of the hidden products (target 80 %); the dashboards load in 5.75 to 7.95 s (target 5 s).
+- Installation not tested on a new Windows or macOS computer. No shop owner has used the system.
+- With Elasticsearch down, the very first search after a start can take several seconds (8.4 s seen once).
+
 ## m9-extras — 2026-12-27
 
 ### What works now

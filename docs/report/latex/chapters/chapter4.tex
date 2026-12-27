@@ -1001,6 +1001,21 @@ searches, and in the pages we read none turns them into purchase proposals. The 
 AI assistant, without a second independent coder. The posts, the reasons for leaving the others out and the pages read are in the
 repository (\texttt{docs/pilot/}).
 
+\section{Installation on a new machine}
+A project that runs on the computer where it was built may still fail elsewhere. We had no second computer, so we tested the
+installation guide (the README of the repository) on new Linux machines at GitHub, with 4 processor cores and 16~GB of memory.
+
+\begin{itemize}
+  \item \textbf{Automatic test.} A GitHub workflow reads the commands from the guide itself, runs them on an empty machine and then
+  searches the shop. The first run failed: the command that creates the shop did not install our module, which we had never noticed
+  because our laptop already had it. After the correction, all commands pass in 9 to 13 minutes.
+  \item \textbf{Following the guide.} An AI agent that was given only the guide followed it on an empty machine and tried the pages in
+  a browser; it corrected nothing itself. In the first round, the installation worked, but the example of a lost search showed nothing, because the invented words
+  matched 100 products, and the needed disk space was too low in the guide. After our corrections, a second round on another empty
+  machine succeeded with the guide alone, in about 20 minutes. One check still failed there: this machine has a small disk.
+\end{itemize}
+The installation on a new Windows or macOS computer, and by a human reader, was not tested.
+
 \section{Summary of the test results}
 Table~\ref{tab:tests-summary} compares the results with the targets that were fixed before the measurements, and gives the automatic tests
 that run on every change of the code (counts of 27 December 2026).
@@ -1023,7 +1038,8 @@ Dashboards, median loading time & 5.75 to 7.95 s, 8 of 8 above 5 s & $<$ 5 s & \
 Elasticsearch stopped for 2 minutes & 0 of 1,656 requests failed & no failure & \met\\ \rowline
 Usefulness, 14 public posts & 5 needs: none fully met, 4 partly met, 1 not met & none set & --\\ \rowline
 Full lost-demand loop & closed end to end, 18.26 s without the buyer's steps & works & \met\\ \rowline
-Tests of the tools & 1,204 passed & all pass & \met\\ \rowline
+Installation on a new Linux machine & all commands of the guide pass & works & \met\\ \rowline
+Tests of the tools & 1,208 passed & all pass & \met\\ \rowline
 Tests of the event pipeline & 70 passed & all pass & \met\\ \rowline
 Tests of the Odoo module & 191 passed, with a real Elasticsearch & all pass & \met\\ \bottomrule
 \caption{Results and targets}
@@ -1069,7 +1085,8 @@ Sending events must not slow the shop. & Four options measured; the outbox with 
 Restoring the database did not reset the stock flags of the search index. & Rebuild the index after every restore.\\ \rowline
 The clock of the virtual machine ran 3 to 6\,\% slow, so times looked shorter. & Compare it with the clock of the computer and publish the corrected times.\\ \rowline
 Visitors got ``access denied'' with the stock filter while Elasticsearch was down. & Look up the stock with system rights, and return only which products have stock.\\ \rowline
-A filter that empties the page could look like a missing product. & Attach a filtered search to the search before it.\\ \bottomrule
+A filter that empties the page could look like a missing product. & Attach a filtered search to the search before it.\\ \rowline
+The installation failed on a new machine: our module was missing. & Install it when the shop is created, and test the guide on an empty machine.\\ \bottomrule
 \caption{Difficulties met and their solutions}
 \label{tab:difficulties}
 \end{longtable}

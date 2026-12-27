@@ -1,8 +1,10 @@
 # STATUS
 
-Updated: 2026-12-27 — **M8 and M9 released** (`m8-evaluation`, `m9-extras`); **M11 in progress**: final report, E6 usefulness study and fresh-machine test done; next: v1.0
+Updated: 2026-12-27 — **M8 and M9 released** (`m8-evaluation`, `m9-extras`); **M11 in progress**: final report, E6 usefulness study and fresh-machine test done; **v1.0 prepared**, waiting for the supervisor to release it
 
 ## Current position
+- **Task 11.5 — version 1.0** (2026-12-27): final checks passed, `docs/report/notes/M11.md`; changelog, report section 4.9, tools version 1.0.0. After the
+  release: nothing planned. Open for the supervisor: the coding in `docs/pilot/e6-needs.csv`.
 - **Task 11.1 — fresh-machine test** (2026-12-27, PR #112): README rewritten and tested on new GitHub machines, by a workflow that runs its
   commands and by a separate testing agent in two Codespaces rounds (`docs/setup/ENVIRONMENT.md`). Fixed: `shop db create` now installs our
   module. Not covered: a new Windows computer.
